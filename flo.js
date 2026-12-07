@@ -74,9 +74,15 @@ const FLO = (() => {
   }
   // weights: weight classes set up on Flo, counted even while hidden (Flo keeps them hidden until brackets are published). -1: no bracket system at all (stream-only).
   // Tournaments set their weight classes up days ahead (Tri County MS, Dec 11, 2026: 18 hidden weights four days out); duals have 0 or 1.
+  // Only brackets named for a weight count ("76A lbs", "106", "G100", "HWT"). Duals events name theirs for pools and rounds ("Pool A", "R4 Dual 1",
+  // "Pool I (1st-3rd Place)") and run team against team on one mat, with no live mat data: -2 (Neil, 2026-12-07: "This is not a for typical duals matches").
+  const isWeight = t => { t = String(t || '').trim(); return /^[a-z]{0,2}\s?-?\s?\d{2,3}\b/i.test(t) || /\d{2,3}\s*[a-z]?\s*(lbs?|kg)\b/i.test(t) || /^(hwt|heavy|unl)/i.test(t) || (!/\b(pool|duals?|round|place|session|mats?)\b/i.test(t) && /\b\d{2,3}\b/.test(t)); };
   async function weights(id) {
-    try { const o = (await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data?.bracketOptionsContent?.bracketOptions || {}; return Math.max(0, ...Object.values(o).map(l => l.length)); }
-    catch (e) { return -1; }
+    try {
+      const o = Object.values((await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data?.bracketOptionsContent?.bracketOptions || {});
+      const w = Math.max(0, ...o.map(l => l.filter(b => isWeight(b.text)).length)), all = o.reduce((n, l) => n + l.length, 0);
+      return w < 5 && all >= 2 ? -2 : w;
+    } catch (e) { return -1; }
   }
   async function running(id) { // {live, teams}: live = wrestlers from 2+ teams entered AND (bouts in the mat queue OR brackets posted)
     let teams = -1;
@@ -126,5 +132,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { search, day, meta, weights, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { search, day, meta, weights, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

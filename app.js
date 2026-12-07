@@ -456,10 +456,11 @@ async function loadNear() {
     const cand = [...today, ...later.filter(near250)].filter(e => { const m = NB.meta[e.id]; return m && !m.listed && !/template/i.test(e.title) && !('weights' in m); });
     const wg = await FLO.pool(cand, 10, e => FLO.weights(e.id));
     cand.forEach((e, i) => { NB.meta[e.id].weights = wg[i] ?? -1; });
-    // Only tournaments that will have live brackets and scores (Neil, 2026-12-07). Early signs, before brackets exist: set up by an organizer on Flo
-    // (not just listed from a school's season schedule), Flo has a bracket system for it (not stream-only), not a dual/tri by name, not a template.
-    // Weight-class brackets set up (5+) confirm it, so a duals tournament with brackets counts too.
-    const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && m.weights !== -1 && m.weights != null && (m.weights >= 5 || !m.dual); };
+    // Only multi-mat tournaments with live data (Neil, 2026-12-07: "This app is to be used for multiple mat events ... not for typical duals matches").
+    // 5+ weight-class brackets on Flo confirm it (counted even while hidden before the event). Before any are set up: made by an organizer on Flo
+    // (not just listed from a school's season schedule), Flo has a bracket system for it, not a dual/tri by name, not a template.
+    // Left out: pool/round brackets (duals events, weights -2), no bracket system (stream-only, -1).
+    const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && (m.weights >= 5 || (m.weights === 0 && !m.dual)); };
     today = today.filter(tourney); later = later.filter(tourney);
     const run = today.filter(e => !(e.id in NB.run));
     const rr = await FLO.pool(run, 6, e => FLO.running(e.id));
@@ -559,7 +560,7 @@ async function confirmScreen(id) {
   catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">No FloWrestling event found for “${E(id)}”.</div>` })); }
   if (route()[1] !== id) return;
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
-  const wts = { size: Math.max(0, ...divs.map(d => d.brackets.length)) };
+  const wts = { size: Math.max(0, ...divs.map(d => d.brackets.filter(b => FLO.isWeight(b.weight)).length)) };
   const chips = [teams.length ? `${teams.length} team${teams.length === 1 ? '' : 's'}` : '', wts.size ? `${wts.size} weight${wts.size === 1 ? '' : 's'}` : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
   const body = `<div class="card"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
     <div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(info.title)}</div>
@@ -567,7 +568,7 @@ async function confirmScreen(id) {
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
     <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
-    ${wts.size < 5 ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">Flo has no weight-class brackets for this event, so there may be no live bouts or scores to show.</div>` : ''}
+    ${wts.size < 5 ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">Flo has no weight-class brackets for this event (it may be a duals event), so there may be no live mat data to show.</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));

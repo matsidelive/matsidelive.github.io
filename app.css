@@ -109,3 +109,8 @@ tr.tap{cursor:pointer}
 a.mrow,a.hr,a.bt,a.mini,a.nb,a.card{color:inherit;font-weight:inherit}
 .hr .o,.bt .w span,.mrow .w span{color:var(--fg)}
 body.rp .body{padding-bottom:170px}
+
+/* MatSide Live wordmark (black background dropped by blending onto the dark page) */
+.logo{display:block;mix-blend-mode:screen;height:auto}
+.logo.sm{width:132px;margin:0 0 6px -4px}
+.logo.lg{width:min(300px,78vw);margin:4px auto 14px}

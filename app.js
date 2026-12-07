@@ -247,12 +247,13 @@ function soft() { // data refresh: redraw without losing place or the keyboard
 
 // ---------------- Shell pieces ----------------
 const TABS = [['event', 'Event'], ['now', 'Now'], ['next', 'Up next'], ['brackets', 'Brackets'], ['scores', 'Scores']];
-function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs }) {
+function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="opacity:.35;pointer-events:none"' : ''}><div>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
-  return `<header class="top">${sh}${bk}<div class="ev">${E(ev)}</div><div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
+  const lg = logo ? `<img class="logo ${logo}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
+  return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function replayBar(m) {
   return `<div class="replay"><div><b>Replay</b><input type="range" min="0" max="1000" value="${Math.round(REPLAY.cut * 1000)}" data-act="replay"><span>${m.replayCut ?? 0}/${m.replayTotal ?? 0}</span><button class="fc${REPLAY.auto ? ' on' : ''}" data-act="replayauto">${REPLAY.auto ? 'Pause' : 'Play'}</button></div></div>`;
@@ -301,11 +302,11 @@ function home() {
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">＋ Add an event</a>`;
-  return shell({ ev: 'MatSide Live', title: 'My events', meta: evs.length ? `Saved on this phone · ${evs.length} event${evs.length > 1 ? 's' : ''}` : 'Saved on this phone', body });
+  return shell({ logo: 'sm', title: 'My events', body });
 }
 
 
-// ---------------- Near me (location stays on this phone; only used to measure distance) ----------------
+// ---------------- Near me (distance to tournaments; location is also sent in the usage rows) ----------------
 const CENT = { AL:[32.8,-86.8],AK:[61.4,-152.3],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],DC:[38.9,-77],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.8,-156.3],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31.1,-92],ME:[45.4,-69.2],MD:[39,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.9],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.6],ON:[44.5,-79.5],QC:[46.5,-72],BC:[49.5,-123],AB:[52,-114] };
 function miles(a, b) { const R = 3958.8, r = x => x * Math.PI / 180; const dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 const stOf = e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1];
@@ -381,7 +382,7 @@ async function checkAccess() {
   } catch (e) {} // no signal or Sheet busy: keep the last answer
 }
 function blockedScreen() {
-  return shell({ title: 'Turned off', meta: 'MatSide Live', body: `<div class="nb" style="margin-top:6px"><div class="k">⛔ MatSide Live is turned off</div><div class="mut" style="margin-top:8px;line-height:1.5">MatSide Live has been turned off for this phone. If you think that’s a mistake, ask the person who shared it with you.</div></div>` });
+  return shell({ logo: 'lg', title: 'Turned off', meta: 'MatSide Live', body: `<div class="nb" style="margin-top:6px"><div class="k">⛔ MatSide Live is turned off</div><div class="mut" style="margin-top:8px;line-height:1.5">MatSide Live has been turned off for this phone. If you think that’s a mistake, ask the person who shared it with you.</div></div>` });
 }
 function logVisit() { if (visitLogged || !User.get()?.name) return; visitLogged = true; LOG(joined ? 'joined' : 'opened app'); }
 document.addEventListener('visibilitychange', () => {
@@ -402,12 +403,11 @@ function gateScreen() {
     unsupported: 'This browser can’t share a location. Open MatSide Live in Safari or Chrome on your phone.',
   }[st] || '';
   const body = `<div class="nb" style="margin-top:6px"><div class="k">${NB.lost ? '📍 Location is off' : '👋 Welcome to MatSide Live'}</div>
-    <div style="margin-top:10px;font-size:17px;font-weight:700;color:var(--hi)">📍 Location is required to use this app.</div>
-    <div class="mut" style="margin-top:6px;line-height:1.5">MatSide Live won’t open without it, and it stops working if location is turned off. Location is only used while the app is open on your screen, never in the background. It’s a private app shared with friends and family.</div>
+    <div class="mut" style="margin-top:6px;line-height:1.5">MatSide Live is a private app intended for friends and family. The application requires location services, which are only used while the app is open on your screen, never in the background.</div>
     <form data-act="gate" style="margin-top:14px"><input id="gname" class="inp" placeholder="Your first and last name" value="${E(u.name || '')}" autocomplete="name" autocapitalize="words" enterkeyhint="go"></form>
     <div id="gerr" class="mut" style="margin-top:6px;color:#fcd34d">${E(msg)}</div>
     <button class="btn" data-act="gatego"${st === 'asking' ? ' disabled' : ''}>Allow location and continue</button></div>`;
-  return shell({ title: NB.lost ? 'Location is off' : 'Welcome', meta: 'Location is required to use this app', body });
+  return shell({ logo: 'lg', title: NB.lost ? 'Location is off' : 'Welcome', body });
 }
 function gateGo() {
   const name = (document.getElementById('gname')?.value || '').trim().replace(/\s+/g, ' ');

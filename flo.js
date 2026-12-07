@@ -29,10 +29,11 @@ const FLO = (() => {
         const id = (j.match(/\/events\/(\d+)/) || [])[1];
         const st = (j.match(/"startDateTime":"([^"]+)"/) || [])[1];
         const en = (j.match(/"endDateTime":"([^"]+)"/) || [])[1];
+        const tbd = /"startTimeTbd":true/.test(j);
         if (id && st) {
           const cell = k => o.cells.find(c => c.key === k);
           const ev = cell('event'), loc = cell('location');
-          acc.push({ id, title: ev?.data?.text || '', place: loc?.data?.text || '', start: st, end: en || st });
+          acc.push({ id, title: ev?.data?.text || '', place: loc?.data?.text || '', start: st, end: en || st, tbd });
         }
         return;
       }
@@ -53,6 +54,19 @@ const FLO = (() => {
     const acc = []; walkRows(d, acc);
     const seen = new Set();
     return acc.filter(e => !seen.has(e.id) && seen.add(e.id));
+  }
+  async function meta(id) { // where it is and what kind of event (for the Add screen's lists and filters)
+    const d = (await getJSON(API + id)).data, c = d.location?.coordinates;
+    const t = d.title || '';
+    const dual = !!d.isSeasonDual || (!d.isSeasonTournament && /\s@\s|\bvs\.?\s|\bduals?\b/i.test(t));
+    return { coords: c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null, dual, genders: d.genders || [], levels: d.competitionLevels || [] };
+  }
+  async function running(id) { // {live, teams}: live = wrestlers from 2+ teams entered AND (bouts in the mat queue OR brackets posted)
+    let teams = -1;
+    try { teams = new Set(((await getJSON(`${API}${id}/participants`, { body: { filters: [], search: null, limit: 100, offset: 0 } })).data || []).map(x => x.teamId || x.teamName)).size; } catch (e) {}
+    if (teams >= 0 && teams < 2) return { live: false, teams };
+    try { if (((await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []).length) return { live: true, teams }; } catch (e) {}
+    try { return { live: (await divisions(id)).some(v => v.brackets.length), teams }; } catch (e) { return { live: false, teams }; }
   }
   async function coords(id) { const d = (await getJSON(API + id)).data; const c = d.location?.coordinates; return c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null; }
 
@@ -92,5 +106,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { search, day, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { search, day, meta, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

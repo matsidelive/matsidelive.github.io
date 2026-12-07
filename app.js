@@ -21,8 +21,8 @@ function prune() { // ended events leave the list 3 days after they end
 }
 
 // ---------------- Formatting ----------------
-const fmtDate = (iso, tz, o = { weekday: 'short', month: 'short', day: 'numeric' }) => { try { return new Date(iso).toLocaleDateString('en-US', { ...o, timeZone: tz }); } catch (e) { return ''; } };
-const fmtTime = (iso, tz) => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }); } catch (e) { return ''; } };
+const fmtDate = (iso, tz, o = { weekday: 'short', month: 'short', day: 'numeric' }) => { try { return new Date(iso).toLocaleDateString('en-US', o); } catch (e) { return ''; } }; // phone's own clock, like fmtTime
+const fmtTime = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }; // always the phone's own clock: Flo's event time zone is sometimes wrong (Greenville SC listed as Central)
 const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 const WT = { F: 'Fall', FALL: 'Fall', MD: 'Major', TF: 'Tech fall', DEC: 'Dec', D: 'Dec', FOR: 'Forfeit', FF: 'Forfeit', DQ: 'DQ', INJ: 'Injury', DEF: 'Default', BYE: 'Bye', SV: 'Dec (SV)', TB: 'Dec (TB)', UTB: 'Dec (UTB)', MFF: 'Forfeit', NC: 'No contest' };
@@ -310,23 +310,34 @@ function home() {
 const CENT = { AL:[32.8,-86.8],AK:[61.4,-152.3],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],DC:[38.9,-77],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.8,-156.3],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31.1,-92],ME:[45.4,-69.2],MD:[39,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.9],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.6],ON:[44.5,-79.5],QC:[46.5,-72],BC:[49.5,-123],AB:[52,-114] };
 function miles(a, b) { const R = 3958.8, r = x => x * Math.PI / 180; const dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 const stOf = e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1];
-const NB = { status: 'off', loc: null, live: null, soon: null, busy: false, coords: {} };
+const NB = { status: 'off', loc: null, live: null, soon: null, busy: false, coords: {}, meta: {}, run: {} };
 let wasAllowed = false; try { wasAllowed = localStorage.getItem('msl_loc') === 'on'; if (wasAllowed) NB.status = 'want'; } catch (e) {}
 let READY = false; // set once the start-up version check is done, so the iPhone's location prompt never comes just before a reload
+// One continuous location request per page (watchPosition): the iPhone asks once, then keeps sending updates.
+// Repeated one-off requests made the iPhone ask again every time (Neil, 2026-12-07).
+let WATCH = null;
+function setLoc(p) { NB.loc = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0), at: Date.now() }; }
 function askLocation(fromTap) {
-  if (NB.status === 'asking' || (!fromTap && !READY)) return;
+  if (!fromTap && !READY) return;
   if (!navigator.geolocation) { NB.status = 'unsupported'; return locChanged(); }
+  if (WATCH !== null) { if (NB.status === 'denied') { navigator.geolocation.clearWatch(WATCH); WATCH = null; } else return; }
   NB.status = 'asking'; if (fromTap) locChanged();
-  navigator.geolocation.getCurrentPosition(p => {
-    NB.loc = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0), at: Date.now() }; NB.status = 'on';
-    try { localStorage.setItem('msl_loc', 'on'); } catch (e) {}
-    NB.live = null; loadNear(); logVisit(); locChanged();
+  let first = true;
+  WATCH = navigator.geolocation.watchPosition(p => {
+    setLoc(p);
+    if (first || NB.status !== 'on') {
+      first = false; NB.status = 'on';
+      try { localStorage.setItem('msl_loc', 'on'); } catch (e) {}
+      NB.live = null; loadNear(); logVisit(); locChanged();
+    }
   }, err => {
-    // 1 = the person (or the phone's settings) said no. 2/3 = allowed, but no fix yet (indoors, slow GPS): let them in and keep trying.
-    NB.status = err.code === 1 ? 'denied' : 'nofix';
-    if (err.code === 1) { try { localStorage.removeItem('msl_loc'); } catch (e) {} } else { try { localStorage.setItem('msl_loc', 'on'); } catch (e) {} logVisit(); }
-    locChanged();
-  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5 * 6e4 });
+    if (err.code === 1) { // the person, or the phone's settings, said no (now or later)
+      navigator.geolocation.clearWatch(WATCH); WATCH = null;
+      if (NB.status === 'on' || NB.status === 'nofix') return lostLoc();
+      NB.status = 'denied'; try { localStorage.removeItem('msl_loc'); } catch (e) {} return locChanged();
+    }
+    if (NB.status === 'asking') { NB.status = 'nofix'; try { localStorage.setItem('msl_loc', 'on'); } catch (e) {} logVisit(); locChanged(); } // allowed, no fix yet (indoors): let them in; updates keep coming
+  }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
 }
 function lostLoc() {
   if (NB.status === 'denied') return;
@@ -334,12 +345,7 @@ function lostLoc() {
   try { localStorage.removeItem('msl_loc'); } catch (e) {}
   LOG('turned off location'); stopPolling(); render();
 }
-function recheckLoc() { // still allowed? also refreshes the exact spot for the next rows
-  if (!navigator.geolocation || !User.get()?.name || gateShown || NB.status === 'asking') return;
-  navigator.geolocation.getCurrentPosition(p => { NB.loc = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0), at: Date.now() }; if (NB.status !== 'on') { NB.status = 'on'; locChanged(); } },
-    err => { if (err.code === 1) lostLoc(); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
-}
-setInterval(() => { if (!document.hidden) { recheckLoc(); checkAccess(); } }, 2 * 6e4);
+setInterval(() => { if (!document.hidden) checkAccess(); }, 2 * 6e4);
 try { navigator.permissions?.query({ name: 'geolocation' }).then(ps => { ps.onchange = () => { if (ps.state === 'denied') lostLoc(); else if (ps.state === 'granted' && gateShown && User.get()?.name) askLocation(false); }; }).catch(() => {}); } catch (e) {}
 function locChanged() { if (gateShown || needGate()) render(); else redrawAdd(); }
 
@@ -389,8 +395,7 @@ function logVisit() { if (visitLogged || !User.get()?.name) return; visitLogged 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { window._hid = Date.now(); return; }
   flushLog();
-  if (window._hid && Date.now() - window._hid > 10 * 6e4 && User.get()?.name && !gateShown) { visitLogged = false; NB.status = 'want'; askLocation(false); } // back after 10+ minutes: fresh location, new visit row
-  else recheckLoc(); // any return (e.g. from Settings): make sure location is still on
+  if (window._hid && Date.now() - window._hid > 10 * 6e4 && User.get()?.name && !gateShown) { visitLogged = false; logVisit(); } // back after 10+ minutes: new visit row (the location watch is still running)
   checkAccess();
 });
 
@@ -419,7 +424,7 @@ function gateGo() {
   if (u && u.name && u.name !== name) LOG('changed name', { detail: `was ${u.name}` });
   setTimeout(checkAccess, 4000); // a new phone: its People row exists once the first rows land
   if (['on', 'nofix'].includes(NB.status)) { logVisit(); return render(); }
-  if (NB.lost) { NB.lost = false; NB.status = 'off'; }
+  if (NB.lost) { NB.lost = false; NB.status = 'denied'; }
   askLocation(true);
 }
 function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = window.scrollY; draw(addScreen()); window.scrollTo(0, y); } }
@@ -427,44 +432,67 @@ async function loadNear() {
   if (NB.busy) return; NB.busy = true; redrawAdd();
   try {
     const now = Date.now(), ymd = t => new Date(t).toLocaleDateString('en-CA');
-    const days = NB.loc ? [0, 1, 2, 3, 4, 5, 6] : [0];
-    const lists = await FLO.pool(days, 4, k => FLO.day(ymd(now + k * 864e5)));
+    const lists = await FLO.pool([0, 1, 2, 3, 4, 5, 6], 4, k => FLO.day(ymd(now + k * 864e5)));
     const all = []; const seen = new Set();
     for (const l of lists) for (const e of l || []) if (!seen.has(e.id) && e.place && !/^tbd$/i.test(e.place.trim()) && seen.add(e.id)) all.push(e);
-    const live = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
-    let soon = all.filter(e => new Date(e.start) > now);
-    if (NB.loc) {
+    const today = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
+    let later = all.filter(e => new Date(e.start) > now);
+    if (NB.loc) { // later events: only nearby states (keeps the reads down)
       const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < 380).map(([k]) => k));
-      const nearest = Object.entries(CENT).sort((a, b) => miles(NB.loc, { lat: a[1][0], lon: a[1][1] }) - miles(NB.loc, { lat: b[1][0], lon: b[1][1] }))[0][0]; near.add(nearest);
-      soon = soon.filter(e => near.has(stOf(e)));
-      const need = [...live, ...soon].filter(e => !(e.id in NB.coords)).slice(0, 80);
-      const got = await FLO.pool(need, 6, e => FLO.coords(e.id));
-      need.forEach((e, i) => { NB.coords[e.id] = got[i]; });
-      const dist = e => { const c = NB.coords[e.id]; if (!c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
-      for (const e of [...live, ...soon]) e.mi = dist(e);
-      live.sort((a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9));
-      soon = soon.filter(e => e.mi != null && e.mi <= 250).sort((a, b) => new Date(a.start) - new Date(b.start) || a.mi - b.mi);
-    } else live.sort((a, b) => a.title.localeCompare(b.title));
-    NB.live = live; NB.soon = NB.loc ? soon : null; NB.err = '';
-  } catch (e) { NB.err = 'Could not reach FloWrestling for today’s events.'; NB.live = NB.live || []; }
+      near.add(Object.entries(CENT).sort((a, b) => miles(NB.loc, { lat: a[1][0], lon: a[1][1] }) - miles(NB.loc, { lat: b[1][0], lon: b[1][1] }))[0][0]);
+      later = later.filter(e => near.has(stOf(e)));
+    }
+    const need = [...today, ...later].filter(e => !(e.id in NB.meta)).slice(0, 100);
+    const got = await FLO.pool(need, 6, e => FLO.meta(e.id));
+    need.forEach((e, i) => { NB.meta[e.id] = got[i] || {}; });
+    const run = today.filter(e => !(e.id in NB.run));
+    const rr = await FLO.pool(run, 6, e => FLO.running(e.id));
+    run.forEach((e, i) => { NB.run[e.id] = rr[i] || { live: false, teams: -1 }; });
+    const dist = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
+    for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { dual: NB.meta[e.id]?.dual, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
+    const byMi = (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9);
+    NB.live = today.filter(e => NB.run[e.id]?.live).sort(byMi);
+    // Upcoming: today's events Flo isn't running yet, then the next 7 days, within 250 miles
+    for (const e of today) { const n = NB.run[e.id]?.teams; e.note = n === 0 ? 'No wrestlers entered on Flo yet' : n === 1 ? 'Only one team entered on Flo so far' : ''; }
+    NB.soon = [...today.filter(e => !NB.run[e.id]?.live), ...later].filter(e => e.mi == null ? !NB.loc : e.mi <= 250)
+      .sort((a, b) => new Date(a.start).setHours(0, 0, 0, 0) - new Date(b.start).setHours(0, 0, 0, 0) || byMi(a, b));
+    NB.err = '';
+  } catch (e) { NB.err = 'Could not reach FloWrestling for today’s events.'; NB.live = NB.live || []; NB.soon = NB.soon || []; }
   NB.busy = false; redrawAdd();
+}
+// Filters on the Add screen, remembered on this phone
+let NF = { g: '', l: '', t: '' }; try { NF = { ...NF, ...JSON.parse(localStorage.getItem('msl_filters') || '{}') }; } catch (e) {}
+const FILTERS = { g: [['', 'Boys & girls'], ['male', 'Boys'], ['female', 'Girls']], l: [['', 'All levels'], ['hs', 'High school'], ['young', 'Middle & youth']], t: [['', 'All types'], ['tour', 'Tournaments'], ['dual', 'Duals']] };
+function passes(e) {
+  if (NF.g && e.genders.length && !e.genders.includes(NF.g)) return false;
+  if (NF.l === 'hs' && e.levels.length && !e.levels.includes('high-school')) return false;
+  if (NF.l === 'young' && e.levels.length && !e.levels.some(v => v !== 'high-school' && !/college|adult|open|senior/i.test(v))) return false;
+  if (NF.t === 'dual' && !e.dual) return false;
+  if (NF.t === 'tour' && e.dual) return false;
+  return true;
 }
 function nearSection() {
   if (NB.live === null && !NB.busy) { setTimeout(() => { if (NB.status === 'want') askLocation(false); else loadNear(); }, 0); }
   const mi = e => e.mi != null ? `<span class="mut" style="display:block;margin-top:3px">${e.mi < 1 ? 'here' : Math.round(e.mi) + ' mi'}</span>` : '';
-  const row = (e, live) => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${live ? '' : E(fmtDate(e.start)) + ' · '}${E(e.place)}</small></span><span class="r">${live ? '<span class="pill live">● Live</span>' : ''}${mi(e)}</span></a>`;
+  const kind = e => [e.dual ? 'Dual' : 'Tournament', e.genders.length === 1 ? (e.genders[0] === 'female' ? 'Girls' : 'Boys') : ''].filter(Boolean).join(' · ');
+  const when = e => { const d = new Date(e.start), t = new Date(); return (d.toDateString() === t.toDateString() ? 'Today' : fmtDate(e.start)) + (e.tbd ? '' : ' ' + fmtTime(e.start)); }; // phone's own time zone (Flo's event zone is sometimes wrong)
+  const row = (e, live) => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${live ? '' : E(when(e)) + ' · '}${E(e.place)}</small><small>${E(kind(e))}</small>${!live && e.note ? `<small style="color:#fcd34d">${e.note}</small>` : ''}</span><span class="r">${live ? '<span class="pill live">● Live</span>' : ''}${mi(e)}</span></a>`;
   let h = '';
-  if (NB.status !== 'on') {
+  if (NB.status !== 'on' && NB.status !== 'want') {
     const msg = { asking: 'Waiting for your phone to share its location…' }[NB.status] || '';
     h += `<div class="nb" style="margin-top:14px"><div class="k">📍 Tournaments near you</div><div class="mut" style="margin-top:6px">Your phone hasn’t found its location yet, so tournaments aren’t sorted by distance.</div>${msg ? `<div class="mut" style="margin-top:8px;color:#fcd34d">${E(msg)}</div>` : ''}<button class="btn" data-act="loc"${NB.status === 'asking' ? ' disabled' : ''}>Try again</button></div>`;
   }
-  if (NB.busy && !NB.live) h += `<div class="load">Finding today’s tournaments…</div>`;
+  h += `<div class="fchips" style="margin-top:14px">${Object.entries(FILTERS).map(([k, opts]) => { const cur = opts.find(o => o[0] === NF[k]) || opts[0]; return `<button class="fc${NF[k] ? ' on' : ''}" data-act="nf" data-v="${k}">${E(cur[1])} ▾</button>`; }).join('')}</div>`;
+  if (NB.busy && !NB.live) h += `<div class="load">Finding tournaments…</div>`;
   if (NB.err) h += `<div class="err">${E(NB.err)}</div>`;
   if (NB.live) {
-    h += `<h3>Live now · ${NB.live.length} on Flo${NB.loc ? ' · closest first' : ''}</h3>` + (NB.live.length ? NB.live.slice(0, NB.loc ? 12 : 25).map(e => row(e, true)).join('') : `<div class="mut">Nothing live on FloWrestling right now.</div>`);
-    if (NB.busy) h += `<div class="mut" style="margin-top:8px">Measuring distances…</div>`;
+    const L = NB.live.filter(passes);
+    h += `<h3>Live now${NB.loc ? ' · closest first' : ''}</h3>` + (L.length ? L.slice(0, 15).map(e => row(e, true)).join('') : `<div class="mut">Nothing running on FloWrestling right now${NF.g || NF.l || NF.t ? ' for these filters' : ''}.</div>`);
   }
-  if (NB.soon) h += `<h3>Near you · next 7 days</h3>` + (NB.soon.length ? NB.soon.slice(0, 15).map(e => row(e, false)).join('') : `<div class="mut">No tournaments on Flo within 250 miles this week.</div>`);
+  if (NB.soon) {
+    const U = NB.soon.filter(passes);
+    h += `<h3>Upcoming${NB.loc ? ' · within 250 mi' : ''}</h3>` + (U.length ? U.slice(0, 20).map(e => row(e, false)).join('') : `<div class="mut">Nothing coming up on Flo${NF.g || NF.l || NF.t ? ' for these filters' : ' near you this week'}.</div>`);
+  }
   return h;
 }
 
@@ -511,8 +539,8 @@ async function doSearch(q) {
 // 2 · Confirm the event
 async function confirmScreen(id) {
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
-  let info, divs = [], teams = [];
-  try { [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]); }
+  let info, divs = [], teams = [], run = null;
+  try { [info, divs, teams, run] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null)]); }
   catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">No FloWrestling event found for “${E(id)}”.</div>` })); }
   if (route()[1] !== id) return;
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
@@ -524,7 +552,7 @@ async function confirmScreen(id) {
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
     <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
-    <div class="mut">Flo event ${E(info.id)} · ${live ? 'Live now' : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
+    <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));
 }
@@ -884,6 +912,7 @@ document.addEventListener('click', async e => {
     case 'when': SR.when = v; return draw(addScreen());
     case 'loc': return askLocation(true);
     case 'gatego': return gateGo();
+    case 'nf': { const o = FILTERS[v], i = o.findIndex(x => x[0] === NF[v]); NF[v] = o[(i + 1) % o.length][0]; try { localStorage.setItem('msl_filters', JSON.stringify(NF)); } catch (err) {} return draw(addScreen()); }
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '' }; return draw(addScreen());
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }

@@ -922,11 +922,24 @@ document.addEventListener('input', e => {
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }
 });
 
+// ---------------- Stay on the newest version ----------------
+// Phones can hold a saved copy of the page for up to 10 minutes after an update. Ask the site for the current page (no saved copy);
+// if it names newer app files than the ones running, reload once.
+async function freshCheck() {
+  try {
+    const mine = (document.querySelector('script[src*="app.js"]')?.getAttribute('src') || '').split('v=')[1] || '';
+    const html = await (await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' })).text();
+    const live = (html.match(/app\.js\?v=(\d+)/) || [])[1] || '';
+    if (live && live !== mine && sessionStorage.getItem('msl_reloaded') !== live) { sessionStorage.setItem('msl_reloaded', live); const u = new URL(location.href); u.searchParams.set('v', live); location.replace(u.href); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) freshCheck(); });
+
 // ---------------- Start ----------------
 (function start() {
   if (REPLAY) document.body.classList.add('rp');
   if (User.get()?.name && NB.status === 'want') askLocation(false);
-  flushLog(); checkAccess();
+  flushLog(); checkAccess(); freshCheck();
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');
     const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => ({ key: k, name: k.split('|')[0], team: k.split('|')[1] || '' }));

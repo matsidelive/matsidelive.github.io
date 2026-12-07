@@ -431,17 +431,19 @@ function gateGo() {
 }
 function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = window.scrollY; draw(addScreen()); window.scrollTo(0, y); } }
 async function loadNear() {
-  if (NB.busy) return; NB.busy = true; NB.daysLoaded = DAYS(); NB.prog = { step: 0, done: 0, total: NB.daysLoaded * FLO.LEVELS.length, found: 0, last: '' }; redrawAdd();
-  const P = NB.prog, stage = (step, total) => { Object.assign(P, { step, done: 0, total }); drawProg(); };
-  const counted = fn => async (x, k) => { try { return await fn(x, k); } finally { P.done++; drawProg(); } };
+  if (NB.busy) return; NB.busy = true; NB.daysLoaded = DAYS(); NB.prog = { step: 0, done: 0, total: NB.daysLoaded * FLO.LEVELS.length, found: 0, last: '', shown: 0, events: 0 }; redrawAdd();
+  // While waiting on a slow Flo answer the bar eases forward, never past the end of the current step (Neil: "the updater froze at 24%")
+  const creep = setInterval(() => { const P = NB.prog, end = ((P.step + 0.98) / PSTEPS.length) * 100; if (P.shown < end) { P.shown = Math.min(end, P.shown + Math.max(0.08, (end - P.shown) * 0.05)); drawProg(); } }, 350);
+  const P = NB.prog, stage = (step, total) => { Object.assign(P, { step, done: 0, total, at: Date.now() }); drawProg(); };
+  const counted = fn => async (x, k) => { try { return await fn(x, k); } finally { P.done++; P.at = Date.now(); drawProg(); } };
   try {
     const now = Date.now(), ymd = t => new Date(t).toLocaleDateString('en-CA');
     // Flo's schedule is kept on this phone a short while (today 10 min, later days 1 hour) so reopening this screen is quick
     let DC = {}; try { DC = JSON.parse(localStorage.getItem('msl_days') || '{}'); } catch (e) {}
-    const tick = () => { P.done++; drawProg(); };
+    const tick = (a = 1, rows = 0) => { P.done += a; P.events += rows; P.at = Date.now(); drawProg(); };
     const lists = await FLO.pool([...Array(NB.daysLoaded).keys()], 4, async k => {
       const d = ymd(now + k * 864e5), c = DC[d];
-      if (c && now - c.t < (k ? 36e5 : 6e5)) { P.done += FLO.LEVELS.length; drawProg(); return c.list; }
+      if (c && now - c.t < (k ? 36e5 : 6e5)) { P.done += FLO.LEVELS.length; P.events += c.list.length; drawProg(); return c.list; }
       const list = await FLO.day(d, tick); DC[d] = { t: now, list }; return list;
     });
     for (const d of Object.keys(DC)) if (d < ymd(now)) delete DC[d];
@@ -491,7 +493,7 @@ async function loadNear() {
       .sort((a, b) => new Date(a.start).setHours(0, 0, 0, 0) - new Date(b.start).setHours(0, 0, 0, 0) || byMi(a, b));
     NB.err = '';
   } catch (e) { NB.err = 'Could not reach FloWrestling for today’s events.'; NB.live = NB.live || []; NB.soon = NB.soon || []; }
-  NB.busy = false;
+  clearInterval(creep); NB.busy = false;
   if (NB.again) { NB.again = false; NB.live = null; NB.soon = null; return loadNear(); }
   redrawAdd();
 }
@@ -526,10 +528,11 @@ function passes(e) {
 const PSTEPS = [['Reading Flo’s schedule', 'lists', 'Schedule'], ['Checking events near you', 'events', 'Nearby'], ['Looking for weight classes', 'events', 'Weights'], ['Checking what’s live now', 'tournaments', 'Live now']];
 function progHTML() {
   const P = NB.prog || { step: 0, done: 0, total: 1, found: 0 }, st = PSTEPS[P.step];
-  const pct = Math.min(99, Math.round(((P.step + (P.total ? Math.min(1, P.done / P.total) : 1)) / PSTEPS.length) * 100));
-  const sub = P.total ? `${Math.min(P.done, P.total)} of ${P.total} ${st[1]}` : 'One moment…';
+  const real = ((P.step + 0.85 * (P.total ? Math.min(1, P.done / P.total) : 1)) / PSTEPS.length) * 100; // the last 15% of each step is for easing while Flo is slow
+  P.shown = Math.max(P.shown || 0, real); const pct = Math.min(99, Math.round(P.shown)), wait = P.at && Date.now() - P.at > 2000;
+  const sub = P.step === 0 ? `${(P.events || 0).toLocaleString()} events read` : P.total ? `${Math.min(Math.floor(P.done + 1e-9), P.total)} of ${P.total} ${st[1]}` : 'One moment…';
   return `<div id="nbprog" class="prog" role="status" aria-live="polite"><div class="pt"><span class="pdot"></span>${E(st[0])}…<b class="pp">${pct}%</b></div>
-    <div class="pbar"><i style="width:${pct}%"></i></div><div class="ps">${E(sub)}${P.found ? ` · <span style="color:#4ade80">${P.found} tournament${P.found === 1 ? '' : 's'} found</span>` : ''}</div>
+    <div class="pbar"><i style="width:${Math.min(99, P.shown).toFixed(2)}%"></i></div><div class="ps">${E(sub)}${wait ? ' · waiting on FloWrestling…' : ''}${P.found ? ` · <span style="color:#4ade80">${P.found} tournament${P.found === 1 ? '' : 's'} found</span>` : ''}</div>
     ${P.last ? `<div class="pl">✓ ${E(P.last)}</div>` : ''}
     <ol class="psteps">${PSTEPS.map((x, i) => `<li class="${i < P.step ? 'ok' : i === P.step ? 'on' : ''}">${i < P.step ? '✓ ' : ''}${E(x[2])}</li>`).join('')}</ol></div>`;
 }

@@ -50,16 +50,18 @@ const FLO = (() => {
 
   // Flo's plain day list leaves most events out (Dec 11, 2026: 38 of 128) and a big page stops short, so read it level by level, 50 rows a page
   const LEVELS = ['High School', 'Youth', 'College', 'Other', 'International', 'Senior'];
-  async function day(date, onLevel) { // every Flo event on one date (YYYY-MM-DD); onLevel() after each level is read
+  async function day(date, onTick) { // every Flo event on one date (YYYY-MM-DD); onTick(share) as each page lands, adding up to 1 per level
     const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
     const lists = await pool(LEVELS, 3, async lv => {
-      const acc = [];
-      for (let off = 0; off < 1000; off += 50) {
-        const n = acc.length;
-        walkRows(await getJSON(`${SCHED}/${date}?version=1.33.2&tz=${tz}&site_id=2&limit=50&offset=${off}&enableMultiday=true&facets=${encodeURIComponent(JSON.stringify({ Level: lv }))}`), acc);
-        if (acc.length === n) break;
+      const acc = [], url = off => `${SCHED}/${date}?version=1.33.2&tz=${tz}&site_id=2&limit=50&offset=${off}&enableMultiday=true&facets=${encodeURIComponent(JSON.stringify({ Level: lv }))}`;
+      let credit = 0; const tick = rows => { const a = (1 - credit) / 2; credit += a; onTick && onTick(a, rows); };
+      // Pages three at a time (busy Saturdays run 4 to 5 pages a level), so the last lists don't hold the bar still
+      for (let off = 0; off < 1000; off += 150) {
+        const pages = await Promise.all([0, 50, 100].map(k => getJSON(url(off + k)).then(d => { const a = []; walkRows(d, a); tick(a.length); return a; })));
+        pages.forEach(a => acc.push(...a));
+        if (pages.some(a => !a.length)) break;
       }
-      onLevel && onLevel();
+      onTick && onTick(1 - credit);
       return acc;
     });
     if (lists.every(l => l === null)) throw new Error('Flo schedule unavailable');

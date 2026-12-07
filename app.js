@@ -1,0 +1,765 @@
+// app.js: MatSide Live screens. Reads Flo through flo.js; keeps only the phone's own picks in localStorage.
+'use strict';
+const $app = document.getElementById('app');
+const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const Q = new URLSearchParams(location.search);
+const REPLAY = Q.has('replay') ? { cut: Math.min(1, Math.max(0, parseFloat(Q.get('replay')) || 0.6)), auto: false } : null;
+const POLL_LIVE = 20000, POLL_SCORES = 60000, POLL_ALL = 180000;
+
+// ---------------- Store (this phone only) ----------------
+const Store = {
+  get() { try { return JSON.parse(localStorage.getItem('msl') || '{"events":{}}'); } catch (e) { return { events: {} }; } },
+  set(s) { try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} },
+  ev(id) { return this.get().events[id]; },
+  saveEv(id, patch) { const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
+  remove(id) { const s = this.get(); delete s.events[id]; this.set(s); },
+};
+function prune() { // ended events leave the list 3 days after they end
+  const s = Store.get(); let ch = false;
+  for (const [id, e] of Object.entries(s.events)) { const t = Math.max(new Date(e.end || 0).getTime(), e.added || 0); if (t && Date.now() - t > 3 * 864e5 + 12 * 36e5) { delete s.events[id]; ch = true; } }
+  if (ch) Store.set(s);
+}
+
+// ---------------- Formatting ----------------
+const fmtDate = (iso, tz, o = { weekday: 'short', month: 'short', day: 'numeric' }) => { try { return new Date(iso).toLocaleDateString('en-US', { ...o, timeZone: tz }); } catch (e) { return ''; } };
+const fmtTime = (iso, tz) => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }); } catch (e) { return ''; } };
+const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
+const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+const WT = { F: 'Fall', FALL: 'Fall', MD: 'Major', TF: 'Tech fall', DEC: 'Dec', D: 'Dec', FOR: 'Forfeit', FF: 'Forfeit', DQ: 'DQ', INJ: 'Injury', DEF: 'Default', BYE: 'Bye', SV: 'Dec (SV)', TB: 'Dec (TB)', UTB: 'Dec (UTB)', MFF: 'Forfeit', NC: 'No contest' };
+function resultText(b) {
+  if (!b.done) return '';
+  const wt = (b.winType || '').toUpperCase();
+  const rest = String(b.result || '').replace(/^\S+\s*/, '');
+  return ((WT[wt] || b.winType || '') + (rest && wt !== 'FOR' && wt !== 'BYE' ? ' ' + rest : '')).trim() || b.result || 'Final';
+}
+const short = n => { const p = String(n || '').split(' '); return p.length > 1 ? p[0][0] + '. ' + p.slice(1).join(' ') : n; };
+const last = n => String(n || '').split(' ').slice(1).join(' ') || n;
+
+// ---------------- Event model ----------------
+const M = {}; // eventId -> model
+function model(id) {
+  return M[id] || (M[id] = { id, info: null, divs: [], br: {}, bouts: [], byId: {}, sched: [], schedAt: 0, scores: [], teams: [], people: [], codes: {}, err: '', loaded: false, timers: [], ui: { nowMode: 'all', fTeam: null, fWt: null, fMat: null, div: null, scoreGroup: null, finder: null, finderDiv: null, finderWt: null, q: '' } });
+}
+const key = (name, team) => `${name}|${team}`;
+function teamCode(m, team, fallback) { return (m.codes[team] || fallback || team || '').toUpperCase(); }
+
+function sideOf(m, s) {
+  if (!s || !s.name) return null;
+  return { id: s.id, name: s.name, team: s.team || '', code: teamCode(m, s.team, s.displayTeamName), seed: s.seed, score: s.score, winner: !!s.winner, key: key(s.name, s.team || '') };
+}
+function roundLabels(bouts) {
+  const by = Object.fromEntries(bouts.map(b => [b.id, b]));
+  const lab = {};
+  let fin = bouts.find(b => b.place === 1 || /^1st/i.test(b.placementLabel || ''));
+  const champ = new Map();
+  if (!fin) { const top = bouts.filter(b => !b.winnerTo && !bouts.some(o => o.loserTo === b.id)); fin = top.sort((a, b) => (b.x || 0) - (a.x || 0))[0]; }
+  if (fin) {
+    champ.set(fin.id, 0);
+    let frontier = [fin.id], d = 0;
+    while (frontier.length && d < 8) { d++; const nx = []; for (const b of bouts) if (frontier.includes(b.winnerTo) && !champ.has(b.id) && !bouts.some(o => o.loserTo === b.id)) { champ.set(b.id, d); nx.push(b.id); } frontier = nx; }
+  }
+  // the champion side keeps only bouts fed by winners; drop any that a loser feeds into
+  const names = ['Final', 'Semifinal', 'Quarterfinal', 'Round of 16', 'Round of 32', 'Round of 64'];
+  for (const b of bouts) {
+    if (champ.has(b.id)) lab[b.id] = names[champ.get(b.id)] || 'Prelim';
+    else if (b.place && b.place > 1) lab[b.id] = `${ord(b.place)} place`;
+    else if (b.placementLabel) lab[b.id] = b.placementLabel;
+    else { const to = by[b.winnerTo]; lab[b.id] = to && (to.place === 3 || /^3rd/i.test(to.placementLabel || '')) ? 'Consolation semi' : 'Consolation'; }
+  }
+  return lab;
+}
+function normRound(r) {
+  if (!r) return '';
+  if (/^1st place/i.test(r) || /^finals?$/i.test(r) || /championship$/i.test(r)) return 'Final';
+  if (/cons(olation)?\.? semi/i.test(r)) return 'Consolation semi';
+  const pl = r.match(/^(\d+)(st|nd|rd|th) place/i); if (pl) return `${ord(+pl[1])} place`;
+  if (/^semi/i.test(r)) return 'Semifinal';
+  if (/^quarter/i.test(r)) return 'Quarterfinal';
+  return r.replace(/^Cons\.? /i, 'Consolation ');
+}
+function buildBouts(m) {
+  const all = [];
+  for (const [bid, br] of Object.entries(m.br)) {
+    if (!br.data) continue;
+    const raw = br.data.bouts || [];
+    const lab = roundLabels(raw);
+    for (const r of raw) {
+      const top = sideOf(m, r.top), bot = sideOf(m, r.bottom);
+      const bye = (r.winType || '').toUpperCase() === 'BYE' || (r.state === 'completed' && (!top || !bot));
+      all.push({ id: r.id, n: r.matchNumber, num: parseInt(r.matchNumber) || 0, bracketId: bid, div: br.div, wt: br.weight, x: r.x,
+        done: r.state === 'completed', live: !!r.isLive, bye, top, bot, winType: r.winType, result: r.resultLabel,
+        winnerTo: r.winnerTo, loserTo: r.loserTo, winnerToTop: r.winnerToTop, loserToTop: r.loserToTop, place: r.place, placementLabel: r.placementLabel, round: normRound(r.roundName) || lab[r.id], mat: r.matName || '' });
+    }
+  }
+  if (REPLAY) applyReplay(m, all);
+  m.bouts = all; m.byId = Object.fromEntries(all.map(b => [b.id, b]));
+}
+// Replay: rewind a finished event to a point in the day, so the live screens can be tested
+function applyReplay(m, all) {
+  const real = all.filter(b => !b.bye && b.top && b.bot).sort((a, b) => a.num - b.num);
+  const undone = new Set(); let cut = 0;
+  for (const dv of new Set(real.map(b => b.div))) { const l = real.filter(b => b.div === dv); const c = Math.round(REPLAY.cut * l.length); cut += c; l.slice(c).forEach(b => undone.add(b.id)); }
+  const feeders = {};
+  for (const b of all) { if (b.winnerTo) (feeders[b.winnerTo] = feeders[b.winnerTo] || []).push([b, b.winnerToTop]); if (b.loserTo) (feeders[b.loserTo] = feeders[b.loserTo] || []).push([b, b.loserToTop]); }
+  for (const b of all.sort((a, b) => a.num - b.num)) {
+    if (!undone.has(b.id)) continue;
+    b.done = false; b.live = false; b.winType = null; b.result = null;
+    for (const s of [b.top, b.bot]) if (s) { s.score = null; s.winner = false; }
+  }
+  for (const b of all) for (const [f, toTop] of feeders[b.id] || []) if (!f.done && !f.bye) { if (toTop) b.top = null; else b.bot = null; }
+  for (const b of all) if (!b.done && b.bye) b.done = true;
+  m.replayCut = cut; m.replayTotal = real.length;
+}
+async function replaySchedule(m) { // fake mat queue: the next ready bouts, on their real mats from Flo's bout detail
+  const per0 = {}; const ready = m.bouts.filter(b => !b.done && !b.bye && b.top && b.bot).sort((a, b) => a.num - b.num).filter(b => (per0[b.div] = (per0[b.div] || 0) + 1) <= 8);
+  m.matCache = m.matCache || {};
+  await Promise.all(ready.filter(b => !(b.id in m.matCache)).map(async b => { try { const d = await FLO.boutDetail(m.id, b.id); m.matCache[b.id] = findMat(d); } catch (e) { m.matCache[b.id] = ''; } }));
+  const per = {};
+  return ready.map(b => { const area = m.matCache[b.id] || 'Mat 1'; const i = per[area] = (per[area] ?? -1) + 1;
+    return { activity: { id: b.id, area: { name: area }, activityStatus: ['live', 'on-deck', 'assigned'][i] || 'assigned', order: b.num, number: b.n, detail: { roundName: b.round, weightClassName: b.wt, bracketId: b.bracketId, liveState: null, topEventParticipant: null, bottomEventParticipant: null } } }; });
+}
+function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^(matName|mat|areaName)$/i.test(k) && typeof v === 'string' && /mat|\d/i.test(v)) { mat = v; return; } w(v); } })(d); return mat.replace(/^MAT/i, 'Mat'); }
+
+// The live queue: per mat, in Flo's order
+const RANK = { live: 0, 'in-progress': 0, 'on-deck': 1, assigned: 2 };
+function queue(m) {
+  const mats = {};
+  for (const a of m.sched) {
+    const x = a.activity; const area = x.area?.name; if (!area) continue;
+    (mats[area] = mats[area] || []).push(x);
+  }
+  for (const k in mats) mats[k].sort((a, b) => (RANK[a.activityStatus] ?? 3) - (RANK[b.activityStatus] ?? 3) || (a.order || 0) - (b.order || 0));
+  return Object.fromEntries(Object.entries(mats).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })));
+}
+function boutForActivity(m, x) {
+  if (m.byId[x.id]) return m.byId[x.id];
+  const d = x.detail || {};
+  return m.bouts.find(b => b.bracketId === d.bracketId && String(b.n) === String(x.number)) || null;
+}
+function position(m) { // boutId -> {mat, i, act}
+  const pos = {}; const q = queue(m);
+  for (const [mat, list] of Object.entries(q)) list.forEach((x, i) => { const b = boutForActivity(m, x); pos[b ? b.id : x.id] = { mat, i, act: x }; });
+  return pos;
+}
+const POSL = ['On the mat', 'On deck', 'In the hole'];
+const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
+
+// ---------------- Loading & polling ----------------
+async function loadEvent(id, force) {
+  const m = model(id);
+  if (m.loaded && !force) return m;
+  try {
+    const [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]);
+    m.info = info; m.divs = divs; m.teams = teams;
+    for (const t of teams) if (t.abbreviation) m.codes[t.name] = t.abbreviation.toUpperCase();
+    const list = divs.flatMap(d => d.brackets.map(b => ({ ...b, div: d.name })));
+    const res = await FLO.brackets(id, list.map(b => b.id));
+    list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
+    m.people = await FLO.participants(id).catch(() => []);
+    for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
+    buildBouts(m);
+    await Promise.all([refreshSched(m), refreshScores(m)]);
+    m.loaded = true; m.err = '';
+    Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
+  } catch (e) { m.err = 'Could not reach FloWrestling. ' + e.message; }
+  return m;
+}
+async function refreshSched(m) {
+  try {
+    const before = new Set(m.sched.map(a => a.activity.id));
+    m.sched = REPLAY ? await replaySchedule(m) : await FLO.schedule(m.id);
+    m.schedAt = Date.now();
+    if (!REPLAY) { // bouts that left the queue have finished: re-read their brackets
+      const now = new Set(m.sched.map(a => a.activity.id));
+      const gone = [...before].filter(x => !now.has(x)).map(x => m.byId[x]?.bracketId).filter(Boolean);
+      const live = m.sched.filter(a => a.activity.activityStatus === 'live').map(a => a.activity.detail?.bracketId).filter(Boolean);
+      await refreshBrackets(m, [...new Set([...gone, ...live])]);
+    }
+  } catch (e) { /* keep the last good queue */ }
+}
+async function refreshBrackets(m, ids) {
+  if (!ids.length) return;
+  const res = await FLO.brackets(m.id, ids);
+  ids.forEach((b, i) => { if (res[i] && m.br[b]) m.br[b].data = res[i]; });
+  buildBouts(m);
+}
+async function refreshScores(m) { try { m.scores = await FLO.teamScores(m.id); } catch (e) {} }
+function isLiveDay(m) {
+  if (REPLAY) return true;
+  const i = m.info; if (!i) return false;
+  return m.sched.length > 0 || (Date.now() > new Date(i.start) - 2 * 36e5 && Date.now() < new Date(i.end).getTime() + 3 * 36e5 && i.status !== 'completed');
+}
+let pollId = null;
+function startPolling(id) {
+  if (pollId === id) return; stopPolling(); pollId = id;
+  const m = model(id); let tick = 0, rot = 0;
+  m.timer = setInterval(async () => {
+    if (document.hidden || !isLiveDay(m)) return;
+    tick++;
+    await refreshSched(m);
+    if (tick % (POLL_SCORES / POLL_LIVE) === 0) await refreshScores(m);
+    if (!REPLAY && tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(rot, rot + 8); rot = (rot + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
+    if (REPLAY && REPLAY.auto) { REPLAY.cut = Math.min(1, REPLAY.cut + 1 / Math.max(m.replayTotal || 100, 1)); buildBouts(m); await refreshSched(m); }
+    soft();
+  }, POLL_LIVE);
+}
+function stopPolling() { if (pollId) { clearInterval(model(pollId).timer); pollId = null; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pollId) { const m = model(pollId); refreshSched(m).then(soft); } });
+
+// ---------------- Following ----------------
+function fol(id) { return Store.ev(id) || { teams: [], wrestlers: [] }; }
+function followsW(id, k) { return fol(id).wrestlers.some(w => w.key === k); }
+function followsT(id, team) { return fol(id).teams.includes(team); }
+function mineSide(id, s) { return s && (followsW(id, s.key) || followsT(id, s.team)); }
+function mineBout(id, b) { return b && (mineSide(id, b.top) || mineSide(id, b.bot)); }
+function toggleW(id, p) { const f = fol(id); const w = f.wrestlers.some(x => x.key === p.key) ? f.wrestlers.filter(x => x.key !== p.key) : [...f.wrestlers, { key: p.key, name: p.name, team: p.team }]; Store.saveEv(id, { wrestlers: w, noWrestler: false }); }
+function toggleT(id, t) { const f = fol(id); Store.saveEv(id, { teams: f.teams.includes(t) ? f.teams.filter(x => x !== t) : [...f.teams, t], noTeam: false }); }
+function followLabel(id) { const f = fol(id); const parts = [...f.wrestlers.map(w => w.name.split(' ')[0]), ...f.teams]; return parts.length ? parts.join(' + ') : 'nobody yet'; }
+
+// Wrestlers at the event: participants list, with brackets as a fallback
+function entrants(m) {
+  const out = new Map();
+  for (const p of m.people) { const name = `${p.firstName} ${p.lastName}`.trim(); const k = key(name, p.teamName); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId }); }
+  for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && !out.has(s.key)) out.set(s.key, { key: s.key, name: s.name, team: s.team, code: s.code, wt: b.wt, div: b.div });
+  for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && out.has(s.key) && s.seed) out.get(s.key).seed = s.seed;
+  return [...out.values()];
+}
+function wrestlerBouts(m, k) { return m.bouts.filter(b => !b.bye && ((b.top && b.top.key === k) || (b.bot && b.bot.key === k))).sort((a, b) => a.num - b.num); }
+function record(m, k) { let w = 0, l = 0, f = 0; for (const b of wrestlerBouts(m, k)) if (b.done) { const me = b.top?.key === k ? b.top : b.bot; if (me.winner) { w++; if (/^F/i.test(b.winType || '') && !/^FOR|^FF/i.test(b.winType || '')) f++; } else l++; } return { w, l, f }; }
+const opp = (b, k) => (b.top && b.top.key === k ? b.bot : b.top);
+function nextPath(m, b) {
+  const r = (b.round || '').toLowerCase();
+  if (r === 'final') return ['Champion', '2nd place'];
+  if (b.place && b.place > 1) return [`${ord(b.place)} place`, `${ord(b.place + 1)} place`];
+  const to = id => m.byId[id] ? (m.byId[id].round || 'next round') : null;
+  return [to(b.winnerTo) || 'Advances', b.loserTo ? to(b.loserTo) : 'Out of the bracket'];
+}
+
+// ---------------- Router ----------------
+function route() { const h = location.hash.replace(/^#/, '') || 'home'; return h.split('/').map(decodeURIComponent); }
+function go(h) { location.hash = h; }
+window.addEventListener('hashchange', () => { closeSheet(); window.scrollTo(0, 0); render(); });
+let lastRender = 0;
+function soft() { // data refresh: redraw without losing place or the keyboard
+  const a = document.activeElement; if (a && a.tagName === 'INPUT') return;
+  const y = window.scrollY; render(true); window.scrollTo(0, y);
+}
+
+// ---------------- Shell pieces ----------------
+const TABS = [['event', 'Event'], ['now', 'Now'], ['next', 'Up next'], ['brackets', 'Brackets'], ['scores', 'Scores']];
+function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs }) {
+  const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
+  const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="opacity:.35;pointer-events:none"' : ''}><div>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
+  const rp = REPLAY && id ? replayBar(model(id)) : '';
+  return `<header class="top">${sh}${bk}<div class="ev">${E(ev)}</div><div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
+}
+function replayBar(m) {
+  return `<div class="replay"><div><b>Replay</b><input type="range" min="0" max="1000" value="${Math.round(REPLAY.cut * 1000)}" data-act="replay"><span>${m.replayCut ?? 0}/${m.replayTotal ?? 0}</span><button class="fc${REPLAY.auto ? ' on' : ''}" data-act="replayauto">${REPLAY.auto ? 'Pause' : 'Play'}</button></div></div>`;
+}
+function sideLine(id, s, showScore, lost) {
+  if (!s) return `<div class="w l"><span style="color:var(--dim)">To be decided</span><span></span></div>`;
+  const st = followsW(id, s.key) ? ' <span class="st">★</span>' : '';
+  return `<div class="w${lost ? ' l' : ''}"><span>${E(s.name)}${st}<span class="t">${E(s.code)}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${showScore && s.score != null ? E(s.score) : ''}</span></div>`;
+}
+function boutCard(id, m, b, note = '') {
+  const w = b.done && (b.top?.winner ? b.top : b.bot?.winner ? b.bot : null);
+  const rows = sideLine(id, b.top, b.done, b.done && w && b.top !== w) + sideLine(id, b.bot, b.done, b.done && w && b.bot !== w);
+  const res = b.done ? `#${E(b.n)} · ${E(resultText(b))}` : `#${E(b.n)}${note ? ' · ' + note : ''}`;
+  return `<a class="bt" href="#e/${id}/bout/${b.id}">${rows}<div class="res">${res}</div></a>`;
+}
+
+// ---------------- Screens ----------------
+function render(isSoft) {
+  prune();
+  const r = route();
+  if (r[0] === 'home') return draw(home());
+  if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen(), () => document.getElementById('q')?.focus());
+  if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
+  draw(home());
+}
+function draw(html, after) { $app.innerHTML = html; lastRender = Date.now(); after && after(); }
+
+// 0 · My events
+function home() {
+  stopPolling();
+  const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
+  const now = Date.now();
+  const grp = { live: [], soon: [], ended: [] };
+  for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5; (now < s - 2 * 36e5 ? grp.soon : now <= en ? grp.live : grp.ended).push(e); }
+  grp.soon.sort((a, b) => new Date(a.start) - new Date(b.start));
+  const card = (e, live) => `<div class="${live ? 'nb' : 'card'}" style="position:relative"><button class="x" style="position:absolute;right:8px;top:8px" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>
+    <a href="#e/${e.id}/auto" style="color:inherit;font-weight:inherit;display:block">${live ? '<span class="pill live">● Live</span>' : ''}<div style="font-weight:800;margin-top:${live ? 8 : 0}px;padding-right:24px;color:var(--hi)">${E(e.title || 'Event ' + e.id)}</div>
+    <div class="mut" style="margin-top:4px">${E(fmtDate(e.start, e.tz))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
+    <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
+  let body = '';
+  if (!evs.length) body = `<div class="empty"><div class="eico">＋</div><div style="font-size:16px;font-weight:800;margin:10px 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;
+  if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
+  if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
+  if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
+  body += `<a class="btn" href="#add">＋ Add an event</a>`;
+  return shell({ ev: 'MatSide Live', title: 'My events', meta: evs.length ? `Saved on this phone · ${evs.length} event${evs.length > 1 ? 's' : ''}` : 'Saved on this phone', body });
+}
+
+// 1 · Add an event
+let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '' };
+function addScreen() {
+  const res = SR.res;
+  let list = '';
+  if (SR.busy) list = `<div class="load">Searching FloWrestling…</div>`;
+  else if (SR.err) list = `<div class="err">${E(SR.err)}</div>`;
+  else if (res) {
+    const now = Date.now(), wk = now + 7 * 864e5;
+    const states = [...new Set(res.map(e => (e.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort();
+    let r = res.filter(e => SR.when === 'all' || (new Date(e.end) >= now - 864e5 && new Date(e.start) <= wk));
+    if (SR.st) r = r.filter(e => new Date(0) && e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
+    const words = SR.q.toLowerCase().split(/\s+/).filter(Boolean), phrase = SR.q.toLowerCase().trim();
+    const score = e => { const t = (e.title + ' ' + e.place).toLowerCase(); return (t.includes(phrase) ? 100 : 0) + words.filter(w => new RegExp('\\b' + w.replace(/[^a-z0-9]/g, '')).test(t)).length * 10; };
+    r.forEach(e => e._s = score(e));
+    const best = Math.max(0, ...r.map(e => e._s));
+    if (best >= 10 * words.length) r = r.filter(e => e._s >= 10 * words.length); // keep only events that match every word, when there are any
+    r.sort((a, b) => b._s - a._s || Math.abs(new Date(a.start) - now) - Math.abs(new Date(b.start) - now));
+    const pill = e => { const s = new Date(e.start), en = new Date(e.end); return now >= s && now <= en ? '<span class="pill live">● Live</span>' : now < s ? '<span class="pill">Upcoming</span>' : '<span class="mut">Done</span>'; };
+    list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All dates</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
+      <h3>${r.length} event${r.length === 1 ? '' : 's'} on Flo · best match, then closest date</h3>` +
+      r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
+      (r.length ? '' : `<div class="mut" style="margin-top:8px">Nothing found. Try fewer words, a school or a town.</div>`);
+  }
+  const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Search events by name" value="${E(SR.q)}" autocomplete="off"></form>
+    ${res || SR.busy ? '' : '<div class="mut" style="margin:10px 0 4px">Try a tournament, school or town</div>'}
+    ${list}
+    <div class="orline"><span>or</span></div>
+    <form data-act="paste"><input id="pid" class="inp" style="font-size:15px" placeholder="Paste a Flo link or event ID" autocomplete="off" inputmode="url"></form>
+    <div id="perr" class="mut" style="margin-top:6px"></div>`;
+  return shell({ title: 'Add an event', meta: 'Step 1 of 3 · search FloWrestling', back: ['home', 'My events'], body });
+}
+async function doSearch(q) {
+  const pid = FLO.parseId(q); if (pid) return go('add/' + pid);
+  SR = { ...SR, q, busy: true, err: '', st: null }; draw(addScreen());
+  try { SR.res = await FLO.search(q); } catch (e) { SR.err = 'Search did not reach FloWrestling. Check the connection and try again.'; SR.res = null; }
+  SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
+}
+
+// 2 · Confirm the event
+async function confirmScreen(id) {
+  draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
+  let info, divs = [], teams = [];
+  try { [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]); }
+  catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">No FloWrestling event found for “${E(id)}”.</div>` })); }
+  if (route()[1] !== id) return;
+  const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
+  const wts = { size: Math.max(0, ...divs.map(d => d.brackets.length)) };
+  const chips = [teams.length ? `${teams.length} teams` : '', wts.size ? `${wts.size} weights` : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
+  const body = `<div class="card"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
+    <div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(info.title)}</div>
+    <div class="mut">${E(fmtDate(info.start, info.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(fmtTime(info.start, info.tz))}<br>${E(info.venue)}${info.line1 ? '<br>' + E(info.line1) + ', ' + E(info.city) + ', ' + E(info.state) : ''}</div>
+    <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
+    <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
+    <div class="mut">Flo event ${E(info.id)} · ${live ? 'Live now' : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
+  model(info.id).info = info;
+  draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));
+}
+
+// Event routes
+async function eventRoute(id, page, rest, isSoft) {
+  const m = model(id);
+  if (!m.loaded) {
+    if (!isSoft) draw(shell({ ev: m.info?.title || Store.ev(id)?.title || 'Loading', title: 'Reading FloWrestling…', body: '<div class="load">Loading brackets, mats and scores…</div>', back: ['home', 'My events'] }));
+    if (!m.loading) { m.loading = loadEvent(id).then(() => { m.loading = null; if (route()[1] === id) render(); }); }
+    return;
+  }
+  if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
+  if (!Store.ev(id)) Store.saveEv(id, { title: m.info.title, start: m.info.start, end: m.info.end, venue: m.info.venue, city: m.info.city, state: m.info.state, tz: m.info.tz });
+  startPolling(id);
+  if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'now' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
+  const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
+  draw(P(id, m, rest));
+}
+
+// 3 · Which team(s)
+function teamList(m) {
+  let t = m.teams.map(x => ({ name: x.name, code: teamCode(m, x.name, x.abbreviation), n: x.participantCount }));
+  if (!t.length) { const c = {}; for (const p of entrants(m)) c[p.team] = (c[p.team] || 0) + 1; t = Object.entries(c).map(([name, n]) => ({ name, code: teamCode(m, name), n })); }
+  return t.filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
+}
+function teamsStep(id, m) {
+  const f = fol(id); const T = teamList(m);
+  const chips = T.map(t => `<button class="tm${f.teams.includes(t.name) ? ' star' : ''}" data-act="pickteam" data-v="${E(t.name)}"><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${f.teams.includes(t.name) ? '✓' : ''}</s></button>`).join('');
+  const body = `<button class="none${f.noTeam ? ' on' : ''}" data-act="noteam"><span class="ck2">${f.noTeam ? '✓' : ''}</span>No specific team to follow</button>
+    <h3>${T.length} teams at this event</h3><div class="teams"${f.noTeam ? ' style="opacity:.45"' : ''}>${chips}</div>
+    <div class="mut" style="margin-top:12px">${f.noTeam ? 'No team followed. Every team shows equally.' : f.teams.length ? `${f.teams.length} team${f.teams.length > 1 ? 's' : ''} selected` : 'Pick one or more, or no specific team'}</div>
+    <a class="btn" href="#e/${id}/wrestlers"${!f.noTeam && !f.teams.length ? ' style="opacity:.4;pointer-events:none"' : ''}>Next</a>`;
+  return shell({ ev: m.info.title, title: 'Which team(s) are you here for?', meta: 'Step 2 of 3 · pick one or more', back: ['home', 'My events'], body, tabs: true, id, dimTabs: true });
+}
+// 4 · Which wrestler(s)
+function wrestlersStep(id, m) {
+  const f = fol(id), u = m.ui, all = entrants(m);
+  const divs = [...new Set(all.map(p => p.div).filter(Boolean))];
+  u.finderDiv = u.finderDiv && divs.includes(u.finderDiv) ? u.finderDiv : divs[0];
+  const modes = [...f.teams.map(t => ['team:' + t, `${teamCode(m, t)} · ${all.filter(p => p.team === t).length}`]), ['weight', 'By weight'], ...(f.teams.length ? [] : [['team', 'By team']]), ['name', 'By name']];
+  if (!u.finder || !modes.some(x => x[0] === u.finder || (u.finder.startsWith('team:') && x[0] === 'team'))) u.finder = modes[0][0];
+  const seg = `<div class="seg">${modes.map(([k, l]) => `<button class="${u.finder === k || (k === 'team' && u.finder.startsWith('team:') && !f.teams.length) ? 'on' : ''}" data-act="finder" data-v="${E(k)}">${E(l)}</button>`).join('')}</div>`;
+  const row = (p, showWt = true) => { const on = followsW(id, p.key); return `<button class="hr${on ? ' pick1' : ''}" data-act="pickw" data-v="${E(p.key)}">${showWt ? `<span class="num">${E(p.wt)}</span>` : ''}<span class="o">${E(p.name)} <small>${E(p.code)}${p.div && divs.length > 1 ? ' · ' + E(p.div) : ''}${p.seed ? ' · seed ' + p.seed : ''}</small></span><span class="star${on ? ' on' : ''}">${on ? '★' : '☆'}</span></button>`; };
+  const byWt = (a, b) => (parseFloat(a.wt) || 0) - (parseFloat(b.wt) || 0) || a.name.localeCompare(b.name);
+  let list = '';
+  const q = (u.q || '').trim().toLowerCase();
+  if (u.finder === 'name' || q) {
+    const hits = q ? all.filter(p => p.name.toLowerCase().includes(q)).sort(byWt) : [];
+    list = q ? `<h3>${hits.length} match${hits.length === 1 ? '' : 'es'} for “${E(u.q)}”</h3>${hits.slice(0, 80).map(p => row(p)).join('')}` : `<div class="mut" style="margin-top:10px">Type part of a first or last name.</div>`;
+  } else if (u.finder.startsWith('team:')) {
+    const t = u.finder.slice(5); list = all.filter(p => p.team === t).sort(byWt).map(p => row(p)).join('');
+    list += `<div class="mut" style="margin-top:10px">Someone else? Search a name, or use By weight.</div>`;
+  } else if (u.finder === 'weight') {
+    const ds = divs.length > 1 ? `<div class="seg">${divs.map(d => `<button class="${d === u.finderDiv ? 'on' : ''}" data-act="finderdiv" data-v="${E(d)}">${E(d)}</button>`).join('')}</div>` : '';
+    const inDiv = all.filter(p => !divs.length || p.div === u.finderDiv);
+    if (u.finderWt) list = ds + `<button class="bk" data-act="finderwt" data-v="">‹ All weights</button><h3>${E(u.finderWt)} · ${inDiv.filter(p => p.wt === u.finderWt).length} wrestlers</h3>` + inDiv.filter(p => p.wt === u.finderWt).sort((a, b) => (a.seed || 99) - (b.seed || 99) || a.name.localeCompare(b.name)).map(p => row(p, false)).join('');
+    else { const c = {}; for (const p of inDiv) c[p.wt] = (c[p.wt] || 0) + 1; list = ds + `<div class="wgrid">${Object.keys(c).sort((a, b) => parseFloat(a) - parseFloat(b)).map(w => `<button class="wt" data-act="finderwt" data-v="${E(w)}"><b>${E(w)}</b><span>${c[w]}</span></button>`).join('')}</div><div class="mut" style="margin-top:10px">Tap a weight to see everyone in it.</div>`; }
+  } else if (u.finder === 'team') {
+    list = teamList(m).map(t => `<button class="hr" data-act="finder" data-v="team:${E(t.name)}"><span class="num" style="color:var(--mut)">${E(t.code)}</span><span class="o">${E(t.name)}</span><span class="r">${all.filter(p => p.team === t.name).length} ›</span></button>`).join('');
+  }
+  const sel = f.wrestlers.length ? `<div class="selrow">${f.wrestlers.map(w => `<button class="sel" data-act="pickw" data-v="${E(w.key)}">★ ${E(w.name)} ×</button>`).join('')}</div>` : '';
+  const body = `<input id="wq" class="inp" placeholder="Search a name" value="${E(u.q || '')}" autocomplete="off" data-act="wq">${sel}${seg}<div id="wlist">${list}</div>
+    <button class="none${f.noWrestler ? ' on' : ''}" style="margin-top:14px" data-act="nowrestler"><span class="ck2">${f.noWrestler ? '✓' : ''}</span>No specific wrestler to follow</button>
+    <button class="btn" data-act="done"${!f.noWrestler && !f.wrestlers.length ? ' disabled' : ''}>Done${f.wrestlers.length ? ` · following ${f.wrestlers.length}` : ''}</button>`;
+  const meta = f.teams.length ? `Step 3 of 3 · your team${f.teams.length > 1 ? 's' : ''} first` : `Step 3 of 3 · ${all.length} wrestlers`;
+  return shell({ ev: m.info.title, title: 'Which wrestler(s) to follow?', meta, back: [`e/${id}/teams`, 'Teams'], body, tabs: true, id, dimTabs: true });
+}
+
+// 5/7/8 · Event tab
+function eventTab(id, m) {
+  const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));
+  const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
+  const finished = !REPLAY && (i.status === 'completed' || (total && done === total && !m.sched.length));
+  const live = !finished && (done > 0 || m.sched.some(a => a.activity.activityStatus === 'live'));
+  const f = fol(id), pos = position(m);
+  const myW = f.wrestlers;
+  let body = '', title, meta;
+  const ws = myW.map(w => { const bl = wrestlerBouts(m, w.key); const nx = bl.find(b => !b.done); return { w, bl, nx, rec: record(m, w.key) }; });
+  const followCard = () => {
+    if (!myW.length) return f.teams.length ? `<div class="nb"><div class="k">Following</div><div style="font-weight:800;margin-top:6px">${f.teams.map(E).join(' + ')}</div><div class="mut">Tap ☆ on any wrestler to follow them too.</div></div>` : '';
+    return ws.map(({ w, nx, rec, bl }) => {
+      let line;
+      if (nx) { const p = pos[nx.id]; const o = opp(nx, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${E(nx.round || 'Next')} #${E(nx.n)}${p ? ' · ' + E(p.mat) + ' · ' + posLabel(p.i).toLowerCase() : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'}${p && p.i > 0 ? ` · ${p.i} bout${p.i > 1 ? 's' : ''} away` : ''}</div>`; }
+      else if (bl.length) { const pl = placeOf(m, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${pl ? E(pl) : 'Done for the day'}</div><div class="mut">${rec.w}–${rec.l} today</div>`; }
+      else line = `<div class="mut" style="margin-top:6px">No bouts on Flo yet</div>`;
+      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/w/${encodeURIComponent(w.key)}"><div class="k">★ ${E(w.name)} · ${E(entrantOf(m, w.key)?.wt || '')}</div>${line}</a>`;
+    }).join('');
+  };
+  if (finished) {
+    title = 'Final results'; meta = 'Completed · no more refreshing';
+    const g = (m.scores[0] || {}).items || [];
+    body += g[0] ? `<div class="card" style="text-align:center"><div class="mut">Team champion</div><div class="big" style="font-size:24px">${E(g[0].teamName)}</div><div class="mut">${E(g[0].score)} points</div></div>` : '';
+    body += `<table>${g.slice(0, 5).map(t => `<tr class="${followsT(id, t.teamName) ? 'me' : ''}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)}</td><td class="p">${E(t.score)}</td></tr>`).join('')}</table>`;
+    body += followCard();
+    for (const t of f.teams) { const pl = placersOf(m, t); if (pl.length) body += `<h3>${E(t)} placers</h3>` + pl.map(p => `<div class="hr"><span class="wl w" style="width:34px">${E(p.label)}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></div>`).join(''); }
+  } else if (live) {
+    title = 'Live now'; meta = `Updated ${ago(m.schedAt || Date.now())} · refreshes every 20 s`;
+    const mats = Object.keys(queue(m));
+    body += `<div class="card"><div class="flex"><span class="pill live">● Live</span><span class="mut">${mats.length ? mats.length + ' mat' + (mats.length > 1 ? 's' : '') + ' running' : ''}</span></div>
+      <div class="big" style="margin-top:6px">${done} <span style="font-size:15px;color:var(--mut);font-weight:600">of ${total} bouts done</span></div><div class="bar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>`;
+    body += followCard();
+    const latest = m.bouts.filter(b => b.done && !b.bye && mineBout(id, b)).sort((a, b) => b.num - a.num).slice(0, 5);
+    if (latest.length) body += `<h3>Latest · who you follow</h3>` + latest.map(b => latestRow(id, m, b)).join('');
+    const g = (m.scores[0] || {}).items || []; const mt = g.find(t => followsT(id, t.teamName)) || g[0];
+    if (mt && !REPLAY && Number(mt.score) > 0) body += `<a class="mini" href="#e/${id}/scores"><span>Team race</span><b>${ord(mt.place)} · ${E(teamCode(m, mt.teamName))} ${E(mt.score)}</b><span class="lnk">Scores ›</span></a>`;
+  } else {
+    const st = new Date(i.start), mins = Math.round((st - Date.now()) / 6e4);
+    title = fmtDate(i.start, i.tz, { weekday: 'long', month: 'short', day: 'numeric' });
+    meta = `${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} teams`;
+    body += `<div class="card"><div class="mut">Starts ${mins > 0 && mins < 48 * 60 ? 'in' : ''}</div><div class="big">${mins > 0 && mins < 120 ? mins + ' min' : mins > 0 && mins < 48 * 60 ? Math.round(mins / 60) + ' hr' : E(fmtTime(i.start, i.tz))}</div>
+      <div class="mut">${E(fmtDate(i.start, i.tz))} · ${E(fmtTime(i.start, i.tz))} · ${E(i.venue)}${i.line1 ? '<br>' + E(i.line1) + ', ' + E(i.city) : ''}${i.line1 ? ` · <a href="https://maps.apple.com/?q=${encodeURIComponent(i.venue + ', ' + i.line1 + ', ' + i.city + ', ' + i.state)}" target="_blank" rel="noopener">Map</a>` : ''}</div></div>`;
+    body += followCard();
+  }
+  const T = teamList(m);
+  body += `<h3>Teams · tap ☆ to follow</h3><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' star' : ''}" data-act="followteam" data-v="${E(t.name)}"><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>
+    <a class="fbtn" href="#e/${id}/wrestlers">Change who I follow</a>
+    <div class="mut" style="margin-top:14px">Results and mats come straight from FloWrestling. <a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on Flo ›</a></div>`;
+  return shell({ ev: i.title, title, meta, back: ['home', 'My events'], share: true, tabs: true, id, active: 'event', body });
+}
+function latestRow(id, m, b) {
+  const me = [b.top, b.bot].find(s => mineSide(id, s)); const o = me === b.top ? b.bot : b.top;
+  return `<a class="hr" href="#e/${id}/bout/${b.id}"><span class="wl ${me.winner ? 'w' : 'l'}">${me.winner ? 'W' : 'L'}</span><span class="o">${E(me.name)} <small>${E(b.wt)} · ${E(b.round || '')} vs ${E(o?.name || '')} (${E(o?.code || '')})</small></span><span class="r">${E(resultText(b))}</span></a>`;
+}
+function entrantOf(m, k) { return entrants(m).find(p => p.key === k); }
+function plc(m, br) { return REPLAY && m.bouts.some(b => b.bracketId === br && !b.done) ? [] : (m.br[br]?.data?.placements || []); }
+function placersOf(m, team) {
+  const out = [];
+  for (const [bid, br] of Object.entries(m.br)) for (const p of plc(m, bid)) if (p.teamName === team) out.push({ ...p, wt: br.weight });
+  return out.sort((a, b) => parseFloat(a.wt) - parseFloat(b.wt));
+}
+function placeOf(m, k) {
+  for (const bid of Object.keys(m.br)) for (const p of plc(m, bid)) if (key(p.name, p.teamName) === k) return `${p.label || ord(p.place)} place`;
+  return '';
+}
+
+// 10 · Now: the live bout lineup
+function nowTab(id, m) {
+  const u = m.ui, q = queue(m), f = fol(id);
+  const mats = Object.keys(q);
+  const hasFollow = f.teams.length || f.wrestlers.length;
+  const ch = (l, on, act, v = '') => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
+  const chips = `<div class="fchips">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${hasFollow ? ch('★ Following', u.nowMode === 'following', 'nowmode', 'following') : ''}${ch((u.fTeam ? E(teamCode(m, u.fTeam)) : 'Team') + ' ▾', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + ' ▾', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + ' ▾', !!u.fMat, 'nowfilter')}</div>`;
+  const keep = x => { const b = boutForActivity(m, x); const d = x.detail || {};
+    const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { team: p.team?.name, key: key(`${p.firstName} ${p.lastName}`, p.team?.name) });
+    if (u.nowMode === 'following' && !(b ? mineBout(id, b) : sides.some(s => mineSide(id, s)))) return false;
+    if (u.fTeam && !sides.some(s => s && s.team === u.fTeam)) return false;
+    if (u.fWt && String(b?.wt || d.weightClassName) !== String(u.fWt)) return false;
+    return true; };
+  const row = (mat, x, i, showMat) => {
+    const b = boutForActivity(m, x), d = x.detail || {}, ls = d.liveState;
+    const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { name: `${p.firstName} ${p.lastName}`, code: p.team?.abbreviation || '', key: key(`${p.firstName} ${p.lastName}`, p.team?.name), team: p.team?.name, seed: p.seed });
+    const scores = [d.topEventParticipant?.score, d.bottomEventParticipant?.score];
+    const isLive = x.activityStatus === 'live';
+    const mine = b ? mineBout(id, b) : sides.some(s => mineSide(id, s));
+    const clock = isLive && ls ? ` · P${ls.periodNumber || 1} ${ls.clocks?.main?.tick || ''}` : '';
+    const lines = sides.map((s, k) => s ? `<div class="w"><span>${E(s.name)}${followsW(id, s.key) ? ' <span class="st">★</span>' : ''}<span class="t">${E((s.code || '').toUpperCase())}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${isLive && scores[k] != null ? scores[k] : ''}</span></div>` : `<div class="w"><span style="color:var(--dim)">To be decided</span></div>`).join('');
+    return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(mat) + ' · ' : ''}${posLabel(i)}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>#${E(x.number || b?.n || '')} · ${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
+  };
+  let body = chips;
+  if (!mats.length) {
+    body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b><div class="mut" style="margin-top:4px">Final results are on the Event tab.</div></div>`
+      : `<div class="card"><b>No bouts on the mats yet.</b><div class="mut" style="margin-top:4px">The lineup appears here as soon as the event puts bouts on mats in FloWrestling. Checking every 20 s.</div></div>`;
+  } else if (u.nowMode === 'following' || u.fTeam || u.fWt) {
+    const items = []; for (const [mat, l] of Object.entries(q)) l.forEach((x, i) => { if ((!u.fMat || u.fMat === mat) && keep(x)) items.push([mat, x, i]); });
+    items.sort((a, b) => a[2] - b[2]);
+    const what = [u.nowMode === 'following' ? followLabel(id) : '', u.fTeam ? teamCode(m, u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
+    body += `<div class="mut" style="margin:2px 0 10px">${E(what)} · ${items.length} bout${items.length === 1 ? '' : 's'} on the mats, soonest first</div>`;
+    body += items.length ? `<div class="mat">${items.map(([mat, x, i]) => row(mat, x, i, true)).join('')}</div>` : `<div class="card mut">Nothing on the mats right now for this filter.</div>`;
+  } else {
+    for (const [mat, l] of Object.entries(q)) {
+      if (u.fMat && u.fMat !== mat) continue;
+      const k = u.expand === mat ? l.length : 4;
+      body += `<div class="mat"><div class="mh"><span>${E(mat)}</span><span class="mut">${l.length} to go</span></div>${l.slice(0, k).map((x, i) => row(mat, x, i)).join('')}${l.length > k ? `<button class="more" data-act="expand" data-v="${E(mat)}">+ ${l.length - k} more on ${E(mat)} ›</button>` : ''}</div>`;
+    }
+  }
+  const wait = m.sched.filter(a => !a.activity.area?.name).length;
+  if (wait) body += `<div class="mut">${wait} more bouts waiting for a mat.</div>`;
+  return shell({ ev: m.info.title, title: 'Now', meta: `Live bout lineup · updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
+}
+function nowFilterSheet(id, m) {
+  const u = m.ui, q = queue(m);
+  const wts = [...new Set(m.bouts.map(b => b.wt))].sort((a, b) => parseFloat(a) - parseFloat(b));
+  const fc = (l, on, act, v, off) => `<button class="fc${on ? ' on' : ''}${off ? ' off' : ''}" data-act="${act}" data-v="${E(v)}">${E(l)}</button>`;
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter the lineup</h2>
+    <h3>Show</h3><div class="fchips">${fc('All bouts', u.nowMode === 'all', 'nowmode', 'all')}${fc('★ Following', u.nowMode === 'following', 'nowmode', 'following')}</div>
+    <h3>Team</h3><div class="fchips">${teamList(m).map(t => fc(t.code, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
+    <h3>Weight</h3><div class="fchips">${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>
+    <h3>Mat</h3><div class="fchips">${Object.keys(q).map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>
+    <button class="btn" data-act="closesheet">Show bouts</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div>`;
+}
+
+// 11 · Up next
+function nextTab(id, m) {
+  const f = fol(id), pos = position(m);
+  const keys = new Set(f.wrestlers.map(w => w.key));
+  for (const p of entrants(m)) if (f.teams.includes(p.team)) keys.add(p.key);
+  const items = [];
+  for (const k of keys) { const nx = wrestlerBouts(m, k).find(b => !b.done); if (nx) items.push({ k, b: nx, p: pos[nx.id] }); }
+  items.sort((a, b) => (a.p ? a.p.i : 99) - (b.p ? b.p.i : 99) || (followsW(id, b.k) - followsW(id, a.k)) || a.b.num - b.b.num);
+  const status = it => it.p ? `<span class="pill${it.p.i === 0 ? ' live' : ''}">${posLabel(it.p.i)}</span>` : '<span class="pill grey">Waiting</span>';
+  let body = '';
+  if (!keys.size) body = `<div class="card">Follow a team or wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/wrestlers">Pick who to follow</a></div>`;
+  else if (!items.length) body = `<div class="card">Nobody you follow has a bout waiting.${m.bouts.length ? '' : ' Brackets are not posted yet.'}</div>`;
+  const star = items.filter(it => followsW(id, it.k));
+  const feat = star[0] || items[0];
+  if (feat) {
+    const b = feat.b, me = b.top?.key === feat.k ? b.top : b.bot, o = opp(b, feat.k), r1 = record(m, feat.k), r2 = o ? record(m, o.key) : null;
+    const [win, lose] = nextPath(m, b);
+    const todays = wrestlerBouts(m, feat.k).filter(x => x.done).map(x => { const s = x.top?.key === feat.k ? x.top : x.bot; const op = opp(x, feat.k); return `${s.winner ? 'W' : 'L'} ${resultText(x)} ${last(op?.name || '')}${op ? ' (' + op.code + ')' : ''}`; });
+    const met = o && m.bouts.some(x => x.done && x.id !== b.id && [x.top?.key, x.bot?.key].includes(feat.k) && [x.top?.key, x.bot?.key].includes(o.key));
+    body += `<div class="nb"><div class="flex"><span class="k">★ ${E(me.name)} · ${E(b.wt)}</span>${status(feat)}</div>
+      <div class="mut" style="margin-top:4px">${E(b.round || '')} · Bout #${E(b.n)}${feat.p ? ' · ' + E(feat.p.mat) + (feat.p.i ? ` · ${feat.p.i} bout${feat.p.i > 1 ? 's' : ''} away` : '') : ''}</div>
+      <div class="vs"><div class="nm">${E(short(me.name))}<small>${E(me.code)}${me.seed ? ' · seed ' + me.seed : ''} · ${r1.w}–${r1.l} today</small></div><div class="x">VS</div><div class="nm" style="text-align:right">${o ? E(short(o.name)) + `<small>${E(o.code)}${o.seed ? ' · seed ' + o.seed : ''} · ${r2.w}–${r2.l} today</small>` : 'TBD<small>waiting on another bout</small>'}</div></div>
+      <div class="chips">${o ? `<span class="chip">${met ? 'Met earlier today' : 'Not met today'}</span>` : ''}<a class="chip go" href="#e/${id}/bout/${b.id}">Matchup ›</a></div>
+      <div class="path"><b>Win</b><span>${E(win)}${/place|Champion/.test(win) ? '' : ', ' + E(b.wt)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div>
+      ${todays.length ? `<div class="path"><b>Today</b><span>${todays.map(E).join(' · ')}</span></div>` : ''}</div>`;
+  }
+  const rest = items.filter(it => it !== feat);
+  if (rest.length) body += `<h3>${f.teams.length ? E(f.teams.join(' + ')) + ' · ' : ''}still wrestling</h3>` + rest.map(it => { const o = opp(it.b, it.k), me = it.b.top?.key === it.k ? it.b.top : it.b.bot;
+    return `<a class="hr" href="#e/${id}/bout/${it.b.id}"><span class="o">${E(me.name)}${followsW(id, it.k) ? ' ★' : ''} <small>${E(it.b.wt)} · ${E(it.b.round || '')} #${E(it.b.n)}${it.p ? ' · ' + E(it.p.mat) : ''} vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'TBD'}</small></span><span class="r">${status(it)}</span></a>`; }).join('');
+  return shell({ ev: m.info.title, title: 'Up next', meta: `Followed: ${E(followLabel(id))}`, tabs: true, id, active: 'next', body });
+}
+
+// 12 · Brackets
+function bracketsTab(id, m) {
+  const u = m.ui; const divs = m.divs.filter(d => d.brackets.length);
+  if (!divs.length) return shell({ ev: m.info.title, title: 'Brackets', tabs: true, id, active: 'brackets', body: '<div class="card">Brackets are not posted on FloWrestling yet.</div>' });
+  u.div = divs.some(d => d.name === u.div) ? u.div : divs[0].name;
+  const d = divs.find(x => x.name === u.div);
+  const seg = divs.length > 1 ? `<div class="seg">${divs.map(x => `<button class="${x.name === u.div ? 'on' : ''}" data-act="div" data-v="${E(x.name)}">${E(x.name)}</button>`).join('')}</div>` : '';
+  const f = fol(id);
+  const rows = d.brackets.map(br => {
+    const bl = m.bouts.filter(b => b.bracketId === br.id && !b.bye); const left = bl.filter(b => !b.done).length;
+    const mine = entrants(m).filter(p => p.wt === br.weight && p.div === d.name && (followsW(id, p.key) || f.teams.includes(p.team)));
+    const champ = plc(m, br.id).find(p => p.place === 1);
+    return `<a class="hr" href="#e/${id}/wt/${br.id}"><span class="num">${E(br.weight)}</span><span class="o">${champ ? E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` : `${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
+  }).join('');
+  return shell({ ev: m.info.title, title: 'Brackets', meta: `${d.brackets.length} weights · tap one for every bout`, tabs: true, id, active: 'brackets', body: seg + rows });
+}
+// 13 · One weight
+function weightPage(id, m, rest) {
+  const br = m.br[rest[0]]; if (!br) return bracketsTab(id, m);
+  const bl = m.bouts.filter(b => b.bracketId === rest[0] && !b.bye);
+  const order = ['Prelim', 'Round of 64', 'Round of 32', 'Round of 16', 'Quarterfinal', 'Consolation', 'Semifinal', 'Consolation semi', 'Final'];
+  const groups = {}; for (const b of bl) (groups[b.round || 'Bouts'] = groups[b.round || 'Bouts'] || []).push(b);
+  const keys = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 1 || 50) - (order.indexOf(b) + 1 || 50) || a.localeCompare(b));
+  const pos = position(m);
+  let body = '';
+  const pl = plc(m, rest[0]);
+  if (pl.length) body += `<h3>Placers</h3>` + pl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''} <small>${E(teamCode(m, p.teamName))}</small></span></a>`).join('');
+  for (const k of keys) body += `<div class="rd">${E(k)}</div>` + groups[k].sort((a, b) => a.num - b.num).map(b => boutCard(id, m, b, pos[b.id] ? `${E(pos[b.id].mat)} · ${posLabel(pos[b.id].i).toLowerCase()}` : '')).join('');
+  return shell({ ev: m.info.title, title: `${br.weight}${m.divs.length > 1 ? ' · ' + br.div : ''}`, meta: `${bl.length} bouts · ${bl.filter(b => !b.done).length} still to wrestle`, back: [`e/${id}/brackets`, 'Brackets'], tabs: true, id, active: 'brackets', body });
+}
+
+// 14 · Scores
+function scoresTab(id, m) {
+  const u = m.ui; const g = m.scores;
+  if (!g.length || !g.some(x => x.items.length)) return shell({ ev: m.info.title, title: 'Scores', tabs: true, id, active: 'scores', body: '<div class="card">Team scores are not on FloWrestling yet.</div>' });
+  u.scoreGroup = g.some(x => x.id === u.scoreGroup) ? u.scoreGroup : (g.find(x => x.items.length) || g[0]).id;
+  const cur = g.find(x => x.id === u.scoreGroup);
+  const seg = g.length > 1 ? `<div class="seg">${g.map(x => `<button class="${x.id === u.scoreGroup ? 'on' : ''}" data-act="scoregroup" data-v="${E(x.id)}">${E(x.title)}</button>`).join('')}</div>` : '';
+  const rows = cur.items.map(t => `<tr class="tap${followsT(id, t.teamName) ? ' me' : ''}" data-href="#e/${id}/t/${encodeURIComponent(t.teamName)}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)} <span class="mut">${E(teamCode(m, t.teamName))}</span></td><td class="p">${E(t.score)}</td></tr>`).join('');
+  return shell({ ev: m.info.title, title: 'Scores', meta: REPLAY ? 'Replay: these are the final team scores' : `Team scores from FloWrestling · ${E(cur.title)}`, tabs: true, id, active: 'scores', body: seg + `<table>${rows}</table><div class="mut" style="margin-top:10px">Tap a team for its wrestlers.</div>` });
+}
+
+// 15 · Matchup
+function boutPage(id, m, rest) {
+  const b = m.byId[rest[0]]; if (!b) return nowTab(id, m);
+  const pos = position(m)[b.id];
+  const side = s => { if (!s) return { h: '<div class="nm">TBD</div>', today: '' }; const r = record(m, s.key);
+    const today = wrestlerBouts(m, s.key).filter(x => x.done && x.id !== b.id).map(x => { const me = x.top?.key === s.key ? x.top : x.bot, o = opp(x, s.key); return `<div class="hr" style="display:block"><b style="font-size:12.5px;color:${me.winner ? '#4ade80' : '#f87171'}">${me.winner ? 'W' : 'L'} ${E(resultText(x))}</b><small style="display:block;color:var(--mut);font-size:11px">${E(o?.name || '')} (${E(o?.code || '')}) · ${E(x.round || '')}</small></div>`; }).join('') || '<div class="mut">No other bouts today</div>';
+    return { r, today, s }; };
+  const A = side(b.top), B = side(b.bot);
+  const h2h = b.top && b.bot ? m.bouts.filter(x => x.done && x.id !== b.id && [x.top?.key, x.bot?.key].includes(b.top.key) && [x.top?.key, x.bot?.key].includes(b.bot.key)) : [];
+  const st = b.done ? `<span style="color:#4ade80">${E(resultText(b))}</span>` : pos ? `<span style="color:#fb923c">${E(pos.mat)} · ${posLabel(pos.i).toLowerCase()}</span>` : 'waiting for a mat';
+  const nm = (s, right) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}" style="color:var(--hi);font-weight:800;font-size:16px;${right ? 'text-align:right' : ''}">${E(s.name)}${followsW(id, s.key) ? ' ★' : ''}<small style="display:block;font-size:12px;color:var(--mut);font-weight:600">${E(s.code)}${s.seed ? ' · seed ' + s.seed : ''}${b.done ? ' · ' + E(s.score ?? '') : ''}</small></a>` : '<span class="nm">To be decided</span>';
+  const [win, lose] = nextPath(m, b);
+  const body = `<div class="mut">${E(b.round || '')} · ${E(b.wt)} · Bout #${E(b.n)} · ${st}</div>
+    <div class="vs">${nm(b.top)}<div class="x">VS</div>${nm(b.bot, true)}</div>
+    <div class="stat"><div><b>${A.r ? A.r.w + '–' + A.r.l : '–'}</b><span>today</span></div><div><b>${B.r ? B.r.w + '–' + B.r.l : '–'}</b><span>today</span></div></div>
+    ${b.done ? '' : `<div class="path"><b>Winner</b><span>${E(win)}</span></div><div class="path"><b>Loser</b><span>${E(lose)}</span></div>`}
+    <h3>Head to head today</h3>${h2h.length ? h2h.map(x => boutCard(id, m, x)).join('') : '<div class="mut">No earlier meeting today</div>'}
+    <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
+    <div id="flolinks" class="mut" style="margin-top:14px"></div>`;
+  setTimeout(() => floLinks(id, b), 0);
+  return shell({ ev: m.info.title, title: 'Matchup', meta: 'Read live from FloWrestling', back: [history.length > 1 ? 'back' : `e/${id}/now`, 'Back'], tabs: true, id, active: 'next', body });
+}
+async function floLinks(id, b) { // Flo profile links for earlier seasons, from Flo's bout detail
+  try { const d = await FLO.boutDetail(id, b.id); const urls = []; (function w(o) { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (typeof v === 'string' && /flowrestling\.org\/(people|athletes|wrestlers|profile)/i.test(v)) urls.push(v); else w(v); } })(d);
+    const el = document.getElementById('flolinks'); if (el && urls.length) el.innerHTML = 'Earlier seasons: ' + [...new Set(urls)].slice(0, 2).map((u, i) => `<a href="${E(u)}" target="_blank" rel="noopener">${E([b.top?.name, b.bot?.name][i] || 'Profile')} on Flo ›</a>`).join(' · ');
+  } catch (e) {}
+}
+
+// 16 · Wrestler
+function wrestlerPage(id, m, rest) {
+  const k = rest[0]; const p = entrantOf(m, k) || { name: k.split('|')[0], team: k.split('|')[1], key: k };
+  const bl = wrestlerBouts(m, k), r = record(m, k), nx = bl.find(b => !b.done), pos = position(m), on = followsW(id, k);
+  const place = placeOf(m, k);
+  let body = `<div class="stat"><div><b>${r.w}–${r.l}</b><span>today</span></div><div><b>${p.seed || '–'}</b><span>seed</span></div><div><b>${r.f}</b><span>falls</span></div></div>`;
+  if (nx) { const o = opp(nx, k), ps = pos[nx.id]; const [win, lose] = nextPath(m, nx);
+    body += `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/bout/${nx.id}"><div class="k">Next</div><div style="font-size:17px;font-weight:800;margin:4px 0;color:var(--hi)">${E(nx.round || 'Bout')} #${E(nx.n)}${ps ? ' · ' + E(ps.mat) + ' · ' + posLabel(ps.i).toLowerCase() : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'} · Matchup ›</div>
+      <div class="path" style="margin-top:8px"><b>Win</b><span>${E(win)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div></a>`; }
+  else if (place) body += `<div class="nb"><div class="k">Finished</div><div style="font-size:17px;font-weight:800;margin-top:4px;color:var(--hi)">${E(place)}</div></div>`;
+  const done = bl.filter(b => b.done);
+  body += `<h3>Today</h3>` + (done.length ? done.map(b => { const me = b.top?.key === k ? b.top : b.bot, o = opp(b, k); return `<a class="hr" href="#e/${id}/bout/${b.id}"><span class="wl ${me.winner ? 'w' : 'l'}">${me.winner ? 'W' : 'L'}</span><span class="o">${E(o?.name || '')} <small>${E(o?.code || '')} · ${E(b.round || '')} #${E(b.n)}</small></span><span class="r">${E(resultText(b))}</span></a>`; }).join('') : '<div class="mut">No bouts wrestled yet</div>');
+  body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followw" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button>`;
+  const status = nx ? 'still alive' : place || (bl.length ? 'done for the day' : '');
+  return shell({ ev: m.info.title, title: p.name, meta: `${E(p.team)} · ${E(p.wt || '')}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
+}
+
+// 17 · Team
+function teamPage(id, m, rest) {
+  const t = rest[0], on = followsT(id, t);
+  const g = m.scores.find(x => x.id === m.ui.scoreGroup) || m.scores[0]; const row = (g?.items || []).find(x => x.teamName === t);
+  const ppl = entrants(m).filter(p => p.team === t).sort((a, b) => (a.div || '').localeCompare(b.div || '') || parseFloat(a.wt) - parseFloat(b.wt));
+  const pos = position(m);
+  const alive = ppl.filter(p => wrestlerBouts(m, p.key).some(b => !b.done)).length;
+  let body = `<div class="stat"><div><b>${row ? ord(row.place) : '–'}</b><span>place now</span></div><div><b>${row ? E(row.score) : '–'}</b><span>points</span></div><div><b>${alive}</b><span>still in</span></div></div>`;
+  let lastDiv = null;
+  for (const p of ppl) {
+    if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }
+    const r = record(m, p.key), nx = wrestlerBouts(m, p.key).find(b => !b.done), ps = nx && pos[nx.id], pl = placeOf(m, p.key);
+    const s = nx ? `<span class="pill${ps && ps.i === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? posLabel(ps.i).toLowerCase() : 'waiting'}</span>` : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
+    body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small></span><span class="r">${s}</span></a>`;
+  }
+  body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;
+  return shell({ ev: m.info.title, title: t, meta: `${E(teamCode(m, t))} · ${ppl.length} entries`, back: ['back', 'Back'], tabs: true, id, active: 'scores', body });
+}
+
+// Share sheet
+function shareSheet(id) {
+  const f = fol(id);
+  const base = location.origin + location.pathname;
+  const url = `${base}?e=${id}${f.teams.length ? '&t=' + encodeURIComponent(f.teams.join('~')) : ''}${f.wrestlers.length ? '&w=' + encodeURIComponent(f.wrestlers.map(w => w.key).join('~')) : ''}`;
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share with family</h2>
+    <div class="mut">Opens this event on their phone, already following ${E(followLabel(id))}.</div>
+    <input class="inp" style="font-size:13px;margin-top:12px" readonly value="${E(url)}" id="shareurl">
+    <button class="btn" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;
+}
+
+// ---------------- Clicks ----------------
+let sheetOpen = null;
+function openSheet(html) { closeSheet(); const d = document.createElement('div'); d.innerHTML = html; sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen); }
+function closeSheet() { if (sheetOpen) { sheetOpen.remove(); sheetOpen = null; } }
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-act],[data-href],a[href="#back"]');
+  if (!a) return;
+  if (a.matches('a[href="#back"]')) { e.preventDefault(); history.length > 1 ? history.back() : go('home'); return; }
+  if (a.dataset.href) { go(a.dataset.href.slice(1)); return; }
+  const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1], m = id && model(id);
+  if (act === 'closesheet') { if (e.target.closest('[data-stop]') && a.classList.contains('sheetbg')) return; closeSheet(); render(true); return; }
+  if (['search', 'paste', 'wq'].includes(act)) return;
+  e.preventDefault();
+  switch (act) {
+    case 'remove': if (a.dataset.confirm === '1') { Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
+    case 'when': SR.when = v; return draw(addScreen());
+    case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz }); return go(`e/${eid}/auto`); }
+    case 'pickteam': toggleT(id, v); return render();
+    case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam, teams: f.noTeam ? f.teams : [] }); return render(); }
+    case 'finder': m.ui.finder = v; m.ui.finderWt = null; m.ui.q = ''; return render();
+    case 'finderdiv': m.ui.finderDiv = v; m.ui.finderWt = null; return render();
+    case 'finderwt': m.ui.finderWt = v || null; return render();
+    case 'pickw': { const p = entrants(m).find(x => x.key === v) || fol(id).wrestlers.find(x => x.key === v); if (p) toggleW(id, p); return soft(); }
+    case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler, wrestlers: f.noWrestler ? f.wrestlers : [] }); return render(); }
+    case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'now' : 'event'}`);
+    case 'followteam': toggleT(id, v); return soft();
+    case 'followw': { const p = entrantOf(m, v) || { key: v, name: v.split('|')[0], team: v.split('|')[1] }; toggleW(id, p); return soft(); }
+    case 'nowmode': m.ui.nowMode = v; if (v === 'all') { m.ui.fTeam = m.ui.fWt = m.ui.fMat = null; } if (sheetOpen) { closeSheet(); openSheet(nowFilterSheet(id, m)); } return soft();
+    case 'nowfilter': return openSheet(nowFilterSheet(id, m));
+    case 'fteam': m.ui.fTeam = m.ui.fTeam === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
+    case 'fwt': m.ui.fWt = m.ui.fWt === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
+    case 'fmat': m.ui.fMat = m.ui.fMat === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
+    case 'clearfilters': m.ui.fTeam = m.ui.fWt = m.ui.fMat = null; m.ui.nowMode = 'all'; closeSheet(); return render();
+    case 'expand': m.ui.expand = m.ui.expand === v ? null : v; return soft();
+    case 'div': m.ui.div = v; return render();
+    case 'scoregroup': m.ui.scoreGroup = v; return render();
+    case 'share': return openSheet(shareSheet(id));
+    case 'copy': { const inp = document.getElementById('shareurl'); try { await navigator.clipboard.writeText(inp.value); a.textContent = 'Copied'; } catch (err) { inp.select(); a.textContent = 'Press and hold to copy'; } return; }
+    case 'retry': m.loaded = false; m.err = ''; return render();
+    case 'replayauto': REPLAY.auto = !REPLAY.auto; return soft();
+  }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const act = e.target.dataset.act;
+  if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) doSearch(q); document.activeElement.blur(); }
+  if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'wq') { const r = route(), m = model(r[1]); m.ui.q = e.target.value; const pos = e.target.selectionStart; draw(wrestlersStep(r[1], m)); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); }
+  if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }
+});
+
+// ---------------- Start ----------------
+(function start() {
+  if (REPLAY) document.body.classList.add('rp');
+  if (Q.get('e')) { // opened from a shared link
+    const id = FLO.parseId(Q.get('e')) || Q.get('e');
+    const f = Store.ev(id) || { teams: [], wrestlers: [] };
+    const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => ({ key: k, name: k.split('|')[0], team: k.split('|')[1] || '' }));
+    Store.saveEv(id, { teams: [...new Set([...f.teams, ...t])], wrestlers: [...f.wrestlers, ...w.filter(x => !f.wrestlers.some(y => y.key === x.key))], setupDone: true });
+    history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + `#e/${id}/auto`);
+  }
+  render();
+  setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
+})();

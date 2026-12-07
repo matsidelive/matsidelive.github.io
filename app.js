@@ -297,7 +297,7 @@ function home() {
     <div class="mut" style="margin-top:4px">${E(fmtDate(e.start, e.tz))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
-  if (!evs.length) body = `<div class="empty"><div class="eico">＋</div><div style="font-size:16px;font-weight:800;margin:10px 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;
+  if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;
   if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;

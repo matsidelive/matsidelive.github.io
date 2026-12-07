@@ -289,6 +289,7 @@ function draw(html, after) { $app.innerHTML = html; lastRender = Date.now(); aft
 // 0 · My events
 function home() {
   stopPolling();
+  SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
   const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
   const now = Date.now();
   const grp = { live: [], soon: [], ended: [] };
@@ -602,8 +603,10 @@ function addScreen() {
 async function doSearch(q) {
   const pid = FLO.parseId(q); if (pid) return go('add/' + pid);
   SR = { ...SR, q, busy: true, err: '', st: null }; draw(addScreen());
-  try { SR.res = await FLO.search(q); } catch (e) { SR.err = 'Search did not reach FloWrestling. Check the connection and try again.'; SR.res = null; }
-  SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
+  let res = null, err = '';
+  try { res = await FLO.search(q); } catch (e) { err = 'Search did not reach FloWrestling. Check the connection and try again.'; }
+  if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile
+  SR.res = res; SR.err = err; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
 }
 
 // 2 · Confirm the event

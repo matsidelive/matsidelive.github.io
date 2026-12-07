@@ -312,8 +312,9 @@ function miles(a, b) { const R = 3958.8, r = x => x * Math.PI / 180; const dl = 
 const stOf = e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1];
 const NB = { status: 'off', loc: null, live: null, soon: null, busy: false, coords: {} };
 let wasAllowed = false; try { wasAllowed = localStorage.getItem('msl_loc') === 'on'; if (wasAllowed) NB.status = 'want'; } catch (e) {}
+let READY = false; // set once the start-up version check is done, so the iPhone's location prompt never comes just before a reload
 function askLocation(fromTap) {
-  if (NB.status === 'asking') return;
+  if (NB.status === 'asking' || (!fromTap && !READY)) return;
   if (!navigator.geolocation) { NB.status = 'unsupported'; return locChanged(); }
   NB.status = 'asking'; if (fromTap) locChanged();
   navigator.geolocation.getCurrentPosition(p => {
@@ -930,16 +931,21 @@ async function freshCheck() {
     const mine = (document.querySelector('script[src*="app.js"]')?.getAttribute('src') || '').split('v=')[1] || '';
     const html = await (await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' })).text();
     const live = (html.match(/app\.js\?v=(\d+)/) || [])[1] || '';
-    if (live && live !== mine && sessionStorage.getItem('msl_reloaded') !== live) { sessionStorage.setItem('msl_reloaded', live); const u = new URL(location.href); u.searchParams.set('v', live); location.replace(u.href); }
+    if (live && live !== mine && !READY && sessionStorage.getItem('msl_reloaded') !== live) { sessionStorage.setItem('msl_reloaded', live); const u = new URL(location.href); u.searchParams.set('v', live); location.replace(u.href); return true; }
   } catch (e) {}
+  return false;
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) freshCheck(); });
+// Only at start-up, before location is asked for: a reload in the middle of use would make the iPhone ask for location again.
 
 // ---------------- Start ----------------
 (function start() {
   if (REPLAY) document.body.classList.add('rp');
-  if (User.get()?.name && NB.status === 'want') askLocation(false);
-  flushLog(); checkAccess(); freshCheck();
+  flushLog(); checkAccess();
+  Promise.race([freshCheck(), new Promise(r => setTimeout(() => r(false), 3000))]).then(reloading => {
+    if (reloading) return;
+    READY = true;
+    if (User.get()?.name && NB.status === 'want') askLocation(false);
+  });
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');
     const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => ({ key: k, name: k.split('|')[0], team: k.split('|')[1] || '' }));

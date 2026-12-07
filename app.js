@@ -252,7 +252,7 @@ const TABS = [['event', 'Event'], ['now', 'Now'], ['next', 'Up next'], ['bracket
 function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
-  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="opacity:.35;pointer-events:none"' : ''}><div>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   const lg = logo ? `<img class="logo ${logo}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
@@ -658,9 +658,15 @@ function teamList(m) {
 }
 function teamsStep(id, m) {
   const f = fol(id); const T = teamList(m);
-  const chips = T.map(t => `<button class="tm${f.teams.includes(t.name) ? ' star' : ''}" data-act="pickteam" data-v="${E(t.name)}"><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${f.teams.includes(t.name) ? '✓' : ''}</s></button>`).join('');
+  // Big events (2026 Mortal Combat Championships: 126 teams) get a search box, one team per row so full names show, and picked teams listed first
+  const big = T.length > 16, u = m.ui, q = (u.tq || '').trim().toLowerCase();
+  const chip = t => `<button class="tm${f.teams.includes(t.name) ? ' picked' : ''}" data-act="pickteam" data-v="${E(t.name)}" data-k="${E((t.name + ' ' + t.code).toLowerCase())}"${q && !(t.name + ' ' + t.code).toLowerCase().includes(q) ? ' hidden' : ''}><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${f.teams.includes(t.name) ? '✓' : ''}</s></button>`;
+  const picked = T.filter(t => f.teams.includes(t.name));
   const body = `<button class="none${f.noTeam ? ' on' : ''}" data-act="noteam"><span class="ck2">${f.noTeam ? '✓' : ''}</span>No specific team to follow</button>
-    <h3>${T.length} team${T.length === 1 ? '' : 's'} at this event</h3><div class="teams"${f.noTeam ? ' style="opacity:.45"' : ''}>${chips}</div>
+    ${big && picked.length ? `<h3>Your team${picked.length > 1 ? 's' : ''}</h3><div class="teams one mine">${picked.map(chip).join('')}</div>` : ''}
+    <h3>${T.length} team${T.length === 1 ? '' : 's'} at this event${big ? ' · search or scroll' : ''}</h3>
+    ${big ? `<input id="tq" class="inp" style="margin-top:8px" placeholder="🔍 Search ${T.length} teams" value="${E(u.tq || '')}" autocomplete="off" data-act="tq">` : ''}
+    <div class="teams${big ? ' one' : ''}"${f.noTeam ? ' style="opacity:.45"' : ''}>${T.map(chip).join('')}</div><div id="tnone" class="mut" style="margin-top:8px"${q && !T.some(t => (t.name + ' ' + t.code).toLowerCase().includes(q)) ? '' : ' hidden'}>No team matches “${E(u.tq || '')}”.</div>
     <div class="mut" style="margin-top:12px">${f.noTeam ? 'No team followed. Every team shows equally.' : f.teams.length ? `${f.teams.length} team${f.teams.length > 1 ? 's' : ''} selected` : 'Pick one or more, or no specific team'}</div>
     <a class="btn" href="#e/${id}/wrestlers"${!f.noTeam && !f.teams.length ? ' style="opacity:.4;pointer-events:none"' : ''}>Next</a>`;
   return shell({ ev: m.info.title, title: 'Which team(s) are you here for?', meta: 'Step 2 of 3 · pick one or more', back: ['home', 'My events'], body, tabs: true, id, dimTabs: true });
@@ -745,7 +751,7 @@ function eventTab(id, m) {
     body += followCard();
   }
   const T = teamList(m);
-  body += `<h3>Teams · tap ☆ to follow</h3><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' star' : ''}" data-act="followteam" data-v="${E(t.name)}"><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>
+  body += `<h3>Teams · tap ☆ to follow</h3><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>
     <a class="fbtn" href="#e/${id}/wrestlers">Change who I follow</a>
     <div class="mut" style="margin-top:14px">Results and mats come straight from FloWrestling. <a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on Flo ›</a></div>`;
   return shell({ ev: i.title, title, meta, back: ['home', 'My events'], share: true, tabs: true, id, active: 'event', body });
@@ -982,7 +988,7 @@ document.addEventListener('click', async e => {
   if (a.dataset.href) { go(a.dataset.href.slice(1)); return; }
   const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1], m = id && model(id);
   if (act === 'closesheet') { if (e.target.closest('[data-stop]') && a.classList.contains('sheetbg')) return; closeSheet(); render(true); return; }
-  if (['search', 'paste', 'wq'].includes(act)) return;
+  if (['search', 'paste', 'wq', 'tq'].includes(act)) return;
   e.preventDefault();
   switch (act) {
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
@@ -1028,6 +1034,11 @@ document.addEventListener('submit', e => {
   if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'tq') { // filter the team list in place, so the keyboard stays open
+    const r = route(), m = model(r[1]), q = e.target.value.trim().toLowerCase(); m.ui.tq = e.target.value; let n = 0;
+    document.querySelectorAll('.teams:not(.mine) [data-act=pickteam]').forEach(b => { const on = !q || b.dataset.k.includes(q); b.hidden = !on; n += on; });
+    const t = document.getElementById('tnone'); if (t) { t.hidden = n > 0; t.textContent = `No team matches “${e.target.value}”.`; } return;
+  }
   if (e.target.id === 'wq') { const r = route(), m = model(r[1]); m.ui.q = e.target.value; const pos = e.target.selectionStart; draw(wrestlersStep(r[1], m)); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }
 });

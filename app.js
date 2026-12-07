@@ -310,9 +310,10 @@ function home() {
   const grp = { live: [], soon: [], ended: [] };
   for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5; (now < s - 2 * 36e5 ? grp.soon : now <= en ? grp.live : grp.ended).push(e); }
   grp.soon.sort((a, b) => new Date(a.start) - new Date(b.start));
-  const card = (e, live) => `<div class="${live ? 'nb' : 'card'}" style="position:relative"><button class="x" style="position:absolute;right:8px;top:8px" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>
-    <a href="#e/${e.id}/auto" style="color:inherit;font-weight:inherit;display:block">${live ? '<span class="pill live">● Live</span>' : ''}<div style="font-weight:800;margin-top:${live ? 8 : 0}px;padding-right:24px;color:var(--hi)">${E(e.title || 'Event ' + e.id)}</div>
-    <div class="mut" style="margin-top:4px">${E(fmtDate(e.start, e.tz))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
+  // Every event card is the same compact size: one line each for name, date and place, and who is followed (Neil, 2026-12-07)
+  const card = (e, live) => `<div class="${live ? 'nb' : 'card'} evc"><button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>
+    <a href="#e/${e.id}/auto"><div class="t">${live ? '<span class="pill live">● Live</span> ' : ''}${E(e.title || 'Event ' + e.id)}</div>
+    <div class="mut">${E(fmtDate(e.start, e.tz))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
   if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;

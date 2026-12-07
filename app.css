@@ -119,3 +119,12 @@ body.rp .body{padding-bottom:170px}
 /* Home-screen app: iOS blurs a band under the status bar that reaches past the safe-area inset (Neil, 2026-12-07: "Top is cut off"), so start the header lower there */
 @media (display-mode: standalone){.top{padding-top:calc(env(safe-area-inset-top,0px) + 40px)}.shr{top:calc(env(safe-area-inset-top,0px) + 40px)}}
 [hidden]{display:none!important}
+
+/* My events: compact cards, all the same height (Neil, 2026-12-07: "same size, smaller is preferable") */
+.evc{position:relative;padding:10px 12px;margin-bottom:8px}
+.evc>a{display:block;color:inherit;font-weight:inherit}
+.evc .t{font-size:15px;font-weight:800;color:var(--hi);padding-right:26px}
+.evc .t,.evc .mut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evc .mut{margin-top:2px}
+.evc .x{position:absolute;right:4px;top:4px}
+.evc .pill{font-size:10px;vertical-align:2px}

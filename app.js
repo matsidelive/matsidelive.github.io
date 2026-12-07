@@ -431,30 +431,44 @@ function gateGo() {
 }
 function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = window.scrollY; draw(addScreen()); window.scrollTo(0, y); } }
 async function loadNear() {
-  if (NB.busy) return; NB.busy = true; redrawAdd();
+  if (NB.busy) return; NB.busy = true; NB.daysLoaded = DAYS(); NB.prog = { step: 0, done: 0, total: NB.daysLoaded * FLO.LEVELS.length, found: 0, last: '' }; redrawAdd();
+  const P = NB.prog, stage = (step, total) => { Object.assign(P, { step, done: 0, total }); drawProg(); };
+  const counted = fn => async (x, k) => { try { return await fn(x, k); } finally { P.done++; drawProg(); } };
   try {
     const now = Date.now(), ymd = t => new Date(t).toLocaleDateString('en-CA');
-    const lists = await FLO.pool([0, 1, 2, 3, 4, 5, 6], 4, k => FLO.day(ymd(now + k * 864e5)));
+    // Flo's schedule is kept on this phone a short while (today 10 min, later days 1 hour) so reopening this screen is quick
+    let DC = {}; try { DC = JSON.parse(localStorage.getItem('msl_days') || '{}'); } catch (e) {}
+    const tick = () => { P.done++; drawProg(); };
+    const lists = await FLO.pool([...Array(NB.daysLoaded).keys()], 4, async k => {
+      const d = ymd(now + k * 864e5), c = DC[d];
+      if (c && now - c.t < (k ? 36e5 : 6e5)) { P.done += FLO.LEVELS.length; drawProg(); return c.list; }
+      const list = await FLO.day(d, tick); DC[d] = { t: now, list }; return list;
+    });
+    for (const d of Object.keys(DC)) if (d < ymd(now)) delete DC[d];
+    try { localStorage.setItem('msl_days', JSON.stringify(DC)); } catch (e) {}
     const all = []; const seen = new Set();
     for (const l of lists) for (const e of l || []) if (!seen.has(e.id) && e.place && !/^tbd$/i.test(e.place.trim()) && seen.add(e.id)) all.push(e);
     let today = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
     let later = all.filter(e => new Date(e.start) > now);
     if (NB.loc) { // only nearby states (keeps the reads down: Flo lists hundreds of events on a Saturday)
-      const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < 380).map(([k]) => k));
+      const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < RADIUS() + 220).map(([k]) => k)); // states that reach within the chosen distance
       near.add(Object.entries(CENT).sort((a, b) => miles(NB.loc, { lat: a[1][0], lon: a[1][1] }) - miles(NB.loc, { lat: b[1][0], lon: b[1][1] }))[0][0]);
       later = later.filter(e => near.has(stOf(e))); today = today.filter(e => near.has(stOf(e)));
     }
     // Flo's event details (place, kind, schedule listing) don't change: kept on this phone for 12 hours so the list comes back fast
-    let MC = {}; try { MC = JSON.parse(localStorage.getItem('msl_meta') || '{}'); } catch (e) {}
+    let MC = {}; try { MC = JSON.parse(localStorage.getItem('msl_meta2') || '{}'); } catch (e) {}
     for (const [k, v] of Object.entries(MC)) { if (now - v.t > 432e5) delete MC[k]; else if (!(k in NB.meta)) NB.meta[k] = { ...v }; }
     const need = [...today, ...later].filter(e => !(e.id in NB.meta)).slice(0, 800);
-    const got = await FLO.pool(need, 10, e => FLO.meta(e.id));
+    stage(1, need.length);
+    const got = await FLO.pool(need, 10, counted(e => FLO.meta(e.id)));
     need.forEach((e, i) => { NB.meta[e.id] = got[i] || {}; if (got[i]) MC[e.id] = { ...got[i], t: now }; });
-    try { localStorage.setItem('msl_meta', JSON.stringify(MC)); } catch (e) {}
-    // Brackets: only read for events that could be tournaments (set up on Flo, not a template), today's or within 250 miles
-    const near250 = e => { const c = NB.meta[e.id]?.coords; return !NB.loc || !c || miles(NB.loc, c) <= 250; };
-    const cand = [...today, ...later.filter(near250)].filter(e => { const m = NB.meta[e.id]; return m && !m.listed && !/template/i.test(e.title) && !('weights' in m); });
-    const wg = await FLO.pool(cand, 10, e => FLO.weights(e.id));
+    try { localStorage.setItem('msl_meta2', JSON.stringify(MC)); localStorage.removeItem('msl_meta'); } catch (e) {}
+    // Brackets: only read for events that could be tournaments (set up on Flo, not a template) within the chosen distance
+    const inRange = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return true; const d = miles(NB.loc, c); return d <= RADIUS(); };
+    today = today.filter(inRange); later = later.filter(inRange);
+    const cand = [...today, ...later].filter(e => { const m = NB.meta[e.id]; return m && !m.listed && !/template/i.test(e.title) && !('weights' in m); });
+    stage(2, cand.length);
+    const wg = await FLO.pool(cand, 10, counted(async e => { const w = await FLO.weights(e.id); if (w >= 5) { P.found++; P.last = e.title; } return w; }));
     cand.forEach((e, i) => { NB.meta[e.id].weights = wg[i] ?? -1; });
     // Only multi-mat tournaments with live data (Neil, 2026-12-07: "This app is to be used for multiple mat events ... not for typical duals matches").
     // 5+ weight-class brackets on Flo confirm it (counted even while hidden before the event). Before any are set up: made by an organizer on Flo
@@ -463,30 +477,64 @@ async function loadNear() {
     const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && (m.weights >= 5 || (m.weights === 0 && !m.dual)); };
     today = today.filter(tourney); later = later.filter(tourney);
     const run = today.filter(e => !(e.id in NB.run));
-    const rr = await FLO.pool(run, 6, e => FLO.running(e.id));
+    stage(3, run.length);
+    const rr = await FLO.pool(run, 6, counted(e => FLO.running(e.id)));
     run.forEach((e, i) => { NB.run[e.id] = rr[i] || { live: false, teams: -1 }; });
     const dist = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
     for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { weights: NB.meta[e.id]?.weights || 0, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
     const byMi = (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9);
     NB.live = today.filter(e => NB.run[e.id]?.live).sort(byMi);
-    // Upcoming: today's events Flo isn't running yet, then the next 7 days, within 250 miles
+    // Upcoming: today's events Flo isn't running yet, then the next 7 days, within the chosen distance
     for (const e of today) { const n = NB.run[e.id]?.teams; e.note = n === 0 ? 'No wrestlers entered on Flo yet' : n === 1 ? 'Only one team entered on Flo so far' : ''; }
     for (const e of later) e.note = e.weights >= 5 ? '' : 'Weights not set up on Flo yet';
-    NB.soon = [...today.filter(e => !NB.run[e.id]?.live), ...later].filter(e => e.mi == null ? !NB.loc : e.mi <= 250)
+    NB.soon = [...today.filter(e => !NB.run[e.id]?.live), ...later].filter(e => e.mi != null ? e.mi <= RADIUS() : !NB.loc)
       .sort((a, b) => new Date(a.start).setHours(0, 0, 0, 0) - new Date(b.start).setHours(0, 0, 0, 0) || byMi(a, b));
     NB.err = '';
   } catch (e) { NB.err = 'Could not reach FloWrestling for today’s events.'; NB.live = NB.live || []; NB.soon = NB.soon || []; }
-  NB.busy = false; redrawAdd();
+  NB.busy = false;
+  if (NB.again) { NB.again = false; NB.live = null; NB.soon = null; return loadNear(); }
+  redrawAdd();
 }
 // Filters on the Add screen, remembered on this phone
-let NF = { g: '', l: '' }; try { NF = { ...NF, ...JSON.parse(localStorage.getItem('msl_filters') || '{}') }; } catch (e) {} delete NF.t;
-const FILTERS = { g: [['', 'Boys & girls'], ['male', 'Boys'], ['female', 'Girls']], l: [['', 'All levels'], ['hs', 'High school'], ['young', 'Middle & youth']] };
+let NF = { w: '7', s: 'date', d: '100', g: '', l: '' }; try { NF = { ...NF, ...JSON.parse(localStorage.getItem('msl_filters') || '{}') }; } catch (e) {} delete NF.t;
+const FILTERS = { w: [['7', 'Next 7 days'], ['wk', 'This weekend'], ['14', 'Next 14 days'], ['1', 'Today']], s: [['date', 'Sort: date'], ['dist', 'Sort: distance'], ['name', 'Sort: name']], d: [['100', 'Within 100 mi'], ['250', 'Within 250 mi'], ['500', 'Within 500 mi'], ['50', 'Within 50 mi']], g: [['', 'Boys & girls'], ['male', 'Boys'], ['female', 'Girls']], l: [['', 'All levels'], ['hs', 'High school'], ['young', 'Middle & youth']] };
+// Distance limits the search itself (fewer events to check, so it's faster), not just the list (Neil, 2026-12-07: "How about limit it to a distance?")
+const RADIUS = () => Number(NF.d) || 100;
+// Time range (Neil, 2026-12-07: "Time range"): which days the lists cover, and how many days of Flo's schedule to read
+function WINDOW() {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = (n) => new Date(t0.getTime() + n * 864e5);
+  const w = NF.w || '7', dow = t0.getDay();
+  if (w === '1') return [t0, day(1)];
+  if (w === 'wk') { const fri = dow === 5 || dow === 6 || dow === 0 ? (dow === 0 ? -2 : 5 - dow) : 5 - dow; return [day(Math.max(0, fri)), day((7 - dow) % 7 + 1)]; } // Friday to end of Sunday
+  return [t0, day(Number(w) || 7)];
+}
+const DAYS = () => Math.max(1, Math.round((WINDOW()[1] - new Date(new Date().setHours(0, 0, 0, 0))) / 864e5));
+const inWin = e => { const [a, b] = WINDOW(); return new Date(e.start) < b && new Date(e.end) >= a; };
+// Sort for the suggested lists (Neil, 2026-12-07: "Sort by name / date / distance"); search results keep Flo's order
+function sortBy(list) {
+  const t = e => new Date(e.start).getTime(), d = e => e.mi ?? 1e9, n = e => (e.title || '').toLowerCase().replace(/^(19|20)\d\d\s+/, ''); // "2026 Kingsley Classic" sorts under K
+  const f = NF.s === 'name' ? (a, b) => n(a).localeCompare(n(b)) || t(a) - t(b) : NF.s === 'dist' ? (a, b) => d(a) - d(b) || t(a) - t(b) : (a, b) => t(a) - t(b) || d(a) - d(b);
+  return [...list].sort(f);
+}
 function passes(e) {
   if (NF.g && e.genders.length && !e.genders.includes(NF.g)) return false;
   if (NF.l === 'hs' && e.levels.length && !e.levels.includes('high-school')) return false;
   if (NF.l === 'young' && e.levels.length && !e.levels.some(v => v !== 'high-school' && !/college|adult|open|senior/i.test(v))) return false;
   return true;
 }
+// Live progress while the Add screen reads Flo: what it's doing, how far along, and tournaments as they turn up
+const PSTEPS = [['Reading Flo’s schedule', 'lists', 'Schedule'], ['Checking events near you', 'events', 'Nearby'], ['Looking for weight classes', 'events', 'Weights'], ['Checking what’s live now', 'tournaments', 'Live now']];
+function progHTML() {
+  const P = NB.prog || { step: 0, done: 0, total: 1, found: 0 }, st = PSTEPS[P.step];
+  const pct = Math.min(99, Math.round(((P.step + (P.total ? Math.min(1, P.done / P.total) : 1)) / PSTEPS.length) * 100));
+  const sub = P.total ? `${Math.min(P.done, P.total)} of ${P.total} ${st[1]}` : 'One moment…';
+  return `<div id="nbprog" class="prog" role="status" aria-live="polite"><div class="pt"><span class="pdot"></span>${E(st[0])}…<b class="pp">${pct}%</b></div>
+    <div class="pbar"><i style="width:${pct}%"></i></div><div class="ps">${E(sub)}${P.found ? ` · <span style="color:#4ade80">${P.found} tournament${P.found === 1 ? '' : 's'} found</span>` : ''}</div>
+    ${P.last ? `<div class="pl">✓ ${E(P.last)}</div>` : ''}
+    <ol class="psteps">${PSTEPS.map((x, i) => `<li class="${i < P.step ? 'ok' : i === P.step ? 'on' : ''}">${i < P.step ? '✓ ' : ''}${E(x[2])}</li>`).join('')}</ol></div>`;
+}
+let progRaf = 0;
+function drawProg() { if (progRaf) return; progRaf = requestAnimationFrame(() => { progRaf = 0; const el = document.getElementById('nbprog'); if (el) el.outerHTML = progHTML(); }); }
 function nearSection() {
   if (NB.live === null && !NB.busy) { setTimeout(() => { if (NB.status === 'want') askLocation(false); else loadNear(); }, 0); }
   const mi = e => e.mi != null ? `<span class="mut" style="display:block;margin-top:3px">${e.mi < 1 ? 'here' : Math.round(e.mi) + ' mi'}</span>` : '';
@@ -498,16 +546,17 @@ function nearSection() {
     const msg = { asking: 'Waiting for your phone to share its location…' }[NB.status] || '';
     h += `<div class="nb" style="margin-top:14px"><div class="k">📍 Tournaments near you</div><div class="mut" style="margin-top:6px">Your phone hasn’t found its location yet, so tournaments aren’t sorted by distance.</div>${msg ? `<div class="mut" style="margin-top:8px;color:#fcd34d">${E(msg)}</div>` : ''}<button class="btn" data-act="loc"${NB.status === 'asking' ? ' disabled' : ''}>Try again</button></div>`;
   }
-  h += `<div class="fchips" style="margin-top:14px">${Object.entries(FILTERS).map(([k, opts]) => { const cur = opts.find(o => o[0] === NF[k]) || opts[0]; return `<button class="fc${NF[k] ? ' on' : ''}" data-act="nf" data-v="${k}">${E(cur[1])} ▾</button>`; }).join('')}</div>`;
-  if (NB.busy && !NB.live) h += `<div class="load">Finding tournaments…</div>`;
+  h += `<div class="fchips" style="margin-top:14px">${Object.entries(FILTERS).map(([k, opts]) => { const cur = opts.find(o => o[0] === NF[k]) || opts[0]; return `<button class="fc${NF[k] && NF[k] !== opts[0][0] ? ' on' : ''}" data-act="nf" data-v="${k}">${E(cur[1])} ▾</button>`; }).join('')}</div>`;
+  if (NB.busy && !NB.live) h += progHTML();
   if (NB.err) h += `<div class="err">${E(NB.err)}</div>`;
   if (NB.live) {
-    const L = NB.live.filter(passes);
-    h += `<h3>Live now${NB.loc ? ' · closest first' : ''}</h3>` + (L.length ? L.slice(0, 15).map(e => row(e, true)).join('') : `<div class="mut">No tournaments running with live brackets right now${NF.g || NF.l ? ' for these filters' : ''}.</div>`);
+    const L = sortBy(NB.live.filter(passes).filter(inWin));
+    // Shown only when a tournament is really running (Neil, 2026-12-07: "Don't say live now as that's not true")
+    if (L.length) h += `<h3>Live now${NB.loc ? ' · within ' + RADIUS() + ' mi' : ''}</h3>` + L.slice(0, 15).map(e => row(e, true)).join('');
   }
   if (NB.soon) {
-    const U = NB.soon.filter(passes);
-    h += `<h3>Upcoming${NB.loc ? ' · within 250 mi' : ''}</h3>` + (U.length ? U.slice(0, 20).map(e => row(e, false)).join('') : `<div class="mut">No tournaments with brackets on Flo yet${NF.g || NF.l ? ' for these filters' : ' near you this week'}.</div>`);
+    const U = sortBy(NB.soon.filter(passes).filter(inWin));
+    h += `<h3>Upcoming${NB.loc ? ' · within ' + RADIUS() + ' mi' : ''}</h3>` + (U.length ? U.slice(0, 40).map(e => row(e, false)).join('') : `<div class="mut">No tournaments with brackets on Flo yet${NF.g || NF.l ? ' for these filters' : ' near you for this time range'}.</div>`);
   }
   return h;
 }
@@ -929,7 +978,10 @@ document.addEventListener('click', async e => {
     case 'when': SR.when = v; return draw(addScreen());
     case 'loc': return askLocation(true);
     case 'gatego': return gateGo();
-    case 'nf': { const o = FILTERS[v], i = o.findIndex(x => x[0] === NF[v]); NF[v] = o[(i + 1) % o.length][0]; try { localStorage.setItem('msl_filters', JSON.stringify(NF)); } catch (err) {} return draw(addScreen()); }
+    case 'nf': { const o = FILTERS[v], i = o.findIndex(x => x[0] === NF[v]); NF[v] = o[(i + 1) % o.length][0]; try { localStorage.setItem('msl_filters', JSON.stringify(NF)); } catch (err) {}
+      if (v === 'w' && DAYS() > (NB.daysLoaded || 0)) { if (NB.busy) NB.again = true; else { NB.live = null; NB.soon = null; loadNear(); } } // a longer range needs more of Flo's schedule
+      if (v === 'd') { if (NB.busy) NB.again = true; else { NB.live = null; NB.soon = null; loadNear(); } } // a new distance means a new search
+      return draw(addScreen()); }
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '' }; return draw(addScreen());
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }

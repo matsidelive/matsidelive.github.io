@@ -50,7 +50,7 @@ const FLO = (() => {
 
   // Flo's plain day list leaves most events out (Dec 11, 2026: 38 of 128) and a big page stops short, so read it level by level, 50 rows a page
   const LEVELS = ['High School', 'Youth', 'College', 'Other', 'International', 'Senior'];
-  async function day(date) { // every Flo event on one date (YYYY-MM-DD)
+  async function day(date, onLevel) { // every Flo event on one date (YYYY-MM-DD); onLevel() after each level is read
     const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
     const lists = await pool(LEVELS, 3, async lv => {
       const acc = [];
@@ -59,18 +59,26 @@ const FLO = (() => {
         walkRows(await getJSON(`${SCHED}/${date}?version=1.33.2&tz=${tz}&site_id=2&limit=50&offset=${off}&enableMultiday=true&facets=${encodeURIComponent(JSON.stringify({ Level: lv }))}`), acc);
         if (acc.length === n) break;
       }
+      onLevel && onLevel();
       return acc;
     });
     if (lists.every(l => l === null)) throw new Error('Flo schedule unavailable');
     const seen = new Set();
     return lists.flat().filter(e => e && !seen.has(e.id) && seen.add(e.id));
   }
+  // Flo sometimes stores a place with latitude and longitude swapped (EB Memorial at Mallard Creek, Charlotte: "latitude -80.77, longitude 35.37")
+  function fixC(c) {
+    if (!c || c.latitude == null || c.longitude == null) return null;
+    let { latitude: lat, longitude: lon } = c;
+    if (Math.abs(lat) > 90 || (lat < -60 && lon > 15 && lon < 72)) [lat, lon] = [lon, lat]; // a North American place read backwards
+    return lat || lon ? { lat, lon } : null;
+  }
   async function meta(id) { // where it is and what kind of event (for the Add screen's lists and filters)
     const d = (await getJSON(API + id)).data, c = d.location?.coordinates;
     const t = d.title || '';
     const dual = !!d.isSeasonDual || (!d.isSeasonTournament && /\s@\s|\bvs\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad\b/i.test(t));
     // listed: Flo only lists it from a team's season schedule (isSeasonTournament/isSeasonDual); those never carry brackets or scores. signup: entries taken through Flo, brackets come later.
-    return { coords: c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null, dual, listed: !!(d.isSeasonTournament || d.isSeasonDual), signup: (d.registrations || []).length > 0, genders: d.genders || [], levels: d.competitionLevels || [] };
+    return { coords: fixC(c), dual, listed: !!(d.isSeasonTournament || d.isSeasonDual), signup: (d.registrations || []).length > 0, genders: d.genders || [], levels: d.competitionLevels || [] };
   }
   // weights: weight classes set up on Flo, counted even while hidden (Flo keeps them hidden until brackets are published). -1: no bracket system at all (stream-only).
   // Tournaments set their weight classes up days ahead (Tri County MS, Dec 11, 2026: 18 hidden weights four days out); duals have 0 or 1.
@@ -91,7 +99,7 @@ const FLO = (() => {
     try { if (((await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []).length) return { live: true, teams }; } catch (e) {}
     try { return { live: (await divisions(id)).some(v => v.brackets.length), teams }; } catch (e) { return { live: false, teams }; }
   }
-  async function coords(id) { const d = (await getJSON(API + id)).data; const c = d.location?.coordinates; return c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null; }
+  async function coords(id) { const d = (await getJSON(API + id)).data; return fixC(d.location?.coordinates); }
 
   // ---------- One event ----------
   async function event(id) {
@@ -132,5 +140,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { search, day, meta, weights, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { LEVELS, search, day, meta, weights, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

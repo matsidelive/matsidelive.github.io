@@ -59,7 +59,10 @@ const FLO = (() => {
     const d = (await getJSON(API + id)).data, c = d.location?.coordinates;
     const t = d.title || '';
     const dual = !!d.isSeasonDual || (!d.isSeasonTournament && /\s@\s|\bvs\.?\s|\bduals?\b/i.test(t));
-    return { coords: c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null, dual, genders: d.genders || [], levels: d.competitionLevels || [] };
+    // weights: brackets set up on Flo. Tournaments with live data have their weight classes set up days ahead; duals and stream-only events have 0 or 1.
+    let weights = 0; try { weights = Math.max(0, ...(await divisions(id)).map(v => v.brackets.length)); } catch (e) {}
+    // listed: Flo only lists it from a team's season schedule (isSeasonTournament/isSeasonDual); those never carry brackets or scores. signup: entries taken through Flo, brackets come later.
+    return { coords: c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null, dual, weights, listed: !!(d.isSeasonTournament || d.isSeasonDual), signup: (d.registrations || []).length > 0, genders: d.genders || [], levels: d.competitionLevels || [] };
   }
   async function running(id) { // {live, teams}: live = wrestlers from 2+ teams entered AND (bouts in the mat queue OR brackets posted)
     let teams = -1;

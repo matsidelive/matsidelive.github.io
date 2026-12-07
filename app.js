@@ -437,7 +437,7 @@ async function loadNear() {
     const lists = await FLO.pool([0, 1, 2, 3, 4, 5, 6], 4, k => FLO.day(ymd(now + k * 864e5)));
     const all = []; const seen = new Set();
     for (const l of lists) for (const e of l || []) if (!seen.has(e.id) && e.place && !/^tbd$/i.test(e.place.trim()) && seen.add(e.id)) all.push(e);
-    const today = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
+    let today = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
     let later = all.filter(e => new Date(e.start) > now);
     if (NB.loc) { // later events: only nearby states (keeps the reads down)
       const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < 380).map(([k]) => k));
@@ -447,15 +447,20 @@ async function loadNear() {
     const need = [...today, ...later].filter(e => !(e.id in NB.meta)).slice(0, 100);
     const got = await FLO.pool(need, 6, e => FLO.meta(e.id));
     need.forEach((e, i) => { NB.meta[e.id] = got[i] || {}; });
+    // Only tournaments that will have live brackets and scores (Neil, 2026-12-07): run on Flo (not just listed from a school schedule), not a template,
+    // and either weight-class brackets set up, or entries taken on Flo for a non-dual (brackets get built once entries close)
+    const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && ((m.weights || 0) >= 5 || (m.signup && !m.dual)); };
+    today = today.filter(tourney); later = later.filter(tourney);
     const run = today.filter(e => !(e.id in NB.run));
     const rr = await FLO.pool(run, 6, e => FLO.running(e.id));
     run.forEach((e, i) => { NB.run[e.id] = rr[i] || { live: false, teams: -1 }; });
     const dist = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
-    for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { dual: NB.meta[e.id]?.dual, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
+    for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { weights: NB.meta[e.id]?.weights || 0, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
     const byMi = (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9);
     NB.live = today.filter(e => NB.run[e.id]?.live).sort(byMi);
     // Upcoming: today's events Flo isn't running yet, then the next 7 days, within 250 miles
     for (const e of today) { const n = NB.run[e.id]?.teams; e.note = n === 0 ? 'No wrestlers entered on Flo yet' : n === 1 ? 'Only one team entered on Flo so far' : ''; }
+    for (const e of later) e.note = e.weights >= 5 ? '' : 'Brackets not set up on Flo yet';
     NB.soon = [...today.filter(e => !NB.run[e.id]?.live), ...later].filter(e => e.mi == null ? !NB.loc : e.mi <= 250)
       .sort((a, b) => new Date(a.start).setHours(0, 0, 0, 0) - new Date(b.start).setHours(0, 0, 0, 0) || byMi(a, b));
     NB.err = '';
@@ -463,20 +468,18 @@ async function loadNear() {
   NB.busy = false; redrawAdd();
 }
 // Filters on the Add screen, remembered on this phone
-let NF = { g: '', l: '', t: '' }; try { NF = { ...NF, ...JSON.parse(localStorage.getItem('msl_filters') || '{}') }; } catch (e) {}
-const FILTERS = { g: [['', 'Boys & girls'], ['male', 'Boys'], ['female', 'Girls']], l: [['', 'All levels'], ['hs', 'High school'], ['young', 'Middle & youth']], t: [['', 'All types'], ['tour', 'Tournaments'], ['dual', 'Duals']] };
+let NF = { g: '', l: '' }; try { NF = { ...NF, ...JSON.parse(localStorage.getItem('msl_filters') || '{}') }; } catch (e) {} delete NF.t;
+const FILTERS = { g: [['', 'Boys & girls'], ['male', 'Boys'], ['female', 'Girls']], l: [['', 'All levels'], ['hs', 'High school'], ['young', 'Middle & youth']] };
 function passes(e) {
   if (NF.g && e.genders.length && !e.genders.includes(NF.g)) return false;
   if (NF.l === 'hs' && e.levels.length && !e.levels.includes('high-school')) return false;
   if (NF.l === 'young' && e.levels.length && !e.levels.some(v => v !== 'high-school' && !/college|adult|open|senior/i.test(v))) return false;
-  if (NF.t === 'dual' && !e.dual) return false;
-  if (NF.t === 'tour' && e.dual) return false;
   return true;
 }
 function nearSection() {
   if (NB.live === null && !NB.busy) { setTimeout(() => { if (NB.status === 'want') askLocation(false); else loadNear(); }, 0); }
   const mi = e => e.mi != null ? `<span class="mut" style="display:block;margin-top:3px">${e.mi < 1 ? 'here' : Math.round(e.mi) + ' mi'}</span>` : '';
-  const kind = e => [e.dual ? 'Dual' : 'Tournament', e.genders.length === 1 ? (e.genders[0] === 'female' ? 'Girls' : 'Boys') : ''].filter(Boolean).join(' · ');
+  const kind = e => [e.weights >= 5 ? e.weights + ' weights' : 'Tournament', e.genders.length === 1 ? (e.genders[0] === 'female' ? 'Girls' : 'Boys') : ''].filter(Boolean).join(' · ');
   const when = e => { const d = new Date(e.start), t = new Date(); return (d.toDateString() === t.toDateString() ? 'Today' : fmtDate(e.start)) + (e.tbd ? '' : ' ' + fmtTime(e.start)); }; // phone's own time zone (Flo's event zone is sometimes wrong)
   const row = (e, live) => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${live ? '' : E(when(e)) + ' · '}${E(e.place)}</small><small>${E(kind(e))}</small>${!live && e.note ? `<small style="color:#fcd34d">${e.note}</small>` : ''}</span><span class="r">${live ? '<span class="pill live">● Live</span>' : ''}${mi(e)}</span></a>`;
   let h = '';
@@ -489,11 +492,11 @@ function nearSection() {
   if (NB.err) h += `<div class="err">${E(NB.err)}</div>`;
   if (NB.live) {
     const L = NB.live.filter(passes);
-    h += `<h3>Live now${NB.loc ? ' · closest first' : ''}</h3>` + (L.length ? L.slice(0, 15).map(e => row(e, true)).join('') : `<div class="mut">Nothing running on FloWrestling right now${NF.g || NF.l || NF.t ? ' for these filters' : ''}.</div>`);
+    h += `<h3>Live now${NB.loc ? ' · closest first' : ''}</h3>` + (L.length ? L.slice(0, 15).map(e => row(e, true)).join('') : `<div class="mut">No tournaments running with live brackets right now${NF.g || NF.l ? ' for these filters' : ''}.</div>`);
   }
   if (NB.soon) {
     const U = NB.soon.filter(passes);
-    h += `<h3>Upcoming${NB.loc ? ' · within 250 mi' : ''}</h3>` + (U.length ? U.slice(0, 20).map(e => row(e, false)).join('') : `<div class="mut">Nothing coming up on Flo${NF.g || NF.l || NF.t ? ' for these filters' : ' near you this week'}.</div>`);
+    h += `<h3>Upcoming${NB.loc ? ' · within 250 mi' : ''}</h3>` + (U.length ? U.slice(0, 20).map(e => row(e, false)).join('') : `<div class="mut">No tournaments with brackets on Flo yet${NF.g || NF.l ? ' for these filters' : ' near you this week'}.</div>`);
   }
   return h;
 }
@@ -554,6 +557,7 @@ async function confirmScreen(id) {
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
     <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
+    ${wts.size < 5 ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">Flo has no weight-class brackets for this event, so there may be no live bouts or scores to show.</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));

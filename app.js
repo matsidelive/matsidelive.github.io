@@ -408,20 +408,22 @@ function gateScreen() {
     denied: NB.lost ? 'Location was turned off, so MatSide Live has stopped. To turn it back on in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button below.' : 'Location is blocked for this site, so MatSide Live can’t open. To allow it in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button again.',
     unsupported: 'This browser can’t share a location. Open MatSide Live in Safari or Chrome on your phone.',
   }[st] || '';
-  const body = `<div class="nb" style="margin-top:6px"><div class="k">${NB.lost ? '📍 Location is off' : '👋 Welcome to MatSide Live'}</div>
+  const first = (u.name || '').split(' ')[0];
+  const body = `<div class="nb" style="margin-top:6px"><div class="k">${NB.lost ? '📍 Location is off' : u.name ? `👋 Welcome back, ${E(first)}` : '👋 Welcome to MatSide Live'}</div>
     <div class="mut" style="margin-top:6px;line-height:1.5">MatSide Live is a private app intended for friends and family. The application requires location services, which are only used while the app is open on your screen, never in the background.</div>
-    <form data-act="gate" style="margin-top:14px"><input id="gname" class="inp" placeholder="Your first and last name" value="${E(u.name || '')}" autocomplete="name" autocapitalize="words" enterkeyhint="go"></form>
+    ${u.name ? '' : `<form data-act="gate" style="margin-top:14px"><input id="gname" class="inp" placeholder="Your first and last name" autocomplete="name" autocapitalize="words" enterkeyhint="go"></form>`}
     <div id="gerr" class="mut" style="margin-top:6px;color:#fcd34d">${E(msg)}</div>
     <button class="btn" data-act="gatego"${st === 'asking' ? ' disabled' : ''}>Allow location and continue</button></div>`;
-  return shell({ logo: 'lg', title: NB.lost ? 'Location is off' : 'Welcome', body });
+  return shell({ logo: 'lg', title: NB.lost ? 'Location is off' : u.name ? 'Welcome back' : 'Welcome', body });
 }
 function gateGo() {
+  const u0 = User.get();
+  if (u0?.name) { if (NB.lost) { NB.lost = false; NB.status = 'denied'; } return askLocation(true); } // already joined: the name is set for good
   const name = (document.getElementById('gname')?.value || '').trim().replace(/\s+/g, ' ');
   if (name.length < 3 || !/\s/.test(name)) { document.getElementById('gerr').textContent = 'Enter your first and last name.'; return; }
   const u = User.get();
   if (!u) joined = true;
   User.set({ name, id: u?.id || (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10)), since: u?.since || new Date().toISOString() });
-  if (u && u.name && u.name !== name) LOG('changed name', { detail: `was ${u.name}` });
   setTimeout(checkAccess, 4000); // a new phone: its People row exists once the first rows land
   if (['on', 'nofix'].includes(NB.status)) { logVisit(); return render(); }
   if (NB.lost) { NB.lost = false; NB.status = 'denied'; }

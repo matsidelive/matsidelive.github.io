@@ -301,7 +301,7 @@ function home() {
   if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
-  body += `<a class="btn" href="#add">＋ Add an event</a>`;
+  body += `<a class="btn" href="#add">Add an event</a>`;
   return shell({ logo: 'sm', title: 'My events', body });
 }
 

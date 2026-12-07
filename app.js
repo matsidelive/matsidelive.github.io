@@ -473,8 +473,8 @@ async function loadNear() {
     today = today.filter(inRange); later = later.filter(inRange);
     const cand = [...today, ...later].filter(e => { const m = NB.meta[e.id]; return m && !m.listed && !/template/i.test(e.title) && !('weights' in m); });
     stage(2, cand.length);
-    const wg = await FLO.pool(cand, 10, counted(async e => { const w = await FLO.weights(e.id); if (w >= 5) { P.found++; P.last = e.title; } return w; }));
-    cand.forEach((e, i) => { NB.meta[e.id].weights = wg[i] ?? -1; });
+    const wg = await FLO.pool(cand, 10, counted(async e => { const w = await FLO.weightSetup(e.id); if (w.code >= 5) { P.found++; P.last = e.title; } return w; }));
+    cand.forEach((e, i) => { const w = wg[i] || { code: -1 }; Object.assign(NB.meta[e.id], { weights: w.code, wtotal: w.total, wdivs: w.divs }); });
     // Only multi-mat tournaments with live data (Neil, 2026-12-07: "This app is to be used for multiple mat events ... not for typical duals matches").
     // 5+ weight-class brackets on Flo confirm it (counted even while hidden before the event). Before any are set up: made by an organizer on Flo
     // (not just listed from a school's season schedule), Flo has a bracket system for it, not a dual/tri by name, not a template.
@@ -486,7 +486,7 @@ async function loadNear() {
     const rr = await FLO.pool(run, 6, counted(e => FLO.running(e.id)));
     run.forEach((e, i) => { NB.run[e.id] = rr[i] || { live: false, teams: -1 }; });
     const dist = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
-    for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { weights: NB.meta[e.id]?.weights || 0, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
+    for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { weights: NB.meta[e.id]?.weights || 0, wtotal: NB.meta[e.id]?.wtotal || 0, wdivs: NB.meta[e.id]?.wdivs || 0, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
     const byMi = (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9);
     NB.live = today.filter(e => NB.run[e.id]?.live).sort(byMi);
     // Upcoming: today's events Flo isn't running yet, then the next 7 days, within the chosen distance
@@ -544,7 +544,7 @@ function drawProg() { if (progRaf) return; progRaf = requestAnimationFrame(() =>
 function nearSection() {
   if (NB.live === null && !NB.busy) { setTimeout(() => { if (NB.status === 'want') askLocation(false); else loadNear(); }, 0); }
   const mi = e => e.mi != null ? `<span class="mut" style="display:block;margin-top:3px">${e.mi < 1 ? 'here' : Math.round(e.mi) + ' mi'}</span>` : '';
-  const kind = e => [e.weights >= 5 ? e.weights + ' weights' : 'Tournament', e.genders.length === 1 ? (e.genders[0] === 'female' ? 'Girls' : 'Boys') : ''].filter(Boolean).join(' · ');
+  const kind = e => [e.weights >= 5 ? (e.wdivs > 1 && e.wtotal > e.weights ? `${e.wdivs} divisions · ${e.wtotal} weights` : e.weights + ' weights') : 'Tournament', e.genders.length === 1 ? (e.genders[0] === 'female' ? 'Girls' : 'Boys') : e.genders.length > 1 ? 'Boys & girls' : ''].filter(Boolean).join(' · ');
   const when = e => { const d = new Date(e.start), t = new Date(); return (d.toDateString() === t.toDateString() ? 'Today' : fmtDate(e.start)) + (e.tbd ? '' : ' ' + fmtTime(e.start)); }; // phone's own time zone (Flo's event zone is sometimes wrong)
   const row = (e, live) => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${live ? '' : E(when(e)) + ' · '}${E(e.place)}</small><small>${E(kind(e))}</small>${!live && e.note ? `<small style="color:#fcd34d">${e.note}</small>` : ''}</span><span class="r">${live ? '<span class="pill live">● Live</span>' : ''}${mi(e)}</span></a>`;
   let h = '';
@@ -612,20 +612,23 @@ async function doSearch(q) {
 // 2 · Confirm the event
 async function confirmScreen(id) {
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
-  let info, divs = [], teams = [], run = null;
-  try { [info, divs, teams, run] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null)]); }
+  let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
+  try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id)]); }
   catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">No FloWrestling event found for “${E(id)}”.</div>` })); }
   if (route()[1] !== id) return;
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
-  const wts = { size: Math.max(0, ...divs.map(d => d.brackets.filter(b => FLO.isWeight(b.weight)).length)) };
-  const chips = [teams.length ? `${teams.length} team${teams.length === 1 ? '' : 's'}` : '', wts.size ? `${wts.size} weight${wts.size === 1 ? '' : 's'}` : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
+  // Weight classes count even while Flo keeps them hidden before the event (Combat Christmas Classic: 35 set up, none posted 12 days out)
+  const wn = ws.total || Math.max(0, ...divs.map(d => d.brackets.filter(b => FLO.isWeight(b.weight)).length));
+  const chips = [teams.length ? `${teams.length} team${teams.length === 1 ? '' : 's'}` : '', wn ? `${wn} weight${wn === 1 ? '' : 's'}` : '', ws.posted ? '' : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
+  const warn = ws.code === -2 ? 'Flo has no weight-class brackets for this event (it looks like a duals event), so there may be no live mat data to show.'
+    : ws.code < 5 ? 'Flo has no weight classes set up for this event yet, so there may be no live mat data to show.' : '';
   const body = `<div class="card"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
     <div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(info.title)}</div>
     <div class="mut">${E(fmtDate(info.start, info.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(fmtTime(info.start, info.tz))}<br>${E(info.venue)}${info.line1 ? '<br>' + E(info.line1) + ', ' + E(info.city) + ', ' + E(info.state) : ''}</div>
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
     <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
-    ${wts.size < 5 ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">Flo has no weight-class brackets for this event (it may be a duals event), so there may be no live mat data to show.</div>` : ''}
+    ${warn ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">${warn}</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));

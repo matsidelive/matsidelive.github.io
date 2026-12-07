@@ -87,13 +87,16 @@ const FLO = (() => {
   // Only brackets named for a weight count ("76A lbs", "106", "G100", "HWT"). Duals events name theirs for pools and rounds ("Pool A", "R4 Dual 1",
   // "Pool I (1st-3rd Place)") and run team against team on one mat, with no live mat data: -2 (Neil, 2026-12-07: "This is not a for typical duals matches").
   const isWeight = t => { t = String(t || '').trim(); return /^[a-z]{0,2}\s?-?\s?\d{2,3}\b/i.test(t) || /\d{2,3}\s*[a-z]?\s*(lbs?|kg)\b/i.test(t) || /^(hwt|heavy|unl)/i.test(t) || (!/\b(pool|duals?|round|place|session|mats?)\b/i.test(t) && /\b\d{2,3}\b/.test(t)); };
-  async function weights(id) {
+  // weightSetup: {code, total, divs, posted}. code is what weights() returns; total = weight classes across every division
+  // (2026 Combat Christmas Classic, Dec 19: 35 weights over 7 age divisions, all still hidden 12 days out); posted = brackets Flo shows.
+  async function weightSetup(id) {
     try {
       const o = Object.values((await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data?.bracketOptionsContent?.bracketOptions || {});
-      const w = Math.max(0, ...o.map(l => l.filter(b => isWeight(b.text)).length)), all = o.reduce((n, l) => n + l.length, 0);
-      return w < 5 && all >= 2 ? -2 : w;
-    } catch (e) { return -1; }
+      const per = o.map(l => l.filter(b => isWeight(b.text)).length), w = Math.max(0, ...per), all = o.reduce((n, l) => n + l.length, 0);
+      return { code: w < 5 && all >= 2 ? -2 : w, total: per.reduce((a, b) => a + b, 0), divs: per.filter(Boolean).length, posted: o.reduce((n, l) => n + l.filter(b => !b.isDisabled).length, 0) };
+    } catch (e) { return { code: -1, total: 0, divs: 0, posted: 0 }; }
   }
+  async function weights(id) { return (await weightSetup(id)).code; }
   async function running(id) { // {live, teams}: live = wrestlers from 2+ teams entered AND (bouts in the mat queue OR brackets posted)
     let teams = -1;
     try { teams = new Set(((await getJSON(`${API}${id}/participants`, { body: { filters: [], search: null, limit: 100, offset: 0 } })).data || []).map(x => x.teamId || x.teamName)).size; } catch (e) {}
@@ -142,5 +145,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { LEVELS, search, day, meta, weights, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

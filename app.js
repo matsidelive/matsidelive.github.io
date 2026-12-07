@@ -212,8 +212,8 @@ function followsW(id, k) { return fol(id).wrestlers.some(w => w.key === k); }
 function followsT(id, team) { return fol(id).teams.includes(team); }
 function mineSide(id, s) { return s && (followsW(id, s.key) || followsT(id, s.team)); }
 function mineBout(id, b) { return b && (mineSide(id, b.top) || mineSide(id, b.bot)); }
-function toggleW(id, p) { const f = fol(id); const w = f.wrestlers.some(x => x.key === p.key) ? f.wrestlers.filter(x => x.key !== p.key) : [...f.wrestlers, { key: p.key, name: p.name, team: p.team }]; Store.saveEv(id, { wrestlers: w, noWrestler: false }); }
-function toggleT(id, t) { const f = fol(id); Store.saveEv(id, { teams: f.teams.includes(t) ? f.teams.filter(x => x !== t) : [...f.teams, t], noTeam: false }); }
+function toggleW(id, p) { const f = fol(id); LOG(f.wrestlers.some(x => x.key === p.key) ? 'unfollowed wrestler' : 'followed wrestler', { event: id, detail: `${p.name} (${p.team})` }); const w = f.wrestlers.some(x => x.key === p.key) ? f.wrestlers.filter(x => x.key !== p.key) : [...f.wrestlers, { key: p.key, name: p.name, team: p.team }]; Store.saveEv(id, { wrestlers: w, noWrestler: false }); }
+function toggleT(id, t) { const f = fol(id); LOG(f.teams.includes(t) ? 'unfollowed team' : 'followed team', { event: id, detail: t }); Store.saveEv(id, { teams: f.teams.includes(t) ? f.teams.filter(x => x !== t) : [...f.teams, t], noTeam: false }); }
 function followLabel(id) { const f = fol(id); const parts = [...f.wrestlers.map(w => w.name.split(' ')[0]), ...f.teams]; return parts.length ? parts.join(' + ') : 'nobody yet'; }
 
 // Wrestlers at the event: participants list, with brackets as a fallback
@@ -238,7 +238,7 @@ function nextPath(m, b) {
 // ---------------- Router ----------------
 function route() { const h = location.hash.replace(/^#/, '') || 'home'; return h.split('/').map(decodeURIComponent); }
 function go(h) { location.hash = h; }
-window.addEventListener('hashchange', () => { closeSheet(); window.scrollTo(0, 0); render(); });
+window.addEventListener('hashchange', () => { closeSheet(); window.scrollTo(0, 0); render(); if (!gateShown) setTimeout(() => LOG('viewed'), 1500); });
 let lastRender = 0;
 function soft() { // data refresh: redraw without losing place or the keyboard
   const a = document.activeElement; if (a && a.tagName === 'INPUT') return;
@@ -272,9 +272,12 @@ function boutCard(id, m, b, note = '') {
 // ---------------- Screens ----------------
 function render(isSoft) {
   prune();
+  if (BLOCKED && User.get()?.name) { gateShown = true; return draw(blockedScreen()); }
+  if (needGate()) { gateShown = true; return draw(gateScreen()); }
+  gateShown = false;
   const r = route();
   if (r[0] === 'home') return draw(home());
-  if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen(), () => document.getElementById('q')?.focus());
+  if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
@@ -299,6 +302,169 @@ function home() {
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">＋ Add an event</a>`;
   return shell({ ev: 'MatSide Live', title: 'My events', meta: evs.length ? `Saved on this phone · ${evs.length} event${evs.length > 1 ? 's' : ''}` : 'Saved on this phone', body });
+}
+
+
+// ---------------- Near me (location stays on this phone; only used to measure distance) ----------------
+const CENT = { AL:[32.8,-86.8],AK:[61.4,-152.3],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],DC:[38.9,-77],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.8,-156.3],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31.1,-92],ME:[45.4,-69.2],MD:[39,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.9],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.6],ON:[44.5,-79.5],QC:[46.5,-72],BC:[49.5,-123],AB:[52,-114] };
+function miles(a, b) { const R = 3958.8, r = x => x * Math.PI / 180; const dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+const stOf = e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1];
+const NB = { status: 'off', loc: null, live: null, soon: null, busy: false, coords: {} };
+let wasAllowed = false; try { wasAllowed = localStorage.getItem('msl_loc') === 'on'; if (wasAllowed) NB.status = 'want'; } catch (e) {}
+function askLocation(fromTap) {
+  if (NB.status === 'asking') return;
+  if (!navigator.geolocation) { NB.status = 'unsupported'; return locChanged(); }
+  NB.status = 'asking'; if (fromTap) locChanged();
+  navigator.geolocation.getCurrentPosition(p => {
+    NB.loc = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0), at: Date.now() }; NB.status = 'on';
+    try { localStorage.setItem('msl_loc', 'on'); } catch (e) {}
+    NB.live = null; loadNear(); logVisit(); locChanged();
+  }, err => {
+    // 1 = the person (or the phone's settings) said no. 2/3 = allowed, but no fix yet (indoors, slow GPS): let them in and keep trying.
+    NB.status = err.code === 1 ? 'denied' : 'nofix';
+    if (err.code === 1) { try { localStorage.removeItem('msl_loc'); } catch (e) {} } else { try { localStorage.setItem('msl_loc', 'on'); } catch (e) {} logVisit(); }
+    locChanged();
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5 * 6e4 });
+}
+function lostLoc() {
+  if (NB.status === 'denied') return;
+  NB.status = 'denied'; NB.lost = true; wasAllowed = false;
+  try { localStorage.removeItem('msl_loc'); } catch (e) {}
+  LOG('turned off location'); stopPolling(); render();
+}
+function recheckLoc() { // still allowed? also refreshes the exact spot for the next rows
+  if (!navigator.geolocation || !User.get()?.name || gateShown || NB.status === 'asking') return;
+  navigator.geolocation.getCurrentPosition(p => { NB.loc = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0), at: Date.now() }; if (NB.status !== 'on') { NB.status = 'on'; locChanged(); } },
+    err => { if (err.code === 1) lostLoc(); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+}
+setInterval(() => { if (!document.hidden) { recheckLoc(); checkAccess(); } }, 2 * 6e4);
+try { navigator.permissions?.query({ name: 'geolocation' }).then(ps => { ps.onchange = () => { if (ps.state === 'denied') lostLoc(); else if (ps.state === 'granted' && gateShown && User.get()?.name) askLocation(false); }; }).catch(() => {}); } catch (e) {}
+function locChanged() { if (gateShown || needGate()) render(); else redrawAdd(); }
+
+// ---------------- Who is using the app (rows go to the owner's Google Sheet) ----------------
+const LOG_URL = 'https://script.google.com/macros/s/AKfycbw571B3YnaYyTzT3E4OwOVo-I-mKSUS6s4YkmSZLjH7PbDFuVN2qAqZzlkxvPYQ3YGHOw/exec'; // the Google Sheet's web-app address (see SHEET-SETUP.md). Empty = rows only go to the browser console.
+const User = {
+  get() { try { return JSON.parse(localStorage.getItem('msl_user') || 'null'); } catch (e) { return null; } },
+  set(u) { try { localStorage.setItem('msl_user', JSON.stringify(u)); } catch (e) {} },
+};
+let gateShown = false, visitLogged = false, joined = false;
+function needGate() { const u = User.get(); if (!u || !u.name) return true; if (['on', 'nofix'].includes(NB.status)) return false; return !(wasAllowed && ['want', 'asking'].includes(NB.status)); } // returning people go straight in while the phone finds them
+function device() { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Other'; }
+let logQ = []; try { logQ = JSON.parse(localStorage.getItem('msl_logq') || '[]'); } catch (e) {}
+const saveQ = () => { try { localStorage.setItem('msl_logq', JSON.stringify(logQ.slice(-300))); } catch (e) {} };
+function LOG(action, x = {}) {
+  const u = User.get(); if (!u || !u.name) return;
+  const r = route(), ev = x.event || ((r[0] === 'e' || r[0] === 'add') && r[1]) || '';
+  const title = x.title || (ev && (Store.ev(ev)?.title || M[ev]?.info?.title)) || '';
+  logQ.push({ time: new Date().toISOString(), name: u.name, phone: u.id, action, event: ev, title, detail: x.detail || '', screen: location.hash.slice(1) || 'home',
+    lat: NB.loc?.lat ?? '', lon: NB.loc?.lon ?? '', accuracy: NB.loc?.acc ?? '', located: NB.loc ? new Date(NB.loc.at).toISOString() : '', device: device(),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' });
+  saveQ(); flushLog();
+}
+let flushing = false;
+async function flushLog() {
+  if (flushing || !logQ.length) return;
+  if (!LOG_URL) { logQ.forEach(r => console.log('[MatSide log]', JSON.stringify(r))); logQ = []; return saveQ(); }
+  flushing = true; const batch = logQ.slice(0, 40);
+  try { await fetch(LOG_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(batch), keepalive: true }); logQ = logQ.slice(batch.length); saveQ(); } catch (e) { flushing = false; return; } // no signal: rows wait on the phone
+  flushing = false; if (logQ.length) flushLog();
+}
+// The owner can turn a person off: "off" in the Access column of the Sheet's People tab (by phone, or by name for every phone with that name).
+let BLOCKED = false; try { BLOCKED = localStorage.getItem('msl_off') === '1'; } catch (e) {}
+async function checkAccess() {
+  const u = User.get(); if (!LOG_URL || !u?.id) return;
+  try {
+    const d = await (await fetch(`${LOG_URL}?phone=${encodeURIComponent(u.id)}`, { cache: 'no-store' })).json();
+    const was = BLOCKED; BLOCKED = !!d.blocked;
+    try { localStorage.setItem('msl_off', BLOCKED ? '1' : ''); } catch (e) {}
+    if (was !== BLOCKED) { if (BLOCKED) { LOG('turned off by owner'); stopPolling(); } render(); }
+  } catch (e) {} // no signal or Sheet busy: keep the last answer
+}
+function blockedScreen() {
+  return shell({ title: 'Turned off', meta: 'MatSide Live', body: `<div class="nb" style="margin-top:6px"><div class="k">⛔ MatSide Live is turned off</div><div class="mut" style="margin-top:8px;line-height:1.5">MatSide Live has been turned off for this phone. If you think that’s a mistake, ask the person who shared it with you.</div></div>` });
+}
+function logVisit() { if (visitLogged || !User.get()?.name) return; visitLogged = true; LOG(joined ? 'joined' : 'opened app'); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { window._hid = Date.now(); return; }
+  flushLog();
+  if (window._hid && Date.now() - window._hid > 10 * 6e4 && User.get()?.name && !gateShown) { visitLogged = false; NB.status = 'want'; askLocation(false); } // back after 10+ minutes: fresh location, new visit row
+  else recheckLoc(); // any return (e.g. from Settings): make sure location is still on
+  checkAccess();
+});
+
+function gateScreen() {
+  const u = User.get() || {}, st = NB.status;
+  if (u.name && st === 'want') setTimeout(() => askLocation(false), 0);
+  const msg = {
+    asking: 'Waiting for your phone to share its location…',
+    want: 'Checking your location…',
+    denied: NB.lost ? 'Location was turned off, so MatSide Live has stopped. To turn it back on in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button below.' : 'Location is blocked for this site, so MatSide Live can’t open. To allow it in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button again.',
+    unsupported: 'This browser can’t share a location. Open MatSide Live in Safari or Chrome on your phone.',
+  }[st] || '';
+  const body = `<div class="nb" style="margin-top:6px"><div class="k">${NB.lost ? '📍 Location is off' : '👋 Welcome to MatSide Live'}</div>
+    <div style="margin-top:10px;font-size:17px;font-weight:700;color:var(--hi)">📍 Location is required to use this app.</div>
+    <div class="mut" style="margin-top:6px;line-height:1.5">MatSide Live won’t open without it, and it stops working if location is turned off. Location is only used while the app is open on your screen, never in the background. It’s a private app shared with friends and family.</div>
+    <form data-act="gate" style="margin-top:14px"><input id="gname" class="inp" placeholder="Your first and last name" value="${E(u.name || '')}" autocomplete="name" autocapitalize="words" enterkeyhint="go"></form>
+    <div id="gerr" class="mut" style="margin-top:6px;color:#fcd34d">${E(msg)}</div>
+    <button class="btn" data-act="gatego"${st === 'asking' ? ' disabled' : ''}>Allow location and continue</button></div>`;
+  return shell({ title: NB.lost ? 'Location is off' : 'Welcome', meta: 'Location is required to use this app', body });
+}
+function gateGo() {
+  const name = (document.getElementById('gname')?.value || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 3 || !/\s/.test(name)) { document.getElementById('gerr').textContent = 'Enter your first and last name.'; return; }
+  const u = User.get();
+  if (!u) joined = true;
+  User.set({ name, id: u?.id || (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10)), since: u?.since || new Date().toISOString() });
+  if (u && u.name && u.name !== name) LOG('changed name', { detail: `was ${u.name}` });
+  setTimeout(checkAccess, 4000); // a new phone: its People row exists once the first rows land
+  if (['on', 'nofix'].includes(NB.status)) { logVisit(); return render(); }
+  if (NB.lost) { NB.lost = false; NB.status = 'off'; }
+  askLocation(true);
+}
+function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = window.scrollY; draw(addScreen()); window.scrollTo(0, y); } }
+async function loadNear() {
+  if (NB.busy) return; NB.busy = true; redrawAdd();
+  try {
+    const now = Date.now(), ymd = t => new Date(t).toLocaleDateString('en-CA');
+    const days = NB.loc ? [0, 1, 2, 3, 4, 5, 6] : [0];
+    const lists = await FLO.pool(days, 4, k => FLO.day(ymd(now + k * 864e5)));
+    const all = []; const seen = new Set();
+    for (const l of lists) for (const e of l || []) if (!seen.has(e.id) && e.place && !/^tbd$/i.test(e.place.trim()) && seen.add(e.id)) all.push(e);
+    const live = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
+    let soon = all.filter(e => new Date(e.start) > now);
+    if (NB.loc) {
+      const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < 380).map(([k]) => k));
+      const nearest = Object.entries(CENT).sort((a, b) => miles(NB.loc, { lat: a[1][0], lon: a[1][1] }) - miles(NB.loc, { lat: b[1][0], lon: b[1][1] }))[0][0]; near.add(nearest);
+      soon = soon.filter(e => near.has(stOf(e)));
+      const need = [...live, ...soon].filter(e => !(e.id in NB.coords)).slice(0, 80);
+      const got = await FLO.pool(need, 6, e => FLO.coords(e.id));
+      need.forEach((e, i) => { NB.coords[e.id] = got[i]; });
+      const dist = e => { const c = NB.coords[e.id]; if (!c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
+      for (const e of [...live, ...soon]) e.mi = dist(e);
+      live.sort((a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9));
+      soon = soon.filter(e => e.mi != null && e.mi <= 250).sort((a, b) => new Date(a.start) - new Date(b.start) || a.mi - b.mi);
+    } else live.sort((a, b) => a.title.localeCompare(b.title));
+    NB.live = live; NB.soon = NB.loc ? soon : null; NB.err = '';
+  } catch (e) { NB.err = 'Could not reach FloWrestling for today’s events.'; NB.live = NB.live || []; }
+  NB.busy = false; redrawAdd();
+}
+function nearSection() {
+  if (NB.live === null && !NB.busy) { setTimeout(() => { if (NB.status === 'want') askLocation(false); else loadNear(); }, 0); }
+  const mi = e => e.mi != null ? `<span class="mut" style="display:block;margin-top:3px">${e.mi < 1 ? 'here' : Math.round(e.mi) + ' mi'}</span>` : '';
+  const row = (e, live) => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${live ? '' : E(fmtDate(e.start)) + ' · '}${E(e.place)}</small></span><span class="r">${live ? '<span class="pill live">● Live</span>' : ''}${mi(e)}</span></a>`;
+  let h = '';
+  if (NB.status !== 'on') {
+    const msg = { asking: 'Waiting for your phone to share its location…' }[NB.status] || '';
+    h += `<div class="nb" style="margin-top:14px"><div class="k">📍 Tournaments near you</div><div class="mut" style="margin-top:6px">Your phone hasn’t found its location yet, so tournaments aren’t sorted by distance.</div>${msg ? `<div class="mut" style="margin-top:8px;color:#fcd34d">${E(msg)}</div>` : ''}<button class="btn" data-act="loc"${NB.status === 'asking' ? ' disabled' : ''}>Try again</button></div>`;
+  }
+  if (NB.busy && !NB.live) h += `<div class="load">Finding today’s tournaments…</div>`;
+  if (NB.err) h += `<div class="err">${E(NB.err)}</div>`;
+  if (NB.live) {
+    h += `<h3>Live now · ${NB.live.length} on Flo${NB.loc ? ' · closest first' : ''}</h3>` + (NB.live.length ? NB.live.slice(0, NB.loc ? 12 : 25).map(e => row(e, true)).join('') : `<div class="mut">Nothing live on FloWrestling right now.</div>`);
+    if (NB.busy) h += `<div class="mut" style="margin-top:8px">Measuring distances…</div>`;
+  }
+  if (NB.soon) h += `<h3>Near you · next 7 days</h3>` + (NB.soon.length ? NB.soon.slice(0, 15).map(e => row(e, false)).join('') : `<div class="mut">No tournaments on Flo within 250 miles this week.</div>`);
+  return h;
 }
 
 // 1 · Add an event
@@ -327,12 +493,12 @@ function addScreen() {
       (r.length ? '' : `<div class="mut" style="margin-top:8px">Nothing found. Try fewer words, a school or a town.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Search events by name" value="${E(SR.q)}" autocomplete="off"></form>
-    ${res || SR.busy ? '' : '<div class="mut" style="margin:10px 0 4px">Try a tournament, school or town</div>'}
-    ${list}
+    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Live and nearby</button>` : ''}
+    ${list}${res || SR.busy ? '' : nearSection()}
     <div class="orline"><span>or</span></div>
     <form data-act="paste"><input id="pid" class="inp" style="font-size:15px" placeholder="Paste a Flo link or event ID" autocomplete="off" inputmode="url"></form>
     <div id="perr" class="mut" style="margin-top:6px"></div>`;
-  return shell({ title: 'Add an event', meta: 'Step 1 of 3 · search FloWrestling', back: ['home', 'My events'], body });
+  return shell({ title: 'Add an event', meta: 'Step 1 of 3 · find your tournament', back: ['home', 'My events'], body });
 }
 async function doSearch(q) {
   const pid = FLO.parseId(q); if (pid) return go('add/' + pid);
@@ -713,10 +879,13 @@ document.addEventListener('click', async e => {
   if (['search', 'paste', 'wq'].includes(act)) return;
   e.preventDefault();
   switch (act) {
-    case 'remove': if (a.dataset.confirm === '1') { Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
+    case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
     case 'when': SR.when = v; return draw(addScreen());
+    case 'loc': return askLocation(true);
+    case 'gatego': return gateGo();
+    case 'clearsearch': SR = { ...SR, q: '', res: null, err: '' }; return draw(addScreen());
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
-    case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); SHARED = null; return go(`e/${eid}/auto`); }
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
     case 'pickteam': toggleT(id, v); return render();
     case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam, teams: f.noTeam ? f.teams : [] }); return render(); }
     case 'finder': m.ui.finder = v; m.ui.finderWt = null; m.ui.q = ''; return render();
@@ -736,15 +905,16 @@ document.addEventListener('click', async e => {
     case 'expand': m.ui.expand = m.ui.expand === v ? null : v; return soft();
     case 'div': m.ui.div = v; return render();
     case 'scoregroup': m.ui.scoreGroup = v; return render();
-    case 'share': return openSheet(shareSheet(id));
-    case 'copy': { const inp = document.getElementById('shareurl'); try { await navigator.clipboard.writeText(inp.value); a.textContent = 'Copied'; } catch (err) { inp.select(); a.textContent = 'Press and hold to copy'; } return; }
+    case 'share': LOG('opened share'); return openSheet(shareSheet(id));
+    case 'copy': { const inp = document.getElementById('shareurl'); try { await navigator.clipboard.writeText(inp.value); a.textContent = 'Copied'; LOG('copied share link', { detail: inp.value }); } catch (err) { inp.select(); a.textContent = 'Press and hold to copy'; } return; }
     case 'retry': m.loaded = false; m.err = ''; return render();
     case 'replayauto': REPLAY.auto = !REPLAY.auto; return soft();
   }
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const act = e.target.dataset.act;
-  if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) doSearch(q); document.activeElement.blur(); }
+  if (act === 'gate') { document.activeElement.blur(); return gateGo(); }
+  if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) { doSearch(q); LOG('searched', { detail: q }); } document.activeElement.blur(); }
   if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
 });
 document.addEventListener('input', e => {
@@ -755,6 +925,8 @@ document.addEventListener('input', e => {
 // ---------------- Start ----------------
 (function start() {
   if (REPLAY) document.body.classList.add('rp');
+  if (User.get()?.name && NB.status === 'want') askLocation(false);
+  flushLog(); checkAccess();
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');
     const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => ({ key: k, name: k.split('|')[0], team: k.split('|')[1] || '' }));

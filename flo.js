@@ -47,6 +47,15 @@ const FLO = (() => {
     return acc.filter(e => !seen.has(e.id) && seen.add(e.id));
   }
 
+  async function day(date) { // every Flo event on one date (YYYY-MM-DD)
+    const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
+    const d = await getJSON(`${SCHED}/${date}?version=1.33.2&tz=${tz}&site_id=2&limit=200&offset=0&enableMultiday=true`);
+    const acc = []; walkRows(d, acc);
+    const seen = new Set();
+    return acc.filter(e => !seen.has(e.id) && seen.add(e.id));
+  }
+  async function coords(id) { const d = (await getJSON(API + id)).data; const c = d.location?.coordinates; return c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null; }
+
   // ---------- One event ----------
   async function event(id) {
     const d = (await getJSON(API + id)).data;
@@ -83,5 +92,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { search, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { search, day, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

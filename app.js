@@ -216,6 +216,21 @@ function mineSide(id, s) { return s && (followsW(id, s.key) || followsT(id, s.te
 function mineBout(id, b) { return b && (mineSide(id, b.top) || mineSide(id, b.bot)); }
 function toggleW(id, p) { const f = fol(id); LOG(f.wrestlers.some(x => x.key === p.key) ? 'unfollowed wrestler' : 'followed wrestler', { event: id, detail: `${p.name} (${p.team})` }); const w = f.wrestlers.some(x => x.key === p.key) ? f.wrestlers.filter(x => x.key !== p.key) : [...f.wrestlers, { key: p.key, name: p.name, team: p.team }]; Store.saveEv(id, { wrestlers: w, noWrestler: false }); }
 function toggleT(id, t) { const f = fol(id); LOG(f.teams.includes(t) ? 'unfollowed team' : 'followed team', { event: id, detail: t }); Store.saveEv(id, { teams: f.teams.includes(t) ? f.teams.filter(x => x !== t) : [...f.teams, t], noTeam: false }); }
+// Wrestlers followed before Flo lists them (Neil, 2026-12-07: "Needs to have a selection of wrestler not listed"): kept by name, and swapped
+// for the real entry once Flo posts it: same first and last name, on one of the followed teams when the person picked teams.
+const nm = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/\s+/);
+function resolvePending(id, m) {
+  const f = Store.ev(id); if (!f || !f.wrestlers.some(w => w.pending)) return;
+  const all = entrants(m); let changed = false;
+  const w = f.wrestlers.map(x => {
+    if (!x.pending) return x;
+    const a = nm(x.name), hits = all.filter(p => { const b = nm(p.name); return b[0] === a[0] && b[b.length - 1] === a[a.length - 1] && (!f.teams.length || f.teams.includes(p.team)); });
+    if (hits.length !== 1 || f.wrestlers.some(y => y.key === hits[0].key)) return x;
+    changed = true; LOG('followed wrestler', { event: id, detail: `${hits[0].name} (${hits[0].team}), matched from "${x.name}"` });
+    return { key: hits[0].key, name: hits[0].name, team: hits[0].team };
+  });
+  if (changed) Store.saveEv(id, { wrestlers: w });
+}
 function followLabel(id) { const f = fol(id); const parts = [...f.wrestlers.map(w => w.name.split(' ')[0]), ...f.teams]; return parts.length ? parts.join(' + ') : 'nobody yet'; }
 
 // Wrestlers at the event: participants list, with brackets as a fallback
@@ -646,6 +661,7 @@ async function eventRoute(id, page, rest, isSoft) {
   if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'now' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
+  resolvePending(id, m);
   const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
@@ -688,7 +704,7 @@ function wrestlersStep(id, m) {
     list = q ? `<h3>${hits.length} match${hits.length === 1 ? '' : 'es'} for “${E(u.q)}”</h3>${hits.slice(0, 80).map(p => row(p)).join('')}` : `<div class="mut" style="margin-top:10px">Type part of a first or last name.</div>`;
   } else if (u.finder.startsWith('team:')) {
     const t = u.finder.slice(5); list = all.filter(p => p.team === t).sort(byWt).map(p => row(p)).join('');
-    list += `<div class="mut" style="margin-top:10px">Someone else? Search a name, or use By weight.</div>`;
+    if (all.length) list += `<div class="mut" style="margin-top:10px">Someone else? Search a name, or use By weight.</div>`;
   } else if (u.finder === 'weight') {
     const ds = divs.length > 1 ? `<div class="seg">${divs.map(d => `<button class="${d === u.finderDiv ? 'on' : ''}" data-act="finderdiv" data-v="${E(d)}">${E(d)}</button>`).join('')}</div>` : '';
     const inDiv = all.filter(p => !divs.length || p.div === u.finderDiv);
@@ -697,8 +713,12 @@ function wrestlersStep(id, m) {
   } else if (u.finder === 'team') {
     list = teamList(m).map(t => `<button class="hr" data-act="finder" data-v="team:${E(t.name)}"><span class="num" style="color:var(--mut)">${E(t.code)}</span><span class="o">${E(t.name)}</span><span class="r">${all.filter(p => p.team === t.name).length} ›</span></button>`).join('');
   }
-  const sel = f.wrestlers.length ? `<div class="selrow">${f.wrestlers.map(w => `<button class="sel" data-act="pickw" data-v="${E(w.key)}">★ ${E(w.name)} ×</button>`).join('')}</div>` : '';
+  const sel = f.wrestlers.length ? `<div class="selrow">${f.wrestlers.map(w => `<button class="sel" data-act="pickw" data-v="${E(w.key)}">★ ${E(w.name)}${w.pending ? ' · not entered yet' : ''} ×</button>`).join('')}</div>` : '';
+  const pend = `<h3 style="margin-top:18px">${all.length ? 'Not listed?' : 'No wrestlers entered on Flo yet'}</h3>
+    <div class="mut" style="margin-bottom:8px">${all.length ? 'Add their name and the app will follow them once Flo lists them.' : 'Entries post closer to the event. Add your wrestler’s name now and the app follows them as soon as Flo lists them.'}</div>
+    <form data-act="pendw" style="display:flex;gap:8px"><input id="pw" class="inp" style="flex:1;min-width:0" placeholder="First and last name" autocomplete="off" autocapitalize="words"><button class="fc on" style="flex:none">Add</button></form><div id="pwerr" class="mut" style="margin-top:6px"></div>`;
   const body = `<input id="wq" class="inp" placeholder="Search a name" value="${E(u.q || '')}" autocomplete="off" data-act="wq">${sel}${seg}<div id="wlist">${list}</div>
+    ${pend}
     <button class="none${f.noWrestler ? ' on' : ''}" style="margin-top:14px" data-act="nowrestler"><span class="ck2">${f.noWrestler ? '✓' : ''}</span>No specific wrestler to follow</button>
     <button class="btn" data-act="done"${!f.noWrestler && !f.wrestlers.length ? ' disabled' : ''}>Done${f.wrestlers.length ? ` · following ${f.wrestlers.length}` : ''}</button>`;
   const meta = f.teams.length ? `Step 3 of 3 · your team${f.teams.length > 1 ? 's' : ''} first` : `Step 3 of 3 · ${all.length} wrestlers`;
@@ -721,8 +741,10 @@ function eventTab(id, m) {
       let line;
       if (nx) { const p = pos[nx.id]; const o = opp(nx, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${E(nx.round || 'Next')} #${E(nx.n)}${p ? ' · ' + E(p.mat) + ' · ' + posLabel(p.i).toLowerCase() : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'}${p && p.i > 0 ? ` · ${p.i} bout${p.i > 1 ? 's' : ''} away` : ''}</div>`; }
       else if (bl.length) { const pl = placeOf(m, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${pl ? E(pl) : 'Done for the day'}</div><div class="mut">${rec.w}–${rec.l} today</div>`; }
-      else line = `<div class="mut" style="margin-top:6px">No bouts on Flo yet</div>`;
-      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/w/${encodeURIComponent(w.key)}"><div class="k">★ ${E(w.name)} · ${E(entrantOf(m, w.key)?.wt || '')}</div>${line}</a>`;
+      else line = `<div class="mut" style="margin-top:6px">${w.pending ? 'Not entered on Flo yet. Followed automatically once Flo lists them.' : 'No bouts on Flo yet'}</div>`;
+      const wt = entrantOf(m, w.key)?.wt;
+      if (w.pending) return `<div class="nb"><div class="k">★ ${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</div>${line}</div>`;
+      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/w/${encodeURIComponent(w.key)}"><div class="k">★ ${E(w.name)}${wt ? ' · ' + E(wt) : ''}</div>${line}</a>`;
     }).join('');
   };
   if (finished) {
@@ -988,7 +1010,7 @@ document.addEventListener('click', async e => {
   if (a.dataset.href) { go(a.dataset.href.slice(1)); return; }
   const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1], m = id && model(id);
   if (act === 'closesheet') { if (e.target.closest('[data-stop]') && a.classList.contains('sheetbg')) return; closeSheet(); render(true); return; }
-  if (['search', 'paste', 'wq', 'tq'].includes(act)) return;
+  if (['search', 'paste', 'wq', 'tq', 'pendw'].includes(act)) return;
   e.preventDefault();
   switch (act) {
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
@@ -1031,6 +1053,13 @@ document.addEventListener('submit', e => {
   e.preventDefault(); const act = e.target.dataset.act;
   if (act === 'gate') { document.activeElement.blur(); return gateGo(); }
   if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) { doSearch(q); LOG('searched', { detail: q }); } document.activeElement.blur(); }
+  if (act === 'pendw') {
+    const r = route(), id = r[1], f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');
+    if (nm(name).length < 2) { document.getElementById('pwerr').textContent = 'Enter a first and last name.'; return; }
+    const k = 'pending:' + name.toLowerCase();
+    if (!f.wrestlers.some(w => w.key === k)) { Store.saveEv(id, { wrestlers: [...f.wrestlers, { key: k, name, team: f.teams.length === 1 ? f.teams[0] : '', pending: true }], noWrestler: false }); LOG('followed wrestler', { event: id, detail: `${name} (not entered yet)` }); }
+    resolvePending(id, model(id)); return render();
+  }
   if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
 });
 document.addEventListener('input', e => {
@@ -1068,7 +1097,7 @@ async function freshCheck() {
   });
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');
-    const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => ({ key: k, name: k.split('|')[0], team: k.split('|')[1] || '' }));
+    const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => k.startsWith('pending:') ? { key: k, name: k.slice(8).replace(/\b\w/g, c => c.toUpperCase()), team: '', pending: true } : { key: k, name: k.split('|')[0], team: k.split('|')[1] || '' });
     if (Store.ev(id)) { const f = Store.ev(id); Store.saveEv(id, { teams: [...new Set([...f.teams, ...t])], wrestlers: [...f.wrestlers, ...w.filter(x => !f.wrestlers.some(y => y.key === x.key))] }); }
     else SHARED = { id: String(id), teams: t, wrestlers: w };
     history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + (Store.ev(id) ? `#e/${id}/auto` : `#add/${id}`));

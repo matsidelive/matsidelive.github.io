@@ -160,7 +160,7 @@ async function loadEvent(id, force) {
     buildBouts(m);
     await Promise.all([refreshSched(m), refreshScores(m)]);
     m.loaded = true; m.err = '';
-    Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
+    if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
   } catch (e) { m.err = 'Could not reach FloWrestling. ' + e.message; }
   return m;
 }
@@ -302,6 +302,7 @@ function home() {
 }
 
 // 1 · Add an event
+let SHARED = null; // follows from a shared link, applied only if the person taps Open
 let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '' };
 function addScreen() {
   const res = SR.res;
@@ -355,6 +356,7 @@ async function confirmScreen(id) {
     <div class="mut">${E(fmtDate(info.start, info.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(fmtTime(info.start, info.tz))}<br>${E(info.venue)}${info.line1 ? '<br>' + E(info.line1) + ', ' + E(info.city) + ', ' + E(info.state) : ''}</div>
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
     <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
+    ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? 'Live now' : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));
@@ -362,6 +364,7 @@ async function confirmScreen(id) {
 
 // Event routes
 async function eventRoute(id, page, rest, isSoft) {
+  if (!Store.ev(id)) { history.replaceState(null, '', location.pathname + location.search + `#add/${id}`); return confirmScreen(id); } // nothing is saved until the person taps Open
   const m = model(id);
   if (!m.loaded) {
     if (!isSoft) draw(shell({ ev: m.info?.title || Store.ev(id)?.title || 'Loading', title: 'Reading FloWrestling…', body: '<div class="load">Loading brackets, mats and scores…</div>', back: ['home', 'My events'] }));
@@ -369,7 +372,6 @@ async function eventRoute(id, page, rest, isSoft) {
     return;
   }
   if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
-  if (!Store.ev(id)) Store.saveEv(id, { title: m.info.title, start: m.info.start, end: m.info.end, venue: m.info.venue, city: m.info.city, state: m.info.state, tz: m.info.tz });
   startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'now' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
   const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
@@ -714,7 +716,7 @@ document.addEventListener('click', async e => {
     case 'remove': if (a.dataset.confirm === '1') { Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
     case 'when': SR.when = v; return draw(addScreen());
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
-    case 'open': { const eid = a.dataset.id; const mm = model(eid); Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz }); return go(`e/${eid}/auto`); }
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); SHARED = null; return go(`e/${eid}/auto`); }
     case 'pickteam': toggleT(id, v); return render();
     case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam, teams: f.noTeam ? f.teams : [] }); return render(); }
     case 'finder': m.ui.finder = v; m.ui.finderWt = null; m.ui.q = ''; return render();
@@ -755,10 +757,10 @@ document.addEventListener('input', e => {
   if (REPLAY) document.body.classList.add('rp');
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');
-    const f = Store.ev(id) || { teams: [], wrestlers: [] };
     const t = (Q.get('t') || '').split('~').filter(Boolean), w = (Q.get('w') || '').split('~').filter(Boolean).map(k => ({ key: k, name: k.split('|')[0], team: k.split('|')[1] || '' }));
-    Store.saveEv(id, { teams: [...new Set([...f.teams, ...t])], wrestlers: [...f.wrestlers, ...w.filter(x => !f.wrestlers.some(y => y.key === x.key))], setupDone: true });
-    history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + `#e/${id}/auto`);
+    if (Store.ev(id)) { const f = Store.ev(id); Store.saveEv(id, { teams: [...new Set([...f.teams, ...t])], wrestlers: [...f.wrestlers, ...w.filter(x => !f.wrestlers.some(y => y.key === x.key))] }); }
+    else SHARED = { id: String(id), teams: t, wrestlers: w };
+    history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + (Store.ev(id) ? `#e/${id}/auto` : `#add/${id}`));
   }
   render();
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest

@@ -516,7 +516,7 @@ async function confirmScreen(id) {
   if (route()[1] !== id) return;
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
   const wts = { size: Math.max(0, ...divs.map(d => d.brackets.length)) };
-  const chips = [teams.length ? `${teams.length} teams` : '', wts.size ? `${wts.size} weights` : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
+  const chips = [teams.length ? `${teams.length} team${teams.length === 1 ? '' : 's'}` : '', wts.size ? `${wts.size} weight${wts.size === 1 ? '' : 's'}` : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
   const body = `<div class="card"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
     <div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(info.title)}</div>
     <div class="mut">${E(fmtDate(info.start, info.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(fmtTime(info.start, info.tz))}<br>${E(info.venue)}${info.line1 ? '<br>' + E(info.line1) + ', ' + E(info.city) + ', ' + E(info.state) : ''}</div>
@@ -554,7 +554,7 @@ function teamsStep(id, m) {
   const f = fol(id); const T = teamList(m);
   const chips = T.map(t => `<button class="tm${f.teams.includes(t.name) ? ' star' : ''}" data-act="pickteam" data-v="${E(t.name)}"><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${f.teams.includes(t.name) ? '✓' : ''}</s></button>`).join('');
   const body = `<button class="none${f.noTeam ? ' on' : ''}" data-act="noteam"><span class="ck2">${f.noTeam ? '✓' : ''}</span>No specific team to follow</button>
-    <h3>${T.length} teams at this event</h3><div class="teams"${f.noTeam ? ' style="opacity:.45"' : ''}>${chips}</div>
+    <h3>${T.length} team${T.length === 1 ? '' : 's'} at this event</h3><div class="teams"${f.noTeam ? ' style="opacity:.45"' : ''}>${chips}</div>
     <div class="mut" style="margin-top:12px">${f.noTeam ? 'No team followed. Every team shows equally.' : f.teams.length ? `${f.teams.length} team${f.teams.length > 1 ? 's' : ''} selected` : 'Pick one or more, or no specific team'}</div>
     <a class="btn" href="#e/${id}/wrestlers"${!f.noTeam && !f.teams.length ? ' style="opacity:.4;pointer-events:none"' : ''}>Next</a>`;
   return shell({ ev: m.info.title, title: 'Which team(s) are you here for?', meta: 'Step 2 of 3 · pick one or more', back: ['home', 'My events'], body, tabs: true, id, dimTabs: true });
@@ -633,7 +633,7 @@ function eventTab(id, m) {
   } else {
     const st = new Date(i.start), mins = Math.round((st - Date.now()) / 6e4);
     title = fmtDate(i.start, i.tz, { weekday: 'long', month: 'short', day: 'numeric' });
-    meta = `${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} teams`;
+    meta = `${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
     body += `<div class="card"><div class="mut">Starts ${mins > 0 && mins < 48 * 60 ? 'in' : ''}</div><div class="big">${mins > 0 && mins < 120 ? mins + ' min' : mins > 0 && mins < 48 * 60 ? Math.round(mins / 60) + ' hr' : E(fmtTime(i.start, i.tz))}</div>
       <div class="mut">${E(fmtDate(i.start, i.tz))} · ${E(fmtTime(i.start, i.tz))} · ${E(i.venue)}${i.line1 ? '<br>' + E(i.line1) + ', ' + E(i.city) : ''}${i.line1 ? ` · <a href="https://maps.apple.com/?q=${encodeURIComponent(i.venue + ', ' + i.line1 + ', ' + i.city + ', ' + i.state)}" target="_blank" rel="noopener">Map</a>` : ''}</div></div>`;
     body += followCard();

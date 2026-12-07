@@ -41,6 +41,8 @@ function model(id) {
   return M[id] || (M[id] = { id, info: null, divs: [], br: {}, bouts: [], byId: {}, sched: [], schedAt: 0, scores: [], teams: [], people: [], codes: {}, err: '', loaded: false, timers: [], ui: { nowMode: 'all', fTeam: null, fWt: null, fMat: null, div: null, scoreGroup: null, finder: null, finderDiv: null, finderWt: null, q: '' } });
 }
 const key = (name, team) => `${name}|${team}`;
+// School name without the school type: "China Grove Middle School" -> "China Grove" (Neil, 2026-12-07: "Show school name. Don't need to say middle school")
+function schoolName(team) { const t = String(team || '').trim(), s = t.replace(/\s+(middle|high|junior high|intermediate|elementary|charter|academy)?\s*(school|ms|hs)$/i, '').trim(); return s || t; }
 function teamCode(m, team, fallback) { return (m.codes[team] || fallback || team || '').toUpperCase(); }
 
 function sideOf(m, s) {
@@ -764,7 +766,7 @@ function nowTab(id, m) {
   const mats = Object.keys(q);
   const hasFollow = f.teams.length || f.wrestlers.length;
   const ch = (l, on, act, v = '') => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
-  const chips = `<div class="fchips">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${hasFollow ? ch('★ Following', u.nowMode === 'following', 'nowmode', 'following') : ''}${ch((u.fTeam ? E(teamCode(m, u.fTeam)) : 'Team') + ' ▾', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + ' ▾', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + ' ▾', !!u.fMat, 'nowfilter')}</div>`;
+  const chips = `<div class="fchips">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${hasFollow ? ch('★ Following', u.nowMode === 'following', 'nowmode', 'following') : ''}${ch((u.fTeam ? E(schoolName(u.fTeam)) : 'Team') + ' ▾', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + ' ▾', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + ' ▾', !!u.fMat, 'nowfilter')}</div>`;
   const keep = x => { const b = boutForActivity(m, x); const d = x.detail || {};
     const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { team: p.team?.name, key: key(`${p.firstName} ${p.lastName}`, p.team?.name) });
     if (u.nowMode === 'following' && !(b ? mineBout(id, b) : sides.some(s => mineSide(id, s)))) return false;
@@ -788,7 +790,7 @@ function nowTab(id, m) {
   } else if (u.nowMode === 'following' || u.fTeam || u.fWt) {
     const items = []; for (const [mat, l] of Object.entries(q)) l.forEach((x, i) => { if ((!u.fMat || u.fMat === mat) && keep(x)) items.push([mat, x, i]); });
     items.sort((a, b) => a[2] - b[2]);
-    const what = [u.nowMode === 'following' ? followLabel(id) : '', u.fTeam ? teamCode(m, u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
+    const what = [u.nowMode === 'following' ? followLabel(id) : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
     body += `<div class="mut" style="margin:2px 0 10px">${E(what)} · ${items.length} bout${items.length === 1 ? '' : 's'} on the mats, soonest first</div>`;
     body += items.length ? `<div class="mat">${items.map(([mat, x, i]) => row(mat, x, i, true)).join('')}</div>` : `<div class="card mut">Nothing on the mats right now for this filter.</div>`;
   } else {
@@ -808,7 +810,7 @@ function nowFilterSheet(id, m) {
   const fc = (l, on, act, v, off) => `<button class="fc${on ? ' on' : ''}${off ? ' off' : ''}" data-act="${act}" data-v="${E(v)}">${E(l)}</button>`;
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter the lineup</h2>
     <h3>Show</h3><div class="fchips">${fc('All bouts', u.nowMode === 'all', 'nowmode', 'all')}${fc('★ Following', u.nowMode === 'following', 'nowmode', 'following')}</div>
-    <h3>Team</h3><div class="fchips">${teamList(m).map(t => fc(t.code, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
+    <h3>Team</h3><div class="fchips">${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
     <h3>Weight</h3><div class="fchips">${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>
     <h3>Mat</h3><div class="fchips">${Object.keys(q).map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>
     <button class="btn" data-act="closesheet">Show bouts</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div>`;

@@ -439,17 +439,27 @@ async function loadNear() {
     for (const l of lists) for (const e of l || []) if (!seen.has(e.id) && e.place && !/^tbd$/i.test(e.place.trim()) && seen.add(e.id)) all.push(e);
     let today = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
     let later = all.filter(e => new Date(e.start) > now);
-    if (NB.loc) { // later events: only nearby states (keeps the reads down)
+    if (NB.loc) { // only nearby states (keeps the reads down: Flo lists hundreds of events on a Saturday)
       const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < 380).map(([k]) => k));
       near.add(Object.entries(CENT).sort((a, b) => miles(NB.loc, { lat: a[1][0], lon: a[1][1] }) - miles(NB.loc, { lat: b[1][0], lon: b[1][1] }))[0][0]);
-      later = later.filter(e => near.has(stOf(e)));
+      later = later.filter(e => near.has(stOf(e))); today = today.filter(e => near.has(stOf(e)));
     }
-    const need = [...today, ...later].filter(e => !(e.id in NB.meta)).slice(0, 100);
-    const got = await FLO.pool(need, 6, e => FLO.meta(e.id));
-    need.forEach((e, i) => { NB.meta[e.id] = got[i] || {}; });
-    // Only tournaments that will have live brackets and scores (Neil, 2026-12-07): run on Flo (not just listed from a school schedule), not a template,
-    // and either weight-class brackets set up, or entries taken on Flo for a non-dual (brackets get built once entries close)
-    const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && ((m.weights || 0) >= 5 || (m.signup && !m.dual)); };
+    // Flo's event details (place, kind, schedule listing) don't change: kept on this phone for 12 hours so the list comes back fast
+    let MC = {}; try { MC = JSON.parse(localStorage.getItem('msl_meta') || '{}'); } catch (e) {}
+    for (const [k, v] of Object.entries(MC)) { if (now - v.t > 432e5) delete MC[k]; else if (!(k in NB.meta)) NB.meta[k] = { ...v }; }
+    const need = [...today, ...later].filter(e => !(e.id in NB.meta)).slice(0, 800);
+    const got = await FLO.pool(need, 10, e => FLO.meta(e.id));
+    need.forEach((e, i) => { NB.meta[e.id] = got[i] || {}; if (got[i]) MC[e.id] = { ...got[i], t: now }; });
+    try { localStorage.setItem('msl_meta', JSON.stringify(MC)); } catch (e) {}
+    // Brackets: only read for events that could be tournaments (set up on Flo, not a template), today's or within 250 miles
+    const near250 = e => { const c = NB.meta[e.id]?.coords; return !NB.loc || !c || miles(NB.loc, c) <= 250; };
+    const cand = [...today, ...later.filter(near250)].filter(e => { const m = NB.meta[e.id]; return m && !m.listed && !/template/i.test(e.title) && !('weights' in m); });
+    const wg = await FLO.pool(cand, 10, e => FLO.weights(e.id));
+    cand.forEach((e, i) => { NB.meta[e.id].weights = wg[i] ?? -1; });
+    // Only tournaments that will have live brackets and scores (Neil, 2026-12-07). Early signs, before brackets exist: set up by an organizer on Flo
+    // (not just listed from a school's season schedule), Flo has a bracket system for it (not stream-only), not a dual/tri by name, not a template.
+    // Weight-class brackets set up (5+) confirm it, so a duals tournament with brackets counts too.
+    const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && m.weights !== -1 && m.weights != null && (m.weights >= 5 || !m.dual); };
     today = today.filter(tourney); later = later.filter(tourney);
     const run = today.filter(e => !(e.id in NB.run));
     const rr = await FLO.pool(run, 6, e => FLO.running(e.id));
@@ -460,7 +470,7 @@ async function loadNear() {
     NB.live = today.filter(e => NB.run[e.id]?.live).sort(byMi);
     // Upcoming: today's events Flo isn't running yet, then the next 7 days, within 250 miles
     for (const e of today) { const n = NB.run[e.id]?.teams; e.note = n === 0 ? 'No wrestlers entered on Flo yet' : n === 1 ? 'Only one team entered on Flo so far' : ''; }
-    for (const e of later) e.note = e.weights >= 5 ? '' : 'Brackets not set up on Flo yet';
+    for (const e of later) e.note = e.weights >= 5 ? '' : 'Weights not set up on Flo yet';
     NB.soon = [...today.filter(e => !NB.run[e.id]?.live), ...later].filter(e => e.mi == null ? !NB.loc : e.mi <= 250)
       .sort((a, b) => new Date(a.start).setHours(0, 0, 0, 0) - new Date(b.start).setHours(0, 0, 0, 0) || byMi(a, b));
     NB.err = '';

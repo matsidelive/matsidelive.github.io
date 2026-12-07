@@ -48,21 +48,35 @@ const FLO = (() => {
     return acc.filter(e => !seen.has(e.id) && seen.add(e.id));
   }
 
+  // Flo's plain day list leaves most events out (Dec 11, 2026: 38 of 128) and a big page stops short, so read it level by level, 50 rows a page
+  const LEVELS = ['High School', 'Youth', 'College', 'Other', 'International', 'Senior'];
   async function day(date) { // every Flo event on one date (YYYY-MM-DD)
     const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
-    const d = await getJSON(`${SCHED}/${date}?version=1.33.2&tz=${tz}&site_id=2&limit=200&offset=0&enableMultiday=true`);
-    const acc = []; walkRows(d, acc);
+    const lists = await pool(LEVELS, 3, async lv => {
+      const acc = [];
+      for (let off = 0; off < 1000; off += 50) {
+        const n = acc.length;
+        walkRows(await getJSON(`${SCHED}/${date}?version=1.33.2&tz=${tz}&site_id=2&limit=50&offset=${off}&enableMultiday=true&facets=${encodeURIComponent(JSON.stringify({ Level: lv }))}`), acc);
+        if (acc.length === n) break;
+      }
+      return acc;
+    });
+    if (lists.every(l => l === null)) throw new Error('Flo schedule unavailable');
     const seen = new Set();
-    return acc.filter(e => !seen.has(e.id) && seen.add(e.id));
+    return lists.flat().filter(e => e && !seen.has(e.id) && seen.add(e.id));
   }
   async function meta(id) { // where it is and what kind of event (for the Add screen's lists and filters)
     const d = (await getJSON(API + id)).data, c = d.location?.coordinates;
     const t = d.title || '';
-    const dual = !!d.isSeasonDual || (!d.isSeasonTournament && /\s@\s|\bvs\.?\s|\bduals?\b/i.test(t));
-    // weights: brackets set up on Flo. Tournaments with live data have their weight classes set up days ahead; duals and stream-only events have 0 or 1.
-    let weights = 0; try { weights = Math.max(0, ...(await divisions(id)).map(v => v.brackets.length)); } catch (e) {}
+    const dual = !!d.isSeasonDual || (!d.isSeasonTournament && /\s@\s|\bvs\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad\b/i.test(t));
     // listed: Flo only lists it from a team's season schedule (isSeasonTournament/isSeasonDual); those never carry brackets or scores. signup: entries taken through Flo, brackets come later.
-    return { coords: c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null, dual, weights, listed: !!(d.isSeasonTournament || d.isSeasonDual), signup: (d.registrations || []).length > 0, genders: d.genders || [], levels: d.competitionLevels || [] };
+    return { coords: c && c.latitude ? { lat: c.latitude, lon: c.longitude } : null, dual, listed: !!(d.isSeasonTournament || d.isSeasonDual), signup: (d.registrations || []).length > 0, genders: d.genders || [], levels: d.competitionLevels || [] };
+  }
+  // weights: weight classes set up on Flo, counted even while hidden (Flo keeps them hidden until brackets are published). -1: no bracket system at all (stream-only).
+  // Tournaments set their weight classes up days ahead (Tri County MS, Dec 11, 2026: 18 hidden weights four days out); duals have 0 or 1.
+  async function weights(id) {
+    try { const o = (await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data?.bracketOptionsContent?.bracketOptions || {}; return Math.max(0, ...Object.values(o).map(l => l.length)); }
+    catch (e) { return -1; }
   }
   async function running(id) { // {live, teams}: live = wrestlers from 2+ teams entered AND (bouts in the mat queue OR brackets posted)
     let teams = -1;
@@ -84,7 +98,10 @@ const FLO = (() => {
     const d = (await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data;
     const divs = Object.values(d.divisionContent?.divisions || {}).flat();
     const opts = d.bracketOptionsContent?.bracketOptions || {};
-    return divs.map(v => ({ id: v.divisionId, name: v.text, brackets: (opts[v.divisionId] || []).filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) }));
+    const out = divs.map(v => ({ id: v.divisionId, name: v.text, brackets: (opts[v.divisionId] || []).filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) }));
+    // Some events file their brackets under a group with no named division (Tri County MS Championship, Dec 11, 2026): keep those too
+    for (const [k, list] of Object.entries(opts)) if (!out.some(v => v.id === k) && list.some(b => !b.isDisabled)) out.push({ id: k, name: d.divisionContent?.title || 'Tournament', brackets: list.filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) });
+    return out;
   }
   async function bracket(id, bracketId) { return getJSON(`${WWW}${id}/brackets-compact/${bracketId}`); }
   async function brackets(id, list) { return pool(list, 6, b => bracket(id, b)); }
@@ -109,5 +126,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { search, day, meta, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { search, day, meta, weights, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

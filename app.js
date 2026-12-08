@@ -110,7 +110,7 @@ function applyReplay(m, all) {
   for (const b of all.sort((a, b) => a.num - b.num)) {
     if (!undone.has(b.id)) continue;
     b.done = false; b.live = false; b.winType = null; b.result = null;
-    for (const s of [b.top, b.bot]) if (s) { s.score = null; s.winner = false; }
+    for (const s of [b.top, b.bot]) if (s) { if (s._final === undefined) s._final = s.score; s.score = null; s.winner = false; }
   }
   for (const b of all) for (const [f, toTop] of feeders[b.id] || []) if (!f.done && !f.bye) { if (toTop) b.top = null; else b.bot = null; }
   for (const b of all) if (!b.done && b.bye) b.done = true;
@@ -122,9 +122,12 @@ async function replaySchedule(m) { // fake mat queue: the next ready bouts, on t
   await Promise.all(ready.filter(b => !(b.id in m.matCache)).map(async b => { try { const d = await FLO.boutDetail(m.id, b.id); m.matCache[b.id] = findMat(d); noteColors(m, b, d?.topAthlete, d?.bottomAthlete); } catch (e) { m.matCache[b.id] = ''; } }));
   const per = {};
   return ready.map(b => { const area = m.matCache[b.id] || 'Mat 1'; const i = per[area] = (per[area] ?? -1) + 1;
-    return { activity: { id: b.id, area: { name: area }, activityStatus: ['live', 'on-deck', 'assigned'][i] || 'assigned', order: b.num, number: b.n, detail: { roundName: b.round, weightClassName: b.wt, bracketId: b.bracketId, liveState: null, topEventParticipant: null, bottomEventParticipant: null } } }; });
+    // replay only: the live bout shows a running score, part way to its real final score, so the live box can be seen working
+    const run = x => { const v = Number(x?._final); return Number.isFinite(v) ? Math.floor(v * 0.6) : 0; };
+    const live = i === 0, tick = `${b.num % 2}:${String((b.num * 7) % 60).padStart(2, '0')}`;
+    return { activity: { id: b.id, area: { name: area }, activityStatus: ['live', 'on-deck', 'assigned'][i] || 'assigned', order: b.num, number: b.n, detail: { roundName: b.round, weightClassName: b.wt, bracketId: b.bracketId, liveState: live ? { periodNumber: 2, clocks: { main: { tick } } } : null, topEventParticipant: live ? { score: run(b.top) } : null, bottomEventParticipant: live ? { score: run(b.bot) } : null } } }; });
 }
-function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^(matName|mat|areaName)$/i.test(k) && typeof v === 'string' && /mat|\d/i.test(v)) { mat = v; return; } w(v); } })(d); return mat.replace(/^MAT/i, 'Mat'); }
+function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^(matName|mat|areaName|area)$/i.test(k)) { const t = typeof v === 'string' ? v : v && typeof v.name === 'string' ? v.name : ''; if (/mat|\d/i.test(t)) { mat = t; return; } } w(v); } })(d); return mat.replace(/^MAT/i, 'Mat'); }
 
 // Mat colors (Neil, 2026-12-08: "green and red … mat assignment colors. Green does not indicate win in the app"): Flo assigns each wrestler a color per bout
 // (green/red, or red/blue at some youth events); it comes in the live schedule and in the bout detail. Kept for the day once seen.
@@ -967,22 +970,25 @@ function nowTab(id, m) {
     const lines = sides.map((s, k) => s ? `<div class="w"><span${cst(id, s.key)}>${E(s.name)}${followsW(id, s.key) ? ' <span class="st">★</span>' : ''}<span class="t">${E((s.code || '').toUpperCase())}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${isLive && scores[k] != null ? scores[k] : ''}</span></div>` : `<div class="w"><span style="color:var(--dim)">To be decided</span></div>`).join('');
     return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(mat) + ' · ' : ''}${posLabel(i)}${et ? ` · <b class="etat">${E(et.time)}</b>` : ''}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>#${E(x.number || b?.n || '')} · ${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
   };
+  // Mats (Neil, 2026-12-08): one card per mat for what's on it now, Bouts-style; tap to see what's coming up on that mat
+  const card = (mat, x, i, showMat) => { const b = boutForActivity(m, x); return b ? bcard(id, m, b, P) : `<div class="mat">${row(mat, x, i, showMat)}</div>`; };
   let body = chips;
   if (!mats.length) {
     body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b><div class="mut" style="margin-top:4px">Final results are on the Event tab.</div></div>`
       : `<div class="card"><b>No bouts on the mats yet.</b><div class="mut" style="margin-top:4px">The lineup appears here as soon as the event puts bouts on mats in FloWrestling. Checking every 20 s.</div></div>`;
-  } else if (u.nowMode === 'following' || u.fTeam || u.fWt) {
-    const items = []; for (const [mat, l] of Object.entries(q)) l.forEach((x, i) => { if ((!u.fMat || u.fMat === mat) && keep(x)) items.push([mat, x, i]); });
-    items.sort((a, b) => a[2] - b[2]);
-    const what = [u.nowMode === 'following' ? followLabel(id) : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
-    body += `<div class="mut" style="margin:2px 0 10px">${E(what)} · ${items.length} bout${items.length === 1 ? '' : 's'} on the mats, soonest first</div>`;
-    body += items.length ? `<div class="mat">${items.map(([mat, x, i]) => row(mat, x, i, true)).join('')}</div>` : `<div class="card mut">Nothing on the mats right now for this filter.</div>`;
   } else {
-    for (const [mat, l] of Object.entries(q)) {
+    // One card per mat; with a filter, the collapsed card is that mat's next bout matching it (Neil, 2026-12-08)
+    const filt = u.nowMode === 'following' || u.fTeam || u.fWt;
+    const what = [u.nowMode === 'following' ? followLabel(id) : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : ''].filter(Boolean).join(' · ');
+    let shown = 0;
+    for (const [mat, all] of Object.entries(q)) {
       if (u.fMat && u.fMat !== mat) continue;
-      const k = u.expand === mat ? l.length : 4;
-      body += `<div class="mat"><div class="mh"><span>${E(mat)}</span><span class="mut">${l.length} to go</span></div>${l.slice(0, k).map((x, i) => row(mat, x, i)).join('')}${l.length > k ? `<button class="more" data-act="expand" data-v="${E(mat)}">+ ${l.length - k} more on ${E(mat)} ›</button>` : ''}</div>`;
+      const l = all.map((x, i) => [x, i]).filter(([x]) => !filt || keep(x)); if (!l.length) continue; shown++;
+      const open = u.expand === mat, live = all[0]?.activityStatus === 'live';
+      const sub = filt ? `${l.length} for ${E(what)} · ${all.length} to go` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} to go`;
+      body += `<div class="bsh"><b>${E(mat)}</b><span>${sub}</span></div><div class="blist">${(open ? l : l.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}${l.length > 1 ? `<button class="bmore" data-act="expand" data-v="${E(mat)}">${open ? 'Hide upcoming ▴' : `Show ${l.length - 1} more${filt ? '' : ' upcoming'} ▾`}</button>` : ''}</div>`;
     }
+    if (!shown) body += `<div class="card mut">Nothing on the mats right now${filt || u.fMat ? ' for this filter' : ''}.</div>`;
   }
   const wait = m.sched.filter(a => !a.activity.area?.name).length;
   if (wait) body += `<div class="mut">${wait} more bouts waiting for a mat.</div>`;

@@ -214,9 +214,10 @@ function etaFor(m, b, pos) {
     if (p.act.activityStatus === 'live') return { mat: p.mat, time: 'Wrestling now', sub: 'ON THE MAT', cls: 'live', n: 0 };
     const n = p.i, pc = matPace(m, p.mat);
     // one ON DECK per mat: the first bout after the one on the mat, or the first in line when the mat is between bouts (Neil, 2026-12-08)
-    if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n };
     const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
+    // on deck on an empty mat starts first, then behind the bout that has been on its mat longest (Neil, 2026-12-08: "would Mat3 on deck take priority over the Mat1 on deck")
+    if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n, wait: n === 0 ? 0 : Math.max(0.1, pc.min - liveFor) };
     const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
     if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc, mins }; // mins kept so soonest-first sorts by it (1 ahead before 2 ahead)
     // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
@@ -1246,7 +1247,7 @@ function bcard(id, m, b, pos, mode) {
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
     else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }
     else box = sbox('', mt, 'Later', 'No mat', '');
-    b._rank = e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
+    b._rank = e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
   const stripe = wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
 }

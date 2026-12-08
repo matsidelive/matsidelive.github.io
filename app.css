@@ -358,3 +358,11 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .brd .bn.me tspan:not(.bs):not(.bc2){fill:var(--lblue)}.brd .bs{fill:var(--t3);font-weight:700}.brd .bc2{font-size:10.5px;font-weight:700;fill:var(--t3)}
 .brd .bl2{font-size:10.5px;font-weight:600;fill:var(--t2)}.brd .bl2.lv{fill:var(--live);font-weight:800}
 .brd a,.brd a *{text-decoration:none}
+
+.brmh .brfsb{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin-left:10px;vertical-align:middle;border-radius:9px;border:1px solid var(--border);background:var(--chip);color:var(--t1)}
+.brfsb svg,.brfsback svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+html.brfull .brsc{position:fixed;inset:0;z-index:80;margin:0;overflow:auto;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 60px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px));touch-action:pan-x pan-y}
+html.brfull .brfsb{display:none}
+.brfsback{position:fixed;z-index:90;top:calc(env(safe-area-inset-top,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 12px);width:42px;height:42px;border-radius:12px;border:1px solid var(--border);background:var(--chip);color:var(--t1);display:flex;align-items:center;justify-content:center}
+.brfsback svg{width:22px;height:22px;stroke-width:2.4}
+.brsc{touch-action:pan-x pan-y}

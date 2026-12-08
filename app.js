@@ -502,7 +502,7 @@ function render(isSoft) {
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
-function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, r.scrollLeft])); $app.innerHTML = html; $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); r.scrollLeft = r.dataset.k in bx ? bx[r.dataset.k] : c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); lastRender = Date.now(); fitNames(); fitSets(); chipView(sx); after && after(); }
+function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitNames(); fitSets(); chipView(sx); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1466,13 +1466,42 @@ function brSvgM(id, m, root, endLabel, mir, pos) {
   g += line(X, fy, X + EW, fy, win && mineSide(id, win)) + (win ? nm({ ...win, winner: true }, { done: true }, X, fy) : txt(X + 4, fy - 6, 'bn gh', E(endLabel)));
   return `<svg class="brd" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">${hg}${g}</svg>`;
 }
+// Full screen and pinch zoom, as in the Davie app (Neil, 2026-12-08: "same logic with consolation and championship sides, zoom and full page features")
+function brFull(on) {
+  document.documentElement.classList.toggle('brfull', !!on);
+  let b = document.getElementById('brfsback');
+  if (on && !b) { document.body.insertAdjacentHTML('beforeend', '<button type="button" id="brfsback" class="brfsback" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>'); document.getElementById('brfsback').onclick = () => brFull(false); }
+  if (!on && b) b.remove();
+}
+// Pinch: the drawing scales itself about the point between the fingers, 35% to 200%; kept through refreshes, reset on another page
+let BRZ = 1;
+function brZoomApply() { document.querySelectorAll('.brsc .brrow').forEach(e => { e.style.zoom = BRZ === 1 ? '' : String(BRZ); }); }
+(() => {
+  let d0 = 0, z0 = 1, mx = 0, my = 0, C = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2 || !e.target.closest?.('.brsc')) return;
+    C = e.target.closest('.brsc'); const r = C.getBoundingClientRect(); d0 = dist(e.touches); z0 = BRZ;
+    mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left; my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!d0 || !C || e.touches.length !== 2) return;
+    e.preventDefault();
+    const nz = Math.max(0.35, Math.min(2, z0 * dist(e.touches) / d0)), k = nz / BRZ; if (Math.abs(k - 1) < 0.01) return;
+    const sl = C.scrollLeft, st = C.scrollTop; BRZ = nz; brZoomApply();
+    C.scrollLeft = (sl + mx) * k - mx; C.scrollTop = (st + my) * k - my;
+  }, { passive: false });
+  document.addEventListener('touchend', e => { if (e.touches.length < 2) { d0 = 0; C = null; } }, { passive: true });
+  document.addEventListener('touchcancel', () => { d0 = 0; C = null; }, { passive: true });
+  window.addEventListener('hashchange', () => { brFull(false); if (!/\/wt\//.test(location.hash)) BRZ = 1; });
+})();
 function bracketDrawn(id, m, brId) {
   const { C, K, other } = brTrees(m, brId), pos = position(m);
   if (!C) return '';
   const cs = brSvgM(id, m, C, 'Champion', false, pos);
   const ks = K ? brSvgM(id, m, K, '3rd place', true, pos) : '';
   const os = other.map(o => `<div class="brmh">${E(o.b.round || ord(o.b.place) + ' place')}</div>` + brSvgM(id, m, o, (o.b.round || ord(o.b.place) + ' place').replace(/\s*match$/i, ''), true, pos)).join('');
-  return `<div class="brsc" data-k="${E(brId)}"><div class="brrow">${ks || os ? `<section class="brk"><div class="brmh r">‹ Consolation</div>${ks}${os}</section>` : ''}<section class="brc"><div class="brmh">Championship ›</div>${cs}</section></div></div>`;
+  return `<div class="brsc" data-k="${E(brId)}"><div class="brrow">${ks || os ? `<section class="brk"><div class="brmh r">‹ Consolation</div>${ks}${os}</section>` : ''}<section class="brc"><div class="brmh">Championship ›<button class="brfsb" data-act="brfs" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button></div>${cs}</section></div></div>`;
 }
 function weightPage(id, m, rest) {
   const br = m.br[rest[0]]; if (!br) return bracketsTab(id, m);
@@ -1674,6 +1703,7 @@ document.addEventListener('click', async e => {
     case 'div': m.ui.div = v; if (m.ui.fDiv) { m.ui.fDiv = v; m.ui.fWt = null; } return render();
     case 'scoregroup': m.ui.scoreGroup = v; return render();
     case 'brview': m.ui.brView = v; return render();
+    case 'brfs': return brFull(true);
     case 'share': LOG('opened share'); return openSheet(shareSheet(id));
     case 'shareapp': LOG('opened app share'); return openSheet(appShareSheet());
     case 'sendlink': { const d = { title: 'MatSide Live', text: 'Live wrestling bout times and results from FloWrestling.', url: APP_URL };

@@ -440,7 +440,7 @@ function evTick(m) {
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
   const last = m.schedAt || m.loadedAt || now, stale = polling && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
-  const upd0 = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in <span class="tsec">${Math.min(left, POLL_LIVE / 1000)}</span> s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
+  const upd0 = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in ${String(Math.min(left, POLL_LIVE / 1000)).padStart(2, '\u2007')} s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
   const upd = upd0 && `<span class="tupd">${upd0}</span>`; // one fixed-width slot for "updating in 10 s" and "updating…", so the line never shifts between reads (Neil, 2026-12-08: "The ticker is still moving the text")
   if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);

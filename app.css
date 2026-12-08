@@ -253,4 +253,4 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .tab i{background:none!important;width:22px;height:22px;border-radius:0;color:var(--t3)}.tab i svg{width:22px;height:22px;display:block}.tab.on i{color:var(--lblue)}.tab{color:var(--t3)}
 
 .lvt,.evh .lvt,.evb .lvt,b.lvt{color:var(--live)!important;font-weight:700;letter-spacing:.04em} /* the word Live in yellow (Neil, 2026-12-08) */
-.tks{color:var(--t1);font-weight:700;letter-spacing:.04em}.tk{font-variant-numeric:tabular-nums}.pgsub{color:var(--t2);font-size:13px;margin:0 4px 10px} /* one status line on every event screen (Neil, 2026-12-08) */
+.tks,.evb .tks,b.tks{color:var(--t1)!important;font-weight:700;letter-spacing:.04em}.tk{font-variant-numeric:tabular-nums}.pgsub{color:var(--t2);font-size:13px;margin:0 4px 10px} /* one status line on every event screen (Neil, 2026-12-08) */

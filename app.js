@@ -266,10 +266,12 @@ let pollId = null;
 function startPolling(id) {
   if (pollId === id) return; stopPolling(); pollId = id;
   const m = model(id); let tick = 0, rot = 0;
+  m.tickAt = Date.now();
   m.timer = setInterval(async () => {
+    m.tickAt = Date.now(); // the status line counts down to the next one of these
     if (document.hidden || !isLiveDay(m)) return;
     tick++;
-    await refreshSched(m);
+    m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
     if (tick % (POLL_SCORES / POLL_LIVE) === 0) await refreshScores(m);
     if (!REPLAY && tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(rot, rot + 8); rot = (rot + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
     if (REPLAY && REPLAY.auto) { REPLAY.cut = Math.min(1, REPLAY.cut + 1 / Math.max(m.replayTotal || 100, 1)); buildBouts(m); await refreshSched(m); }
@@ -379,7 +381,7 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   // the right side of the header is always evTick(); a screen's own facts move to a small line at the top of its page
   if (inf && tabs && !dimTabs) {
     if (meta && !['Event', 'Mats', 'Bouts', 'Scores'].includes(title)) body = `<div class="pgsub">${meta}</div>` + body;
-    meta = evTick(M[id]);
+    meta = `<span class="evt" data-id="${E(id)}">${evTick(M[id])}</span>`;
   }
   if (inf) {
     const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
@@ -398,14 +400,22 @@ function evState(m) {
   if (!REPLAY && (m.info.status === 'completed' || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
   return done > 0 || m.sched.some(a => a.activity.activityStatus === 'live') || REPLAY ? 'live' : 'pre';
 }
+// One status line on every event screen, ticking every second (Neil, 2026-12-08: "updating in 14s, going 20 --> 0, also consider how that
+// looks for the various other status' Upcoming, LIVE, Concluded"). The countdown is timed to the phone's real next read of Flo.
 function evTick(m) {
-  const st = evState(m), t = m.schedAt || m.loadedAt || Date.now();
-  if (st === 'final') return `<b class="tks">FINAL</b> · results complete`;
-  const up = `updated <span class="tk" data-t="${t}">${ago(t)}</span>`;
-  return st === 'live' ? `<span class="ldot"></span><b class="lvt">LIVE</b> · ${up} · every 20 s` : `<b class="tks">NOT STARTED</b> · ${up}`;
+  const st = evState(m), now = Date.now();
+  if (st === 'final') return `<b class="tks">CONCLUDED</b> · final results`;
+  const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
+  const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
+  const last = m.schedAt || m.loadedAt || now, stale = polling && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
+  const upd = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in ${Math.min(left, POLL_LIVE / 1000)} s` : 'updating…';
+  if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
+  const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
+  if (mins <= 0) return `<b class="tks">STARTING</b>${upd ? ' · ' + upd : ''}`;
+  const until = mins >= 24 * 60 ? `${fmtDate(m.info.start, m.info.tz, { weekday: 'short' })} ${fmtTime(m.info.start)}` : mins >= 60 ? `${Math.floor(mins / 60)} hr ${mins % 60} min` : `${mins} min`;
+  return `<b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : (upd ? 'in ' : 'starts in ') + until}${upd ? ' · ' + upd : ''}`;
 }
-// the "updated N s ago" count runs every second between reads, the same on every screen
-setInterval(() => document.querySelectorAll('.tk[data-t]').forEach(el => { el.textContent = ago(+el.dataset.t); }), 1000);
+setInterval(() => document.querySelectorAll('.evt[data-id]').forEach(el => { const m = M[el.dataset.id]; if (m?.info) el.innerHTML = evTick(m); }), 1000);
 function replayBar(m) {
   return `<div class="replay"><div><b>Replay</b><input type="range" min="0" max="1000" value="${Math.round(REPLAY.cut * 1000)}" data-act="replay"><span>${m.replayCut ?? 0}/${m.replayTotal ?? 0}</span><button class="fc${REPLAY.auto ? ' on' : ''}" data-act="replayauto">${REPLAY.auto ? 'Pause' : 'Play'}</button></div></div>`;
 }

@@ -959,8 +959,9 @@ function nowTab(id, m) {
   const chips = `<div class="fchips one">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${ch(E(folChip(id, u.fFol)) + '', u.nowMode === 'following', 'nowfilter')}${ch((u.fWr?.length ? (u.fWr.length === 1 ? E(lastFirst(m, u.fWr[0]).split(',')[0]) : `${u.fWr.length} wrestlers`) : 'Wrestler') + '', !!u.fWr?.length, 'wrsheet')}${ch((u.fTeam ? E(schoolName(u.fTeam)) : 'Team') + '', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + '', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + '', !!u.fMat, 'nowfilter')}</div>`;
   const keep = x => { const b = boutForActivity(m, x); const d = x.detail || {};
     const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { team: p.team?.name, key: key(`${p.firstName} ${p.lastName}`, p.team?.name) });
-    if (u.nowMode === 'following' && !sides.some(s => folPick(id, u.fFol, s))) return false;
-    if (u.fWr?.length && !sides.some(s => s && wrPick(m, u.fWr, s.key))) return false;
+    // people picked under Following and under Wrestler add together (either one's bout shows); team, weight and mat narrow it
+    const fo = u.nowMode === 'following', wr = !!u.fWr?.length;
+    if ((fo || wr) && !sides.some(s => (fo && folPick(id, u.fFol, s)) || (wr && s && wrPick(m, u.fWr, s.key)))) return false;
     if (u.fTeam && !sides.some(s => s && s.team === u.fTeam)) return false;
     if (u.fWt && String(b?.wt || d.weightClassName) !== String(u.fWt)) return false;
     return true; };
@@ -977,7 +978,13 @@ function nowTab(id, m) {
   };
   // Mats (Neil, 2026-12-08): one card per mat for what's on it now, Bouts-style; tap to see what's coming up on that mat
   const card = (mat, x, i, showMat) => { const b = boutForActivity(m, x); return b ? bcard(id, m, b, P) : `<div class="mat">${row(mat, x, i, showMat)}</div>`; };
-  let body = chips;
+  // Filters set (Neil, 2026-12-08): a collapsed line under the chips; open it to remove any one filter without going back into the sheet
+  const set = [];
+  if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v]); } else set.push(['★ All followed', 'fol:*']); }
+  for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k]);
+  if (u.fTeam) set.push([schoolName(u.fTeam), 'team']); if (u.fWt) set.push([String(u.fWt), 'wt']); if (u.fMat) set.push([u.fMat, 'mat']);
+  const setBar = set.length ? `<div class="fset${u.fsOpen ? ' on' : ''}"><button class="fsh" data-act="fsopen"><span>${set.length} filter${set.length === 1 ? '' : 's'} set${u.fsOpen ? '' : ': ' + E(set.map(x => x[0]).join(', '))}</span><i>▾</i></button>${u.fsOpen ? `<div class="fsl">${set.map(([l, v]) => `<button class="fx" data-act="rmf" data-v="${E(v)}">${E(l)}<i>✕</i></button>`).join('')}<button class="fx clr" data-act="clearfilters">Clear all</button></div>` : ''}</div>` : '';
+  let body = chips + setBar;
   if (!mats.length) {
     body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b><div class="mut" style="margin-top:4px">Final results are on the Event tab.</div></div>`
       : `<div class="card"><b>No bouts on the mats yet.</b><div class="mut" style="margin-top:4px">The lineup appears here as soon as the event puts bouts on mats in FloWrestling. Checking every 20 s.</div></div>`;
@@ -988,16 +995,13 @@ function nowTab(id, m) {
     const what = [u.nowMode === 'following' ? (u.fFol ? folItems(id).filter(([v]) => u.fFol.includes(v)).map(([, n]) => n.split(' ')[0]).join(' + ') : 'who you follow') : '', u.fWr?.length ? u.fWr.map(k => lastFirst(m, k).split(',')[0]).join(' + ') : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
     if (u.nowMode === 'following' && !hasFollow) body += `<div class="mut" style="margin:2px 4px 8px">You're not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</div>`;
     // "to go" read as everything left; a mat only holds the bouts assigned to it, so say "assigned" and count the rest (Neil, 2026-12-08)
-    const onMat = new Set(); for (const l of Object.values(q)) for (const x of l) { const b = boutForActivity(m, x); if (b) onMat.add(b.id); }
-    const unas = m.bouts.filter(b => !b.done && !b.bye && !onMat.has(b.id)).length;
-    if (unas) body += `<div class="mut" style="margin:0 4px 6px">${unas} bout${unas === 1 ? '' : 's'} not on a mat yet: see Bouts for estimated times.</div>`;
     const names = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {})])].sort((a, b) => (parseInt(a.replace(/\D/g, '')) || 0) - (parseInt(b.replace(/\D/g, '')) || 0) || a.localeCompare(b));
     const mk = mat => { const all = q[mat] || []; const hit = all.map((x, i) => [x, i]).filter(([x]) => (!u.fMat || u.fMat === mat) && (!(u.nowMode === 'following' || u.fWr?.length || u.fTeam || u.fWt) || keep(x))); return { mat, all, hit, ok: !filt || hit.length > 0 }; };
     const list = names.map(mk); list.sort((a, b) => (b.ok - a.ok)); // stable: matching mats first, mat order kept within each group
     for (const { mat, all, hit, ok } of list) {
       const open = u.expand === mat, live = all[0]?.activityStatus === 'live';
       const rows = ok && filt ? hit : all.map((x, i) => [x, i]);
-      const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} for ${E(what)} · ${all.length} assigned` : filt ? `None for ${E(what)} · ${all.length} assigned` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} assigned`;
+      const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} match · ${all.length} assigned` : filt ? `No match · ${all.length} assigned` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} assigned`;
       body += `<div class="mgrp${ok ? '' : ' off'}"><div class="bsh mh"><b>${E(mat)}</b><span>${sub}</span>${rows.length > 1 ? `<button class="mexp${open ? ' on' : ''}" data-act="expand" data-v="${E(mat)}" aria-label="${open ? 'Hide' : 'Show'} upcoming on ${E(mat)}"><i>▾</i></button>` : ''}</div>${rows.length ? `<div class="blist">${(open ? rows : rows.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}</div>` : ''}</div>`; // a small expand icon, not a full line (Neil, 2026-12-08)
     }
   }
@@ -1335,6 +1339,12 @@ document.addEventListener('click', async e => {
     case 'ffol': { const u = m.ui; if (v === '*') { const on = u.nowMode === 'following' && !u.fFol; u.fFol = null; u.nowMode = on ? 'all' : 'following'; }
       else { let l = u.nowMode === 'following' && u.fFol ? [...u.fFol] : []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (l.length) { u.fFol = l; u.nowMode = 'following'; } else { u.fFol = null; u.nowMode = 'all'; } }
       closeSheet(); openSheet(nowFilterSheet(id, m)); return soft(); }
+    case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
+    case 'rmf': { const u = m.ui, [t, ...r] = v.split(':'), x = r.join(':');
+      if (t === 'fol') { if (x === '*' || !u.fFol) { u.fFol = null; u.nowMode = 'all'; } else { u.fFol = u.fFol.filter(y => y !== x); if (!u.fFol.length) { u.fFol = null; u.nowMode = 'all'; } } }
+      else if (t === 'wr') { u.fWr = (u.fWr || []).filter(y => y !== x); if (!u.fWr.length) u.fWr = null; }
+      else if (t === 'team') u.fTeam = null; else if (t === 'wt') u.fWt = null; else if (t === 'mat') u.fMat = null;
+      return soft(); }
     case 'wrsheet': return openSheet(wrSheet(id, m));
     case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();

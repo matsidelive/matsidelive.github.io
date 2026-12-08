@@ -177,6 +177,8 @@ function position(m) { // boutId -> {mat, i, act}
   return pos;
 }
 const POSL = ['On the mat', 'On deck', 'In the hole'];
+const lineLabel = (m, mat, i) => { const k = slot(m, mat, i); return k <= 2 ? POSL[k] : `${ord(i + 1)} in line`; }; // place in line = bouts ahead + 1, like N AHEAD
+const slot = (m, mat, i) => i + (queue(m)[mat]?.[0]?.activityStatus === 'live' ? 0 : 1); // with nothing live on a mat, the first in line is on deck (Neil, 2026-12-08: "Can't have two on decks")
 const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 
 // ---------------- Mat time projection (DRAFT, not published: Neil, 2026-12-08) ----------------
@@ -211,8 +213,8 @@ function etaFor(m, b, pos) {
   if (p) {
     if (p.act.activityStatus === 'live') return { mat: p.mat, time: 'Wrestling now', sub: 'ON THE MAT', cls: 'live', n: 0 };
     const n = p.i, pc = matPace(m, p.mat);
-    const head = queue(m)[p.mat]?.[0]; // on deck = Flo says so, or first in line, or next after the bout on the mat (Glynn County, 2026-12-08: with nothing live yet the 2nd bout wrongly said ON DECK)
-    if (p.act.activityStatus === 'on-deck' || n === 0 || (n === 1 && head?.activityStatus === 'live')) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n };
+    // one ON DECK per mat: the first bout after the one on the mat, or the first in line when the mat is between bouts (Neil, 2026-12-08)
+    if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n };
     const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
     const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
@@ -1127,11 +1129,11 @@ function nowTab(id, m) {
     const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { name: `${p.firstName} ${p.lastName}`, code: p.team?.abbreviation || '', key: key(`${p.firstName} ${p.lastName}`, p.team?.name), team: p.team?.name, seed: p.seed });
     const scores = [d.topEventParticipant?.score, d.bottomEventParticipant?.score];
     const isLive = x.activityStatus === 'live';
-    const et = b && !isLive && i >= 2 ? etaFor(m, b, P) : null;
+    const et = b && !isLive && slot(m, mat, i) >= 2 ? etaFor(m, b, P) : null;
     const mine = b ? mineBout(id, b) : sides.some(s => mineSide(id, s));
     const clock = isLive && ls ? ` · P${ls.periodNumber || 1} ${ls.clocks?.main?.tick || ''}` : '';
     const lines = sides.map((s, k) => s ? `<div class="w"><span${cst(id, s.key)}>${E(s.name)}${followsW(id, s.key) ? ' <span class="st">★</span>' : ''}<span class="t">${E((s.code || '').toUpperCase())}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${isLive && scores[k] != null ? scores[k] : ''}</span></div>` : `<div class="w"><span style="color:var(--dim)">To be decided</span></div>`).join('');
-    return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(mat) + ' · ' : ''}${posLabel(i)}${et ? ` · <b class="etat">${E(et.time)}</b>` : ''}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>#${E(x.number || b?.n || '')} · ${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
+    return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(mat) + ' · ' : ''}${lineLabel(m, mat, i)}${et ? ` · <b class="etat">${E(et.time)}</b>` : ''}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>${x.number || b?.n ? '#' + E(x.number || b?.n) + ' · ' : ''}${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
   };
   // Mats (Neil, 2026-12-08): one card per mat for what's on it now, Bouts-style; tap to see what's coming up on that mat
   const card = (mat, x, i, showMat) => { const b = boutForActivity(m, x); return b ? bcard(id, m, b, P) : `<div class="mat">${row(mat, x, i, showMat)}</div>`; };
@@ -1310,7 +1312,7 @@ function nextTab(id, m) {
   const rank = e => e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 : e.mins != null ? e.mins : e.mat ? 0 : 1e6 + e.n;
   items.forEach(it => { it.e = etaFor(m, it.b, pos); });
   items.sort((a, b) => rank(a.e) - rank(b.e) || (followsW(id, b.k) - followsW(id, a.k)) || a.b.num - b.b.num); // soonest projected time first
-  const status = it => it.p ? `<span class="pill${it.p.i === 0 ? ' live' : ''}">${posLabel(it.p.i)}</span>` : '<span class="pill grey">Waiting</span>';
+  const status = it => it.p ? `<span class="pill${slot(m, it.p.mat, it.p.i) === 0 ? ' live' : ''}">${lineLabel(m, it.p.mat, it.p.i)}</span>` : '<span class="pill grey">Waiting</span>';
   let body = '';
   if (!keys.size) body = `<div class="card">Follow a team or wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/wrestlers">Pick who to follow</a></div>`;
   else if (!items.length) body = `<div class="card">Nobody you follow has a bout waiting.${m.bouts.length ? '' : ' Brackets are not posted yet.'}</div>`;
@@ -1368,7 +1370,7 @@ function weightPage(id, m, rest) {
   let body = '';
   const pl = plc(m, rest[0]);
   if (pl.length) body += `<h3>Placers</h3>` + pl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''} <small>${E(teamCode(m, p.teamName))}</small></span></a>`).join('');
-  for (const k of keys) body += `<div class="rd">${E(k)}</div>` + groups[k].sort((a, b) => a.num - b.num).map(b => boutCard(id, m, b, pos[b.id] ? `${E(pos[b.id].mat)} · ${posLabel(pos[b.id].i).toLowerCase()}` : '')).join('');
+  for (const k of keys) body += `<div class="rd">${E(k)}</div>` + groups[k].sort((a, b) => a.num - b.num).map(b => boutCard(id, m, b, pos[b.id] ? `${E(pos[b.id].mat)} · ${lineLabel(m, pos[b.id].mat, pos[b.id].i).toLowerCase()}` : '')).join('');
   return shell({ ev: m.info.title, title: `${br.weight}${m.divs.length > 1 ? ' · ' + br.div : ''}`, meta: `${bl.length} bouts · ${bl.filter(b => !b.done).length} still to wrestle`, back: [`e/${id}/brackets`, 'Brackets'], tabs: true, id, active: 'brackets', body });
 }
 
@@ -1392,7 +1394,7 @@ function boutPage(id, m, rest) {
     return { r, today, s }; };
   const A = side(b.top), B = side(b.bot);
   const h2h = b.top && b.bot ? m.bouts.filter(x => x.done && x.id !== b.id && [x.top?.key, x.bot?.key].includes(b.top.key) && [x.top?.key, x.bot?.key].includes(b.bot.key)) : [];
-  const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:var(--lblue)">${E(pos.mat)} · ${posLabel(pos.i).toLowerCase()}</span>` : 'waiting for a mat';
+  const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:var(--lblue)">${E(pos.mat)} · ${lineLabel(m, pos.mat, pos.i).toLowerCase()}</span>` : 'waiting for a mat';
   const nm = (s, right) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}" style="color:${wColor(id, s.key) || 'var(--hi)'};font-weight:800;font-size:16px;${right ? 'text-align:right' : ''}">${E(s.name)}${followsW(id, s.key) ? ' ★' : ''}<small style="display:block;font-size:12px;color:var(--mut);font-weight:600">${E(s.code)}${s.seed ? ' · seed ' + s.seed : ''}${b.done ? ' · ' + E(s.score ?? '') : ''}</small></a>` : '<span class="nm">To be decided</span>';
   const [win, lose] = nextPath(m, b);
   const body = `<div class="mut">${E(b.round || '')} · ${E(b.wt)} · Bout #${E(b.n)} · ${st}</div>
@@ -1418,7 +1420,7 @@ function wrestlerPage(id, m, rest) {
   const place = placeOf(m, k);
   let body = `<div class="stat"><div><b>${r.w}–${r.l}</b><span>today</span></div><div><b>${p.seed || '–'}</b><span>seed</span></div><div><b>${r.f}</b><span>falls</span></div></div>`;
   if (nx) { const o = opp(nx, k), ps = pos[nx.id]; const [win, lose] = nextPath(m, nx);
-    body += `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/bout/${nx.id}"><div class="k">Next</div><div style="font-size:17px;font-weight:800;margin:4px 0;color:var(--hi)">${E(nx.round || 'Bout')} #${E(nx.n)}${ps ? ' · ' + E(ps.mat) + ' · ' + posLabel(ps.i).toLowerCase() : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'} · Matchup ›</div>
+    body += `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/bout/${nx.id}"><div class="k">Next</div><div style="font-size:17px;font-weight:800;margin:4px 0;color:var(--hi)">${E(nx.round || 'Bout')} #${E(nx.n)}${ps ? ' · ' + E(ps.mat) + ' · ' + lineLabel(m, ps.mat, ps.i).toLowerCase() : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'} · Matchup ›</div>
       <div class="path" style="margin-top:8px"><b>Win</b><span>${E(win)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div></a>`; }
   else if (place) body += `<div class="nb"><div class="k">Finished</div><div style="font-size:17px;font-weight:800;margin-top:4px;color:var(--hi)">${E(place)}</div></div>`;
   const done = bl.filter(b => b.done);
@@ -1441,7 +1443,7 @@ function teamPage(id, m, rest) {
   for (const p of ppl) {
     if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }
     const r = record(m, p.key), nx = wrestlerBouts(m, p.key).find(b => !b.done), ps = nx && pos[nx.id], pl = placeOf(m, p.key);
-    const s = nx ? `<span class="pill${ps && ps.i === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? posLabel(ps.i).toLowerCase() : 'waiting'}</span>` : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
+    const s = nx ? `<span class="pill${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? lineLabel(m, ps.mat, ps.i).toLowerCase() : 'waiting'}</span>` : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
     body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small></span><span class="r">${s}</span></a>`;
   }
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;

@@ -1492,12 +1492,13 @@ document.addEventListener('click', async e => {
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
     case 'pickteam': toggleT(id, v); return render();
-    case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam, teams: f.noTeam ? f.teams : [] }); return render(); }
+    // Picking "No specific …" moves straight on to the next step (Neil, 2026-12-08: "Clicking no team to follow should progress the screen")
+    case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam, teams: f.noTeam ? f.teams : [] }); return f.noTeam ? render() : go(`e/${id}/wrestlers`); }
     case 'finder': m.ui.finder = v; m.ui.finderWt = null; m.ui.q = ''; return render();
     case 'finderdiv': m.ui.finderDiv = v; m.ui.finderWt = null; return render();
     case 'finderwt': m.ui.finderWt = v || null; return render();
     case 'pickw': { const p = entrants(m).find(x => x.key === v) || fol(id).wrestlers.find(x => x.key === v); if (p) toggleW(id, p); return soft(); }
-    case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler, wrestlers: f.noWrestler ? f.wrestlers : [] }); return render(); }
+    case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler, wrestlers: f.noWrestler ? f.wrestlers : [] }); if (f.noWrestler) return render(); Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`); }
     case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`);
     case 'followteam': toggleT(id, v); return soft();
     case 'followw': { const p = entrantOf(m, v) || { key: v, name: v.split('|')[0], team: v.split('|')[1] }; toggleW(id, p); return soft(); }

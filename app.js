@@ -1521,7 +1521,7 @@ document.addEventListener('click', async e => {
     case 'followw': { const p = entrantOf(m, v) || { key: v, name: v.split('|')[0], team: v.split('|')[1] }; toggleW(id, p); return soft(); }
     case 'nowmode': m.ui.nowMode = v; if (v === 'all') { m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = m.ui.fWr = m.ui.fDiv = null; } if (sheetOpen) { reSheet(nowFilterSheet(id, m)); } return soft();
     case 'nowfilter': return openSheet(nowFilterSheet(id, m), v); // opens at the section tapped (filter review, Neil 2026-12-08)
-    case 'folchip': { const f = fol(id); if (m.ui.nowMode !== 'following' && (f.teams.length || f.wrestlers.length)) { m.ui.nowMode = 'following'; m.ui.fFol = null; return soft(); } return openSheet(nowFilterSheet(id, m), 'fol'); } // first tap: all followed; again: pick who
+    case 'folchip': { const f = fol(id); if (m.ui.nowMode !== 'following' && (f.teams.length || f.wrestlers.length)) { m.ui.nowMode = 'following'; m.ui.fFol = null; soft(); } return openSheet(nowFilterSheet(id, m), 'fol'); } // every tap opens the list, All followed already ticked; keep everyone or pick one, then Done (Neil, 2026-12-08, option A)
     case 'ffol': { const u = m.ui; if (v === '*') { const on = u.nowMode === 'following' && !u.fFol; u.fFol = null; u.nowMode = on ? 'all' : 'following'; }
       else { let l = u.nowMode === 'following' && u.fFol ? [...u.fFol] : []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (l.length) { u.fFol = l; u.nowMode = 'following'; } else { u.fFol = null; u.nowMode = 'all'; } }
       reSheet(nowFilterSheet(id, m)); return soft(); }

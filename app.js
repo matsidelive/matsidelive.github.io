@@ -952,7 +952,7 @@ function nowTab(id, m) {
   const mats = Object.keys(q);
   const hasFollow = f.teams.length || f.wrestlers.length;
   const ch = (l, on, act, v = '') => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
-  const chips = `<div class="fchips">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${hasFollow ? ch('★ Following', u.nowMode === 'following', 'nowmode', 'following') : ''}${ch((u.fTeam ? E(schoolName(u.fTeam)) : 'Team') + ' ▾', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + ' ▾', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + ' ▾', !!u.fMat, 'nowfilter')}</div>`;
+  const chips = `<div class="fchips">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${ch('★ Following', u.nowMode === 'following', 'nowmode', 'following')}${ch((u.fTeam ? E(schoolName(u.fTeam)) : 'Team') + ' ▾', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + ' ▾', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + ' ▾', !!u.fMat, 'nowfilter')}</div>`;
   const keep = x => { const b = boutForActivity(m, x); const d = x.detail || {};
     const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { team: p.team?.name, key: key(`${p.firstName} ${p.lastName}`, p.team?.name) });
     if (u.nowMode === 'following' && !(b ? mineBout(id, b) : sides.some(s => mineSide(id, s)))) return false;
@@ -977,22 +977,24 @@ function nowTab(id, m) {
     body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b><div class="mut" style="margin-top:4px">Final results are on the Event tab.</div></div>`
       : `<div class="card"><b>No bouts on the mats yet.</b><div class="mut" style="margin-top:4px">The lineup appears here as soon as the event puts bouts on mats in FloWrestling. Checking every 20 s.</div></div>`;
   } else {
-    // One card per mat; with a filter, the collapsed card is that mat's next bout matching it (Neil, 2026-12-08)
-    const filt = u.nowMode === 'following' || u.fTeam || u.fWt;
-    const what = [u.nowMode === 'following' ? followLabel(id) : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : ''].filter(Boolean).join(' · ');
-    let shown = 0;
-    for (const [mat, all] of Object.entries(q)) {
-      if (u.fMat && u.fMat !== mat) continue;
-      const l = all.map((x, i) => [x, i]).filter(([x]) => !filt || keep(x)); if (!l.length) continue; shown++;
+    // Every mat of the event always has a card (Neil, 2026-12-08). With a filter, mats with a matching bout move to the top and their
+    // collapsed card is the next matching bout; the rest stay, greyed, still showing what's on them now.
+    const filt = u.nowMode === 'following' || u.fTeam || u.fWt || u.fMat;
+    const what = [u.nowMode === 'following' ? 'who you follow' : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
+    if (u.nowMode === 'following' && !hasFollow) body += `<div class="mut" style="margin:2px 4px 8px">You're not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</div>`;
+    const names = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {})])].sort((a, b) => (parseInt(a.replace(/\D/g, '')) || 0) - (parseInt(b.replace(/\D/g, '')) || 0) || a.localeCompare(b));
+    const mk = mat => { const all = q[mat] || []; const hit = all.map((x, i) => [x, i]).filter(([x]) => (!u.fMat || u.fMat === mat) && (!(u.nowMode === 'following' || u.fTeam || u.fWt) || keep(x))); return { mat, all, hit, ok: !filt || hit.length > 0 }; };
+    const list = names.map(mk); list.sort((a, b) => (b.ok - a.ok)); // stable: matching mats first, mat order kept within each group
+    for (const { mat, all, hit, ok } of list) {
       const open = u.expand === mat, live = all[0]?.activityStatus === 'live';
-      const sub = filt ? `${l.length} for ${E(what)} · ${all.length} to go` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} to go`;
-      body += `<div class="bsh"><b>${E(mat)}</b><span>${sub}</span></div><div class="blist">${(open ? l : l.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}${l.length > 1 ? `<button class="bmore" data-act="expand" data-v="${E(mat)}">${open ? 'Hide upcoming ▴' : `Show ${l.length - 1} more${filt ? '' : ' upcoming'} ▾`}</button>` : ''}</div>`;
+      const rows = ok && filt ? hit : all.map((x, i) => [x, i]);
+      const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} for ${E(what)} · ${all.length} to go` : filt ? `None for ${E(what)} · ${all.length} to go` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} to go`;
+      body += `<div class="mgrp${ok ? '' : ' off'}"><div class="bsh"><b>${E(mat)}</b><span>${sub}</span></div>${rows.length ? `<div class="blist">${(open ? rows : rows.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}${rows.length > 1 ? `<button class="bmore" data-act="expand" data-v="${E(mat)}">${open ? 'Hide upcoming ▴' : `Show ${rows.length - 1} more${ok && filt ? '' : ' upcoming'} ▾`}</button>` : ''}</div>` : ''}</div>`;
     }
-    if (!shown) body += `<div class="card mut">Nothing on the mats right now${filt || u.fMat ? ' for this filter' : ''}.</div>`;
   }
   const wait = m.sched.filter(a => !a.activity.area?.name).length;
   if (wait) body += `<div class="mut">${wait} more bouts waiting for a mat.</div>`;
-  return shell({ ev: m.info.title, title: 'Mats', meta: `What's on each mat · updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
+  return shell({ ev: m.info.title, title: 'Mats', meta: `Updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
 }
 function nowFilterSheet(id, m) {
   const u = m.ui, q = queue(m);

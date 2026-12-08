@@ -294,3 +294,6 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 /* the ✕ is a round badge half on, half off the picked button's top-right corner (Neil, 2026-12-08: "maybe a more bubble x on the corner half in and out of the box") */
 .sheet .fchips[class*=fg]{overflow:visible;padding-top:4px}
 .sheet .fchips[class*=fg] .fc i,.sheet .fg6 .fc i{display:flex;align-items:center;justify-content:center;position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#fff;color:var(--accent);font-size:10px;font-weight:900;line-height:1;opacity:1;box-shadow:0 0 0 2px var(--card),0 2px 4px rgba(0,0,0,.35);z-index:2}
+/* picked filter: blue outline + soft blue tint, light-blue text, blue ✕ badge (Neil, 2026-12-08, picked style B over solid blue) */
+.fchips .fc.on,.fchips.one .fc.on,.sheet .fchips .fc.on{background:rgba(59,130,246,.16);border:1.5px solid var(--accent);color:#93c5fd}
+.sheet .fchips[class*=fg] .fc.on i,.sheet .fg6 .fc.on i{background:var(--accent);color:#fff}

@@ -192,3 +192,4 @@ a.bc:active{background:#0f1a33}
 .bst .t{line-height:1.15}
 /* bout number over the mat number, same 58px box (Neil, 2026-12-08) */
 .bc .bvs{position:relative;top:1.5px} /* optical centre: the top name's descenders made VS read high (Neil, 2026-12-08) */
+.bc .p .c{margin-left:2px;padding-left:4px} /* school code right after the name (Neil, 2026-12-08) */

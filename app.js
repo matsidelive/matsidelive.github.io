@@ -134,14 +134,14 @@ function noteColors(m, b, top, bot) {
   for (const [p, s] of [[top, b.top], [bot, b.bot]]) if (p && s && MATC[p.color]) { const ln = String(p.lastName || '').toLowerCase(); const t = [b.top, b.bot].find(x => x && x.name.toLowerCase().endsWith(ln)) || s; c[t.key] = p.color; }
   if (Object.keys(c).length) (m.mcol = m.mcol || {})[b.id] = c;
 }
-function harvestColors(m) { for (const a of m.sched) { const d = a.activity?.detail; if (d) noteColors(m, boutForActivity(m, a.activity), d.topEventParticipant, d.bottomEventParticipant); } }
+function harvestColors(m) { m.matSeen = m.matSeen || {}; for (const a of m.sched) { const d = a.activity?.detail, b = boutForActivity(m, a.activity); if (b && a.activity.area?.name) m.matSeen[b.id] = a.activity.area.name; if (d) noteColors(m, b, d.topEventParticipant, d.bottomEventParticipant); } }
 const matCol = (m, b, s) => (s && m.mcol?.[b.id]?.[s.key]) || '';
 const mcSpan = (m, b, s, txt) => { const c = matCol(m, b, s); return c ? `<span style="color:${MATC[c]}">${E(txt)}</span>` : E(txt); };
 let colorBusy = 0;
 async function fetchColors(m, list) { // finished bouts read before we saw them in the schedule: one bout detail each, a few at a time
   const need = list.filter(b => !m.mcol?.[b.id] && !(m.mcTried || (m.mcTried = {}))[b.id]).slice(0, 8); if (!need.length || colorBusy) return;
   colorBusy = 1; need.forEach(b => m.mcTried[b.id] = 1);
-  await FLO.pool(need, 4, async b => { const d = await FLO.boutDetail(m.id, b.id); noteColors(m, b, d?.topAthlete, d?.bottomAthlete); });
+  await FLO.pool(need, 4, async b => { const d = await FLO.boutDetail(m.id, b.id); noteColors(m, b, d?.topAthlete, d?.bottomAthlete); const mt = findMat(d); if (mt) (m.matSeen = m.matSeen || {})[b.id] = mt; });
   colorBusy = 0; soft();
 }
 
@@ -1010,6 +1010,12 @@ function feedLabel(m, b, top) { // an empty side: "#402 winner", with both teams
   return { tbd: true, name: `#${f.b.n} ${f.how}`, code: '' };
 }
 function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; return `P${ls.periodNumber || 1}${ls.clocks?.main?.tick ? ' · ' + ls.clocks.main.tick : ''}`; }
+// Status box, one grammar for every card (Neil, 2026-12-08: "consistency across formatting of all bout types"):
+// line 1 where (MAT 1 · #327, or BOUT #331), line 2 the main value (time, score or result), line 3 STATE · detail. Border only marks live (blue) and up next (amber).
+function sbox(cls, where, val, state, detail, small) {
+  return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span><span class="u"><b>${E(state)}</b>${detail ? ' · ' + E(detail) : ''}</span></span>`;
+}
+function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id]; return mat ? `${E(String(mat).toUpperCase())} · #${E(b.n)}` : `BOUT #${E(b.n)}`; }
 function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwise; the score with the winner's (or your) points first
   const wt = (b.winType || '').toUpperCase(), rest = String(b.result || '').replace(/^\S+\s*/, '').trim();
   const W = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null, L = W === b.top ? b.bot : b.top;
@@ -1017,12 +1023,12 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   if (/^F(ALL)?$/.test(wt)) { t = { html: mcSpan(m, b, W, 'Fall') }; u = rest; } // the result word in the winner's mat color
   else if (/FOR|FF|MFF/.test(wt)) { t = { html: mcSpan(m, b, W, 'Forfeit') }; u = ''; }
   else if (/^(DQ|INJ|DEF)$/.test(wt)) { t = { html: mcSpan(m, b, W, WT[wt] || wt) }; u = rest; }
-  else if (wt === 'NC') { t = WT[wt] || wt; u = rest; }
+  else if (wt === 'NC') { t = WT[wt] || wt; u = ''; }
   else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
     if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}–${mcSpan(m, b, o, o.score)}` };
-    t = t || sc || (WT[wt] || 'Final'); u = { DEC: 'Decision', D: 'Decision', MD: 'Major dec.', TF: 'Tech fall', SV: 'Sudden victory', TB: 'Tiebreaker', UTB: 'Ult. tiebreaker' }[wt] || ''; }
-  const cls = me ? (me.winner ? 'won' : 'lost') : 'fin', head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
-  return `<span class="bst ${cls}"><span class="m">${head}</span><span class="t">${t && t.html ? t.html : E(t)}</span><span class="u">${E(u || '')}</span></span>`;
+    t = t || sc || (WT[wt] || 'Final'); u = { DEC: 'DEC', D: 'DEC', MD: 'MD', TF: 'TF', SV: 'SV', TB: 'TB', UTB: 'UTB' }[wt] || ''; } // scorebook abbreviations: one style that always fits
+  const head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
+  return sbox('done', whereLbl(m, b, null), t && t.html ? t.html : E(t), head, u);
 }
 function bcard(id, m, b, pos, mode) {
   const sides = [b.top || feedLabel(m, b, true), b.bot || feedLabel(m, b, false)]; // Flo's bracket order, never re-ordered (Neil, 2026-12-08: "Keep the cards in the order that Flo has them")
@@ -1032,13 +1038,14 @@ function bcard(id, m, b, pos, mode) {
     return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"${mc ? ` style="background:${MATC[mc]};box-shadow:none"` : ''}></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"` + cst(id, s.key)}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
   let box;
   if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => s && followsT(id, s.team)); box = doneBox(m, id, b, me); }
-  else { const e = etaFor(m, b, pos), mt = e.mat ? `${E(e.mat.toUpperCase())} · #${E(b.n)}` : `BOUT #${E(b.n)}`;
+  else { const e = etaFor(m, b, pos), mt = whereLbl(m, b, pos);
     const ld = pos[b.id]?.act?.detail, lt = ld?.topEventParticipant, lb = ld?.bottomEventParticipant;
     const lsc = lt && lb && lt.score != null && lb.score != null ? `${mcSpan(m, b, b.top, lt.score)}–${mcSpan(m, b, b.bot, lb.score)}` : '';
-    if (e.cls === 'live') box = `<span class="bst live"><span class="m">${mt}</span><span class="t">${lsc || 'Now'}</span><span class="u">${E(liveBits(m, b, pos) || 'Wrestling')}</span></span>`;
-    else if (e.time === 'Up next') box = `<span class="bst deck"><span class="m">${mt}</span><span class="t">Any minute</span><span class="u">Up next</span></span>`;
-    else if (e.cls === 'soon') box = `<span class="bst soon"><span class="m">${mt}</span><span class="t">&lt;15 min</span><span class="u">Est. · ${e.n} ahead</span></span>`;
-    else { const win = !e.mat && /–/.test(e.time), lt = /later/i.test(e.time); box = `<span class="bst"><span class="m">${mt}</span><span class="t${win || lt ? ' sm' : ''}">${E(win ? e.time.replace(/\s?[AP]M/g, '') : e.time)}</span><span class="u">${E(e.mat ? e.n + ' ahead' : win ? (/PM/.test(e.time) ? 'PM' : 'AM') + ' · no mat' : e.sub)}</span></span>`; }
+    if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
+    else if (e.time === 'Up next') box = sbox('deck', mt, 'Any minute', 'Up next', '');
+    else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', 'Est.', `${e.n} ahead`);
+    else if (e.mat) box = sbox('', mt, E(e.time), 'Est.', `${e.n} ahead`);
+    else { const win = /–/.test(e.time); box = sbox('', mt, E(win ? e.time.replace(/\s?[AP]M/g, '') : 'Later today'), win ? 'No mat' : 'No mat yet', win ? (/PM/.test(e.time) ? 'PM' : 'AM') : '', true); }
     b._rank = e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
   const stripe = wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;

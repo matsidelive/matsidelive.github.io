@@ -40,12 +40,20 @@ const FLO = (() => {
       Object.values(o).forEach(v => walkRows(v, acc));
     }
   }
-  async function search(text) {
+  // Flo lists today's and upcoming matches first, then past ones newest first, 100 a page. A broad search ("Mooresville", Dec 8, 2026:
+  // 22 upcoming among hundreds) can run past one page, so read on until a page reaches events that ended before today (at most 4 pages).
+  // Flo matches event names, partial words, towns and venues; not street addresses or zip codes (checked Dec 8, 2026).
+  async function search(text, maxPages = 4) {
     const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
-    const d = await getJSON(`${SCHED}?version=1.33.2&site_id=2&limit=100&offset=0&tz=${tz}&enableMultiday=true&search=${encodeURIComponent(text)}`);
-    const acc = []; walkRows(d.searchResults || d, acc);
-    const seen = new Set();
-    return acc.filter(e => !seen.has(e.id) && seen.add(e.id));
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const seen = new Set(), out = [];
+    for (let p = 0; p < maxPages; p++) {
+      const d = await getJSON(`${SCHED}?version=1.33.2&site_id=2&limit=100&offset=${p * 100}&tz=${tz}&enableMultiday=true&search=${encodeURIComponent(text)}`);
+      const acc = []; walkRows(d.searchResults || d, acc);
+      acc.forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); out.push(e); } });
+      if (acc.length < 50 || acc.some(e => new Date(e.end) < day0)) break;
+    }
+    return out;
   }
 
   // Flo's plain day list leaves most events out (Dec 11, 2026: 38 of 128) and a big page stops short, so read it level by level, 50 rows a page
@@ -111,7 +119,7 @@ const FLO = (() => {
     const d = (await getJSON(API + id)).data;
     const a = d.location?.address || {};
     return { id: String(d.coreId || id), hubId: d.id, title: d.title, status: d.status, start: d.startDate, end: d.endDate,
-      tz: d.timeZone || 'America/New_York', venue: d.location?.name || '', line1: a.line1 || '', city: a.city || '', state: a.state || '' };
+      tz: d.timeZone || 'America/New_York', venue: d.location?.name || '', line1: a.line1 || '', city: a.city || '', state: a.state || '', zip: a.zipCode || '' };
   }
   async function divisions(id) {
     const d = (await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data;

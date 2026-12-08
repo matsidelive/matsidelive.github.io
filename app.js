@@ -600,37 +600,86 @@ function addScreen() {
     // Only live and upcoming tournaments (Neil, 2026-12-08: "It does not need to return events from the past because it is only for
     // live in person or upcoming events that are tournament based"). Kept: not yet ended, or on today's date (Flo often gives no end
     // time). Duals and tri/quad meets by name are left out, the same test flo.js uses (multi-mat tournaments only).
-    const today = new Date().toDateString(), isDual = e => /\s@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad|\bquint|\bpentagonal\b|\bhex\b/i.test(e.title)
+    const today = new Date().toDateString(), isDual = e => /\s@|@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad|\bquint|\bpentagonal\b|\bhex\b/i.test(e.title)
       || /\btri\b(?![- ]?(county|state|cit|valley|river|lake|area|conference|district|metro|region))/i.test(e.title) // "Franklin Co. Tri", "Tri at Banks", not "Tri County"
-      || /[^/]+\/[^/]+\/[^/]+/.test(e.title); // three or more teams by slash: "Cardinal/Davis County/Moravia/Pekin"
+      || /[^/]+\/[^/]+\/[^/]+/.test(e.title) // three or more teams by slash: "Cardinal/Davis County/Moravia/Pekin"
+      || (/\//.test(e.title) && !/\b(invitational|invite|tournament|tourney|classic|championships?|champs|open|scramble|showcase|festival|nationals?|state|regionals?|conference|series|cup|clash|slam|brawl|battle|rumble|bash|war)\b/i.test(e.title)); // "S Davidson/N Stokes", but not "HLV/Tri-County Wrestling Invitational"
     const cur = res.filter(e => (new Date(e.end) >= now || new Date(e.start).toDateString() === today) && !isDual(e));
     const hidden = res.length - cur.length;
     let r = cur.filter(e => SR.when === 'all' || new Date(e.start) <= wk);
     if (SR.st) r = r.filter(e => new Date(0) && e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
-    const words = SR.q.toLowerCase().split(/\s+/).filter(Boolean), phrase = SR.q.toLowerCase().trim();
-    const score = e => { const t = (e.title + ' ' + e.place).toLowerCase(); return (t.includes(phrase) ? 100 : 0) + words.filter(w => new RegExp('\\b' + w.replace(/[^a-z0-9]/g, '')).test(t)).length * 10; };
-    r.forEach(e => e._s = score(e));
-    const best = Math.max(0, ...r.map(e => e._s));
-    if (best >= 10 * words.length) r = r.filter(e => e._s >= 10 * words.length); // keep only events that match every word, when there are any
-    r.sort((a, b) => b._s - a._s || new Date(a.start) - new Date(b.start)); // best match, then soonest
-    const pill = e => { const s = new Date(e.start); return now < s ? (s.toDateString() === today ? '<span class="pill">Today</span>' : '<span class="pill">Upcoming</span>') : (s.toDateString() === today ? '<span class="pill live">Today</span>' : '<span class="pill">Under way</span>'); };
+    // Match score against each way the search was run (as typed, spelled out, the town of an address); a word counts when an event's
+    // name or place has a word starting with it, so part of a word works ("combat chri"). Every word matched = a full match.
+    const terms = (SR.plan?.terms || [SR.q.toLowerCase()]).map(t => ({ phrase: t.trim(), words: t.split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean) }));
+    const score = e => { const t = (e.title + ' ' + e.place).toLowerCase(); let b = 0, full = false;
+      for (const x of terms) { const hit = x.words.filter(w => new RegExp('\\b' + w).test(t)).length; b = Math.max(b, (t.includes(x.phrase) ? 100 : 0) + hit * 10); if (x.words.length && hit === x.words.length) full = true; }
+      return { s: b + (e.atAddr ? 1000 : 0), full }; };
+    r.forEach(e => { const o = score(e); e._s = o.s; e._full = o.full; });
+    if (r.some(e => e._full)) r = r.filter(e => e._full || e.atAddr); // keep only events that match every word, when there are any
+    if (r.some(e => e.atAddr)) r = r.filter(e => e.atAddr); // an address: only events at that address, when there are any
+    // Live first (started and not over, or started today), then best match, then soonest (Neil, 2026-12-08: "live events showing first")
+    const isLive = e => { const s = new Date(e.start), en = new Date(e.end); return now >= s && (now <= en || s.toDateString() === today); };
+    r.sort((a, b) => isLive(b) - isLive(a) || b._s - a._s || new Date(a.start) - new Date(b.start));
+    const pill = e => { const s = new Date(e.start); return isLive(e) ? (s.toDateString() === today ? '<span class="pill live">● Today</span>' : '<span class="pill live">● Under way</span>') : s.toDateString() === today ? '<span class="pill">Today</span>' : '<span class="pill">Upcoming</span>'; };
     list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
-      <h3>${r.length} upcoming tournament${r.length === 1 ? '' : 's'} · soonest first</h3>` +
-      r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
+      <h3>${r.length} tournament${r.length === 1 ? '' : 's'} · live first, then soonest</h3>` +
+      r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
       (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and duals aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
-    ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type the tournament’s name, a host school or a town, or paste its Flo link or event number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
+    ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type a tournament name (all or part of it), a venue, a town or an address, or paste the event’s Flo link or number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
   return shell({ title: 'Add an event', meta: 'Step 1 of 3 · find your tournament', back: ['home', 'My events'], body });
 }
+// What someone types, turned into Flo searches (Neil, 2026-12-08: "Location, address, flow number, tournament name, and part or
+// whole should all return reasonable results"). Flo matches names, partial words, towns and venues, so an address is cut down to its
+// town ("235 Rinehardt Road, Mooresville NC 28115" -> "Mooresville NC") and the street and zip are checked against each upcoming
+// event's own address. Short forms are also searched spelled out ("Tri County MS" -> "Tri County Middle School").
+const STREET = /\b(road|rd|street|st|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way|highway|hwy|parkway|pkwy|court|ct|circle|cir|place|pl|trail|trl|pike|route|rte)\b\.?/i;
+const ABBR = [[/\bms\b/gi, 'middle school'], [/\bhs\b/gi, 'high school'], [/\bchamps?\b/gi, 'championship'], [/\binv\b\.?/gi, 'invitational'], [/\bint'?l\b/gi, 'international'], [/\bst\.?\s+(?=[a-z])/gi, 'saint '], [/\bmt\.?\s+/gi, 'mount ']];
+const STATES = { alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS', missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT', vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY' };
+function searchPlan(q) {
+  const raw = q.trim().replace(/\s+/g, ' '), zip = (raw.match(/\b\d{5}(?:-\d{4})?\b/) || [])[0] || '';
+  let text = raw.replace(/\b\d{5}(?:-\d{4})?\b/, '').trim(), street = '';
+  // An address: a house number, up to four words, then a street word ("235 Rinehardt Road"). Not a year ("2026 Combat ...") and not
+  // "St." in a name ("St. Pius Invitational").
+  const ADDR = new RegExp('\\b(?!(19|20)\\d\\d\\b)\\d+[a-z]?\\s+([a-z0-9.\'-]+\\s+){0,4}?' + STREET.source, 'i');
+  const addrLike = ADDR.test(text);
+  if (addrLike) {
+    const parts = text.split(',').map(x => x.trim()).filter(Boolean);
+    if (parts.length > 1) { const st = parts.filter(x => ADDR.test(x)); street = st.join(' '); text = parts.filter(x => !st.includes(x)).join(' '); }
+    else { const m = text.match(ADDR); street = m[0]; text = (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).trim(); }
+  }
+  text = text.replace(/[,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const qs = text ? [text] : [];
+  if (text) { let x = text; ABBR.forEach(([re, to]) => { x = x.replace(re, to); }); if (x.toLowerCase() !== text.toLowerCase()) qs.push(x); }
+  // A state by name is also searched by its code, the way Flo writes places ("North Carolina" -> "NC")
+  if (text) { const lo = text.toLowerCase(), k = Object.keys(STATES).sort((a, b) => b.length - a.length).find(n => new RegExp('\\b' + n + '\\b').test(lo)); if (k) qs.push(lo.replace(k, STATES[k]).replace(/\s+/g, ' ').trim()); }
+  const streetWords = street.toLowerCase().replace(/^\d+[a-z]?\s+/, '').replace(STREET, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2);
+  return { qs, terms: qs.map(x => x.toLowerCase()), street: streetWords, zip };
+}
 async function doSearch(q) {
-  const pid = FLO.parseId(q); if (pid) return go('add/' + pid);
-  SR = { ...SR, q, busy: true, err: '', st: null }; draw(addScreen());
-  let res = null, err = '';
-  try { res = await FLO.search(q); } catch (e) { err = 'Search did not reach FloWrestling. Check the connection and try again.'; }
+  const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
+  SR = { ...SR, q, busy: true, err: '', st: null, need: '' }; draw(addScreen());
+  const plan = searchPlan(q); let res = null, err = '';
+  if (!plan.qs.length) err = plan.zip ? 'Flo can’t search by zip code. Type the town instead, or the town with the address.' : 'Add the town to the address, for example “235 Rinehardt Rd, Mooresville”.';
+  else try {
+    const lists = await Promise.all(plan.qs.map(x => FLO.search(x).catch(() => null)));
+    if (lists.every(l => l === null)) throw new Error('no reach');
+    const seen = new Set(); res = lists.flat().filter(e => e && !seen.has(e.id) && seen.add(e.id));
+    const now = Date.now(), day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const up = res.filter(e => new Date(e.end) >= day0);
+    // Still nothing upcoming from a long search: try its two longest words, so one wrong word doesn't hide the event
+    const w = plan.qs[0].split(' ').filter(x => x.length > 2);
+    if (!up.length && w.length > 2) { const two = [...w].sort((a, b) => b.length - a.length).slice(0, 2).join(' '); const more = await FLO.search(two).catch(() => []); more.forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); res.push(e); } }); plan.terms.push(two.toLowerCase()); }
+    // An address: read the upcoming events' own addresses (at most 30) and mark the ones on that street or zip
+    if (plan.street.length || plan.zip) {
+      const cand = res.filter(e => new Date(e.end) >= day0).slice(0, 30);
+      await FLO.pool(cand, 6, async e => { const d = await FLO.event(e.id); const a = (d.line1 + ' ' + d.venue).toLowerCase(); e.addr = d.line1; e.atAddr = (!plan.street.length || plan.street.every(x => a.includes(x))) && (!plan.zip || d.zip.slice(0, 5) === plan.zip.slice(0, 5)); });
+    }
+  } catch (e) { err = 'Search did not reach FloWrestling. Check the connection and try again.'; }
   if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile
-  SR.res = res; SR.err = err; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
+  SR.res = res; SR.err = err; SR.plan = plan; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
 }
 
 // 2 · Confirm the event

@@ -283,3 +283,11 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .sheet .fchips[class*=fg] .fc i{font-style:normal;font-size:11px;opacity:.85;flex:none}
 .sheet .fg5 .fc{padding:0 4px}.sheet .fg5 .fc i{display:none}.sheet .fg5 .fc.on span::after{content:" ✕";font-size:10px;opacity:.85}
 .fchips.one{gap:3px;margin-right:0}.fchips.one .fc{flex:1 1 auto;padding:6px 4px;font-size:11px;letter-spacing:-.01em;text-align:center} /* fixed labels fill the row edge to edge, picks live in the filters line (Neil, 2026-12-08) */
+/* sheet buttons smaller (Neil, 2026-12-08: "this seems so big"): 36 px, more per row */
+.sheet .fg6{grid-template-columns:repeat(6,1fr)}.sheet .fchips.fg6{display:grid;gap:6px}
+.sheet .fchips[class*=fg]{gap:6px}.sheet .fchips[class*=fg] .fc{height:36px;min-height:36px;padding:0 6px;border-radius:10px;font-size:12.5px;gap:4px}
+.sheet .fg6 .fc{padding:0 2px;font-size:12px}.sheet .fg6 .fc i{display:none}.sheet .fg6 .fc.on span::after{content:" ✕";font-size:9px;opacity:.85}
+/* the ✕ on a pick sits in its top-right corner, label stays centered (Neil, 2026-12-08: "place the X in the top right corner") */
+.sheet .fchips[class*=fg] .fc{position:relative}
+.sheet .fchips[class*=fg] .fc i,.sheet .fg6 .fc i{display:block;position:absolute;top:2px;right:4px;font-size:9px;line-height:1;opacity:.9}
+.sheet .fg6 .fc.on span::after{content:none}

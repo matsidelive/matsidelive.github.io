@@ -1128,10 +1128,10 @@ function nowFilterSheet(id, m) {
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter</h2>
     <div class="sgh" data-sec="fol">Following</div>${folItems(id).length ? (() => { const on = v => u.nowMode === 'following' && !!u.fFol?.includes(v), fw = folItems(id).filter(([v]) => v.startsWith('w:')), ft = folItems(id).filter(([v]) => v.startsWith('t:'));
       // followed picks split into Wrestler and Team (Neil, 2026-12-08: "under following it should say Wrestler and Team")
-      return `${g(2)}${fc('All followed', u.nowMode === 'following' && !u.fFol, 'ffol', '*')}</div>${fw.length ? `<h4>Wrestler</h4>${g(2)}${fw.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}${ft.length ? `<h4>Team</h4>${g(2)}${ft.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}`; })() : '<div class="fchips"><span class="mut">Not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</span></div>'}
-    <div class="sgh nar" data-sec="team">Additional filters</div><h3>Team</h3>${g(2)}${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
-    ${dv.length > 1 ? `<h3 data-sec="div">Age group</h3>${g(3)}${dv.map(x => fc(x, u.fDiv === x, 'fdiv', x)).join('')}</div>` : ''}
-    <h3 data-sec="wt">Weight</h3>${g(5)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>
+      return `${g(3)}${fc('All followed', u.nowMode === 'following' && !u.fFol, 'ffol', '*')}</div>${fw.length ? `<h4>Wrestler</h4>${g(3)}${fw.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}${ft.length ? `<h4>Team</h4>${g(3)}${ft.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}`; })() : '<div class="fchips"><span class="mut">Not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</span></div>'}
+    <div class="sgh nar" data-sec="team">Additional filters</div><h3>Team</h3>${g(3)}${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
+    ${dv.length > 1 ? `<h3 data-sec="div">Age group</h3>${g(4)}${dv.map(x => fc(x, u.fDiv === x, 'fdiv', x)).join('')}</div>` : ''}
+    <h3 data-sec="wt">Weight</h3>${g(6)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>
     <h3 data-sec="mat">Mat</h3>${g(4)}${Object.keys(q).map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div></div>`;
 }

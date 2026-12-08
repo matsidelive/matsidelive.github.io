@@ -604,10 +604,13 @@ function addScreen() {
     r.forEach(e => e._s = score(e));
     const best = Math.max(0, ...r.map(e => e._s));
     if (best >= 10 * words.length) r = r.filter(e => e._s >= 10 * words.length); // keep only events that match every word, when there are any
-    r.sort((a, b) => b._s - a._s || Math.abs(new Date(a.start) - now) - Math.abs(new Date(b.start) - now));
+    // Best match first; among equal matches, live and upcoming events first (soonest first), then past ones (most recent first)
+    // (Neil, 2026-12-08: searching "combat christmas classic" should return the upcoming one, not ones from the past first)
+    const ahead = e => new Date(e.end) >= now; // same test as the Live/Upcoming/Done label
+    r.sort((a, b) => b._s - a._s || ahead(b) - ahead(a) || (ahead(a) ? new Date(a.start) - new Date(b.start) : new Date(b.start) - new Date(a.start)));
     const pill = e => { const s = new Date(e.start), en = new Date(e.end); return now >= s && now <= en ? '<span class="pill live">● Live</span>' : now < s ? '<span class="pill">Upcoming</span>' : '<span class="mut">Done</span>'; };
     list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All dates</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
-      <h3>${r.length} event${r.length === 1 ? '' : 's'} on Flo · best match, then closest date</h3>` +
+      <h3>${r.length} event${r.length === 1 ? '' : 's'} on Flo · upcoming first</h3>` +
       r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
       (r.length ? '' : `<div class="mut" style="margin-top:8px">Nothing found. Try fewer words, a school or a town.</div>`);
   }

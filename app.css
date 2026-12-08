@@ -128,3 +128,12 @@ body.rp .body{padding-bottom:170px}
 .evc .mut{margin-top:2px}
 .evc .x{position:absolute;right:4px;top:4px}
 .evc .pill{font-size:10px;vertical-align:2px}
+
+/* DRAFT mat time projection */
+.etarow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}.etarow>div:first-child{min-width:0}
+.eta{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex:none}
+.eta b{font-size:17px;font-weight:800;color:var(--hi);white-space:nowrap}.eta small{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--mut);white-space:nowrap;margin-top:2px}
+.eta.live b{color:var(--green,#3ddc84)}.eta.soon b{color:var(--amber,#ffb020)}
+.hr .eta b{font-size:15px}.ml .etat{color:var(--hi);font-weight:800}
+.hr .o small,.etarow .mut,.etarow .k{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hr .o{min-width:0}
+.eta small{text-transform:uppercase}

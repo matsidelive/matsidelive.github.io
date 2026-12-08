@@ -1045,14 +1045,15 @@ function eventTab(id, m) {
   const followCard = () => {
     if (!myW.length) return f.teams.length ? `<div class="nb"><div class="k">Following</div><div style="font-weight:800;margin-top:6px">${f.teams.map(E).join(' + ')}</div><div class="mut">Tap ☆ on any wrestler to follow them too.</div></div>` : '';
     return ws.map(({ w, nx, rec, bl }) => {
-      let line;
-      // design review (Neil, 2026-12-08): the next bout is the same card as on Bouts, so every screen shows a bout one way
-      if (nx) { const wt0 = entrantOf(m, w.key)?.wt; return `<div class="fwc">${uask(w)}<div class="fwh"><span class="fwn">${ustar(w)}<a class="k" href="#e/${id}/w/${encodeURIComponent(w.key)}"${w.color ? ` style="color:${w.color}"` : ''}>${E(w.name)}${wt0 ? ' · ' + E(wt0) : ''}</a></span><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button></div><div class="blist">${bcard(id, m, nx, pos)}</div></div>`; }
-      else if (bl.length) { const pl = placeOf(m, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${pl ? E(pl) : 'Done for the day'}</div><div class="mut">${rec.w}–${rec.l} today</div>`; }
-      else line = `<div class="mut" style="margin-top:6px">${w.pending ? 'Not entered on Flo yet. Followed automatically once Flo lists them.' : 'No bouts on Flo yet'}</div>`;
-      const wt = entrantOf(m, w.key)?.wt;
-      if (w.pending) return `<div class="nb">${uask(w)}<div class="k">${ustar(w)}${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</div>${line}</div>`;
-      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit;position:relative" href="#e/${id}/w/${encodeURIComponent(w.key)}">${uask(w)}<div class="k"${w.color ? ` style="color:${w.color}"` : ''}>${ustar(w)}${E(w.name)}${wt ? ' · ' + E(wt) : ''}</div><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>${line}</a>`;
+      // one look for every followed wrestler (Neil, 2026-12-08: "Don't like this inconsistent card look"): his name and Color on a line
+      // above, then a card: his next bout (the same card as on Bouts), or where he stands
+      const wt = entrantOf(m, w.key)?.wt, href = `#e/${id}/w/${encodeURIComponent(w.key)}`;
+      const head = `<div class="fwh"><span class="fwn">${ustar(w)}${w.pending ? `<span class="k">${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</span>` : `<a class="k" href="${href}"${w.color ? ` style="color:${w.color}"` : ''}>${E(w.name)}${wt ? ' · ' + E(wt) : ''}</a>`}</span>${w.pending ? '' : `<button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>`}</div>`;
+      let body;
+      if (nx) body = bcard(id, m, nx, pos);
+      else if (bl.length) { const pl = placeOf(m, w.key); body = `<a class="fwb" href="${href}"><b>${pl ? E(pl) : 'Done for the day'}</b><span>${rec.w}–${rec.l} today</span></a>`; }
+      else body = `<${w.pending ? 'div' : `a href="${href}"`} class="fwb"><span>${w.pending ? 'Not entered on Flo yet. Followed automatically once Flo lists them.' : 'No bouts on Flo yet'}</span></${w.pending ? 'div' : 'a'}>`;
+      return `<div class="fwc">${uask(w)}${head}<div class="blist">${body}</div></div>`;
     }).join('');
   };
   if (finished) {

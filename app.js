@@ -1148,7 +1148,7 @@ function nowTab(id, m) {
     const mine = b ? mineBout(id, b) : sides.some(s => mineSide(id, s));
     const clock = isLive && ls ? ` · P${ls.periodNumber || 1} ${ls.clocks?.main?.tick || ''}` : '';
     const lines = sides.map((s, k) => s ? `<div class="w"><span${cst(id, s.key)}>${E(s.name)}${followsW(id, s.key) ? ' <span class="st">★</span>' : ''}<span class="t">${E((s.code || '').toUpperCase())}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${isLive && scores[k] != null ? scores[k] : ''}</span></div>` : `<div class="w"><span style="color:var(--dim)">To be decided</span></div>`).join('');
-    return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(ML(mat)) + ' · ' : ''}${lineLabel(m, mat, i)}${et ? ` · <b class="etat">${E(et.time)}</b>` : ''}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>${x.number || b?.n ? '#' + E(x.number || b?.n) + ' · ' : ''}${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
+    return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(ML(mat)) + ' · ' : ''}${lineLabel(m, mat, i)}${et ? ` · <b class="etat">${E(etaShort(et))}</b>` : ''}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>${x.number || b?.n ? '#' + E(x.number || b?.n) + ' · ' : ''}${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
   };
   // Mats (Neil, 2026-12-08): one card per mat for what's on it now, Bouts-style; tap to see what's coming up on that mat
   const card = (mat, x, i, showMat) => { const b = boutForActivity(m, x); return b ? bcard(id, m, b, P) : `<div class="mat">${row(mat, x, i, showMat)}</div>`; };
@@ -1218,6 +1218,8 @@ function feedLabel(m, b, top) { // an empty side: "#402 winner", with both teams
 function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; return `P${ls.periodNumber || 1}${ls.clocks?.main?.tick ? ' · ' + ls.clocks.main.tick : ''}`; }
 // Status box, one grammar for every card (Neil, 2026-12-08: "consistency across formatting of all bout types"):
 // line 1 where (MAT 1 · #327, or BOUT #331), line 2 the main value (time, score or result), line 3 STATE · detail. Border only marks live (blue) and up next (amber).
+// the same short time everywhere outside the status box too: ~5:20 (no AM/PM), <15 min, ~6:15 for the middle of a no-mat window, Later
+const etaShort = e => !e?.time ? '' : /–/.test(e.time) ? '~' + clockMid(...e.time.split('–')) : /^later/i.test(e.time) ? 'Later' : String(e.time).replace(/\s?[AP]M/g, '');
 function clockMid(a, b) { // middle of a "9:45–10:15 AM" window, as h:mm
   const mins = t => { const [h, mm] = String(t).replace(/\s?[AP]M/g, '').split(':').map(Number); return h * 60 + (mm || 0); };
   let x = mins(a), y = mins(b); if (y < x) y += 12 * 60; const z = Math.round((x + y) / 2), h = Math.floor(z / 60) % 12 || 12; return `${h}:${String(z % 60).padStart(2, '0')}`;
@@ -1458,7 +1460,7 @@ function teamPage(id, m, rest) {
   for (const p of ppl) {
     if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }
     const r = record(m, p.key), nx = wrestlerBouts(m, p.key).find(b => !b.done), ps = nx && pos[nx.id], pl = placeOf(m, p.key);
-    const s = nx ? `<span class="pill${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? lineLabel(m, ps.mat, ps.i).toLowerCase() : 'waiting'}</span>` : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
+    const s = nx ? `<span class="pill${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? 'live' : lineLabel(m, ps.mat, ps.i).toLowerCase()) : 'no mat yet'}${(() => { const e = !ps || slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, nx, pos) : null; return e && e.time && !/now|next/i.test(e.time) ? ' · ' + E(etaShort(e)) : ''; })()}</span>` /* mat and time on every row (audit 2026-12-08: a parent needs where and when) */ : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
     body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small></span><span class="r">${s}</span></a>`;
   }
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;

@@ -157,17 +157,17 @@ a.bc:active{background:#0f1a33}
 .bc .p .c{flex:none;margin-left:auto;font-size:10.5px;font-weight:800;color:var(--dim);letter-spacing:.03em;padding-left:4px}
 .bc .p .d{flex:none;width:7px;height:7px;border-radius:50%}
 .bc .p.me .n{color:var(--lblue)}.bc .p.me .c{color:#3b6fb6}
-.bc .p.w .d{background:#4ade80}.bc .p.l .d{background:#475569}.bc .p.l .n{color:var(--mut);font-weight:600}
+.bc .p .d{background:transparent}.bc .p.l .n{color:var(--mut);font-weight:600}
 .bc .p.tbd .n{color:var(--mut);font-weight:600;font-style:italic}
 .bc .bvs{display:block;font-size:9px;font-weight:800;color:#334155;letter-spacing:.12em;margin-left:29px;height:10px;line-height:10px}
 .bst{height:58px;border-radius:10px;border:1.5px solid #273449;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#0d1424;min-width:0}
 .bst .m{font-size:9.5px;font-weight:800;color:var(--mut);letter-spacing:.06em;white-space:nowrap}
 .bst .t{font-size:15px;font-weight:800;color:var(--hi);line-height:1.2;white-space:nowrap;margin:1px 0}
 .bst .u{font-size:9px;font-weight:800;letter-spacing:.07em;color:var(--dim);text-transform:uppercase;white-space:nowrap;max-width:86px;overflow:hidden;text-overflow:ellipsis}
-.bst.live{border-color:#4ade80;background:#0b1f17}.bst.live .t{color:#4ade80}.bst.live .u{color:#86efac}
+.bst.live{border-color:var(--blue);background:#0f1a33}.bst.live .m{color:var(--lblue)}.bst.live .u{color:var(--lblue)}
 .bst.deck{border-color:#fbbf24;background:#1f1808}.bst.deck .t{color:#fbbf24}.bst.deck .u{color:#fcd34d}
 .bst.soon .t{color:#fde68a}
-.bst.won{border-color:#166534;background:#0b1a12}.bst.won .m{color:#4ade80}.bst.lost{border-color:#7f1d1d;background:#1c0f12}.bst.lost .m{color:#f87171}
+.bst.won{border-color:var(--blue);background:#0f1a33}.bst.won .m{color:var(--lblue)}.bst.lost{border-color:#334155;background:#0d1424}.bst.lost .m{color:var(--dim)}
 .bmore{display:block;width:100%;text-align:center;font-size:13px;font-weight:700;color:var(--lblue);padding:11px;border-top:1px solid var(--line)}
 .bst .t.sm{font-size:12.5px;letter-spacing:-.2px}
 .bwt i{font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.03em;color:var(--lblue);text-transform:uppercase;white-space:nowrap;max-width:46px;overflow:hidden;margin-bottom:4px;line-height:1}

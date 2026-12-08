@@ -119,12 +119,31 @@ function applyReplay(m, all) {
 async function replaySchedule(m) { // fake mat queue: the next ready bouts, on their real mats from Flo's bout detail
   const per0 = {}; const ready = m.bouts.filter(b => !b.done && !b.bye && b.top && b.bot).sort((a, b) => a.num - b.num).filter(b => (per0[b.div] = (per0[b.div] || 0) + 1) <= 8);
   m.matCache = m.matCache || {};
-  await Promise.all(ready.filter(b => !(b.id in m.matCache)).map(async b => { try { const d = await FLO.boutDetail(m.id, b.id); m.matCache[b.id] = findMat(d); } catch (e) { m.matCache[b.id] = ''; } }));
+  await Promise.all(ready.filter(b => !(b.id in m.matCache)).map(async b => { try { const d = await FLO.boutDetail(m.id, b.id); m.matCache[b.id] = findMat(d); noteColors(m, b, d?.topAthlete, d?.bottomAthlete); } catch (e) { m.matCache[b.id] = ''; } }));
   const per = {};
   return ready.map(b => { const area = m.matCache[b.id] || 'Mat 1'; const i = per[area] = (per[area] ?? -1) + 1;
     return { activity: { id: b.id, area: { name: area }, activityStatus: ['live', 'on-deck', 'assigned'][i] || 'assigned', order: b.num, number: b.n, detail: { roundName: b.round, weightClassName: b.wt, bracketId: b.bracketId, liveState: null, topEventParticipant: null, bottomEventParticipant: null } } }; });
 }
 function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^(matName|mat|areaName)$/i.test(k) && typeof v === 'string' && /mat|\d/i.test(v)) { mat = v; return; } w(v); } })(d); return mat.replace(/^MAT/i, 'Mat'); }
+
+// Mat colors (Neil, 2026-12-08: "green and red … mat assignment colors. Green does not indicate win in the app"): Flo assigns each wrestler a color per bout
+// (green/red, or red/blue at some youth events); it comes in the live schedule and in the bout detail. Kept for the day once seen.
+const MATC = { green: '#22c55e', red: '#ef4444', blue: '#3b82f6' };
+function noteColors(m, b, top, bot) {
+  if (!b) return; const c = {};
+  for (const [p, s] of [[top, b.top], [bot, b.bot]]) if (p && s && MATC[p.color]) { const ln = String(p.lastName || '').toLowerCase(); const t = [b.top, b.bot].find(x => x && x.name.toLowerCase().endsWith(ln)) || s; c[t.key] = p.color; }
+  if (Object.keys(c).length) (m.mcol = m.mcol || {})[b.id] = c;
+}
+function harvestColors(m) { for (const a of m.sched) { const d = a.activity?.detail; if (d) noteColors(m, boutForActivity(m, a.activity), d.topEventParticipant, d.bottomEventParticipant); } }
+const matCol = (m, b, s) => (s && m.mcol?.[b.id]?.[s.key]) || '';
+const mcSpan = (m, b, s, txt) => { const c = matCol(m, b, s); return c ? `<span style="color:${MATC[c]}">${E(txt)}</span>` : E(txt); };
+let colorBusy = 0;
+async function fetchColors(m, list) { // finished bouts read before we saw them in the schedule: one bout detail each, a few at a time
+  const need = list.filter(b => !m.mcol?.[b.id] && !(m.mcTried || (m.mcTried = {}))[b.id]).slice(0, 8); if (!need.length || colorBusy) return;
+  colorBusy = 1; need.forEach(b => m.mcTried[b.id] = 1);
+  await FLO.pool(need, 4, async b => { const d = await FLO.boutDetail(m.id, b.id); noteColors(m, b, d?.topAthlete, d?.bottomAthlete); });
+  colorBusy = 0; soft();
+}
 
 // The live queue: per mat, in Flo's order
 const RANK = { live: 0, 'in-progress': 0, 'on-deck': 1, assigned: 2 };
@@ -218,7 +237,7 @@ async function refreshSched(m) {
     const before = new Set(m.sched.map(a => a.activity.id));
     m.sched = REPLAY ? await replaySchedule(m) : await FLO.schedule(m.id);
     m.schedAt = Date.now();
-    notePace(m);
+    notePace(m); harvestColors(m);
     if (!REPLAY) { // bouts that left the queue have finished: re-read their brackets
       const now = new Set(m.sched.map(a => a.activity.id));
       const gone = [...before].filter(x => !now.has(x)).map(x => m.byId[x]?.bracketId).filter(Boolean);
@@ -999,20 +1018,24 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   else if (/FOR|FF|MFF/.test(wt)) { t = 'Forfeit'; u = ''; }
   else if (/^(DQ|INJ|DEF|NC)$/.test(wt)) { t = WT[wt] || wt; u = rest; }
   else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
-    t = sc || (WT[wt] || 'Final'); u = { DEC: 'Decision', D: 'Decision', MD: 'Major dec.', TF: 'Tech fall', SV: 'Sudden victory', TB: 'Tiebreaker', UTB: 'Ult. tiebreaker' }[wt] || ''; }
+    if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}–${mcSpan(m, b, o, o.score)}` };
+    t = t || sc || (WT[wt] || 'Final'); u = { DEC: 'Decision', D: 'Decision', MD: 'Major dec.', TF: 'Tech fall', SV: 'Sudden victory', TB: 'Tiebreaker', UTB: 'Ult. tiebreaker' }[wt] || ''; }
   const cls = me ? (me.winner ? 'won' : 'lost') : '', head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
-  return `<span class="bst ${cls}"><span class="m">${head}</span><span class="t">${E(t)}</span><span class="u">${E(u || '')}</span></span>`;
+  return `<span class="bst ${cls}"><span class="m">${head}</span><span class="t">${t && t.html ? t.html : E(t)}</span><span class="u">${E(u || '')}</span></span>`;
 }
 function bcard(id, m, b, pos, mode) {
   let sides = [b.top || feedLabel(m, b, true), b.bot || feedLabel(m, b, false)];
   if (!mineSide(id, b.top) && mineSide(id, b.bot)) sides = [sides[1], sides[0]]; // your wrestler always on the top line
   const row = s => { if (!s) return `<span class="p tbd"><span class="d"></span><span class="sd"></span><span class="n">To be decided</span><span class="c"></span></span>`;
     const me = !s.tbd && mineSide(id, s), res = b.done && !s.tbd ? (s.winner ? ' w' : ' l') : '';
-    return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"` + cst(id, s.key)}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
+    const mc = s.tbd ? '' : matCol(m, b, s);
+    return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"${mc ? ` style="background:${MATC[mc]}"` : ''}></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"` + cst(id, s.key)}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
   let box;
   if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => s && followsT(id, s.team)); box = doneBox(m, id, b, me); }
   else { const e = etaFor(m, b, pos), mt = e.mat ? `${E(e.mat.toUpperCase())} · #${E(b.n)}` : `BOUT #${E(b.n)}`;
-    if (e.cls === 'live') box = `<span class="bst live"><span class="m">${mt}</span><span class="t">Now</span><span class="u">${E(liveBits(m, b, pos) || 'Wrestling')}</span></span>`;
+    const ld = pos[b.id]?.act?.detail, lt = ld?.topEventParticipant, lb = ld?.bottomEventParticipant;
+    const lsc = lt && lb && lt.score != null && lb.score != null ? `${mcSpan(m, b, b.top, lt.score)}–${mcSpan(m, b, b.bot, lb.score)}` : '';
+    if (e.cls === 'live') box = `<span class="bst live"><span class="m">${mt}</span><span class="t">${lsc || 'Now'}</span><span class="u">${E(liveBits(m, b, pos) || 'Wrestling')}</span></span>`;
     else if (e.time === 'Up next') box = `<span class="bst deck"><span class="m">${mt}</span><span class="t">Any minute</span><span class="u">Up next</span></span>`;
     else if (e.cls === 'soon') box = `<span class="bst soon"><span class="m">${mt}</span><span class="t">&lt;15 min</span><span class="u">Est. · ${e.n} ahead</span></span>`;
     else { const win = !e.mat && /–/.test(e.time), lt = /later/i.test(e.time); box = `<span class="bst"><span class="m">${mt}</span><span class="t${win || lt ? ' sm' : ''}">${E(win ? e.time.replace(/\s?[AP]M/g, '') : e.time)}</span><span class="u">${E(e.mat ? e.n + ' ahead' : win ? (/PM/.test(e.time) ? 'PM' : 'AM') + ' · no mat' : e.sub)}</span></span>`; }
@@ -1046,6 +1069,7 @@ function boutsTab(id, m) {
   const ctl = `<div class="bctl"><div class="btog"><button data-act="bmode" data-v="following" class="${mode === 'following' ? 'on' : ''}">★ Following</button><button data-act="bmode" data-v="everyone" class="${mode === 'everyone' ? 'on' : ''}">Everyone</button></div><button class="bflt" data-act="bfilter">Filter${nf ? `<span>${nf}</span>` : ''}</button></div>`
     + (nf ? `<div class="bact">${u.bDiv ? `<button data-act="bunf" data-v="bDiv">${E(u.bDiv)} ✕</button>` : ''}${u.bWt ? `<button data-act="bunf" data-v="bWt">${E(u.bWt)} ✕</button>` : ''}${u.bMat ? `<button data-act="bunf" data-v="bMat">${E(u.bMat)} ✕</button>` : ''}${u.bTeam ? `<button data-act="bunf" data-v="bTeam">${E(schoolName(u.bTeam))} ✕</button>` : ''}</div>` : '');
   const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;
+  if (!REPLAY) fetchColors(m, done.slice(0, capD)); // finished bouts on screen without a color yet
   let body = ctl;
   if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/teams">Pick who to follow</a></div>`;
   else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b><div class="mut" style="margin-top:4px">Bouts appear here as soon as FloWrestling publishes the brackets.</div></div>`;

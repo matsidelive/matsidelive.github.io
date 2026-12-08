@@ -1029,8 +1029,8 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   else if (/^(DQ|INJ|DEF)$/.test(wt)) { t = { html: mcSpan(m, b, W, WT[wt] || wt) }; u = rest; }
   else if (wt === 'NC') { t = WT[wt] || wt; u = ''; }
   else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
-    if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}–${mcSpan(m, b, o, o.score)}` };
-    t = t || sc || (WT[wt] || 'Final'); u = { DEC: 'DEC', D: 'DEC', MD: 'MD', TF: 'TF', SV: 'SV', TB: 'TB', UTB: 'UTB' }[wt] || ''; } // scorebook abbreviations: one style that always fits
+    if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}<i class="dash">-</i>${mcSpan(m, b, o, o.score)}` };
+    t = t || (sc ? { html: E(sc).replace('–', '<i class="dash">-</i>') } : '') || (WT[wt] || 'Final'); u = { DEC: 'DEC', D: 'DEC', MD: 'MD', TF: 'TF', SV: 'SV', TB: 'TB', UTB: 'UTB' }[wt] || ''; } // scorebook abbreviations: one style that always fits
   const head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
   return sbox('done', whereLbl(m, b, null), t && t.html ? t.html : E(t), head, u);
 }
@@ -1044,7 +1044,7 @@ function bcard(id, m, b, pos, mode) {
   if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => s && followsT(id, s.team)); box = doneBox(m, id, b, me); }
   else { const e = etaFor(m, b, pos), mt = whereLbl(m, b, pos);
     const ld = pos[b.id]?.act?.detail, lt = ld?.topEventParticipant, lb = ld?.bottomEventParticipant;
-    const lsc = lt && lb && lt.score != null && lb.score != null ? `${mcSpan(m, b, b.top, lt.score)}–${mcSpan(m, b, b.bot, lb.score)}` : '';
+    const lsc = lt && lb && lt.score != null && lb.score != null ? `${mcSpan(m, b, b.top, lt.score)}<i class="dash">-</i>${mcSpan(m, b, b.bot, lb.score)}` : '';
     // Short values so the time never sets the box width (Neil, 2026-12-08): ~8:21 (no AM/PM: it's one day), Next, <15 min, ~10:00, Later
     const hm = t => String(t).replace(/\s?[AP]M/g, '');
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));

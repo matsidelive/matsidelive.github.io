@@ -34,8 +34,35 @@ const FLO = (() => {
     if (Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
     fetch(`${FB}/want/${id}.json`, { method: 'PUT', body: '{".sv":"timestamp"}' }).catch(() => {});
   }
+  // Live push (Neil, 2026-12-08: option A): the phone holds one open connection to /ev/<id>/v and Firebase sends each change the moment
+  // the Mac writes it, instead of the phone asking every 10 s. If the connection drops, the app falls back to asking every 10 s.
+  const live = {};
+  function watch(id, onChange) {
+    unwatch(id);
+    if (typeof EventSource === 'undefined') return false;
+    const L = live[id] = { map: null, ok: false, at: 0, es: new EventSource(`${FB}/ev/${id}/v.json`) };
+    const got = (ev, isPatch) => {
+      let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      const path = (d.path || '/').replace(/^\//, ''), data = d.data;
+      if (!path) L.map = isPatch ? { ...(L.map || {}), ...(data || {}) } : (data || {});
+      else { L.map = { ...(L.map || {}) }; if (data == null) delete L.map[path]; else L.map[path] = data; }
+      L.ok = true; L.at = Date.now();
+      verP[id] = { t: Date.now(), v: Promise.resolve(L.map) };
+      onChange();
+    };
+    L.es.addEventListener('put', e => got(e, false));
+    L.es.addEventListener('patch', e => got(e, true));
+    L.es.addEventListener('keep-alive', () => { L.ok = true; });
+    L.es.onerror = () => { L.ok = false; }; // EventSource reconnects by itself; meanwhile the 10 s checks carry on
+    L.es.addEventListener('cancel', () => { L.ok = false; L.es.close(); });
+    return true;
+  }
+  function unwatch(id) { const L = live[id]; if (L) { L.es.close(); delete live[id]; } }
+  const streaming = id => !!(live[id]?.ok && live[id].map?.event); // connected and the Mac has this event
+  const pushedAt = id => live[id]?.at || 0;
   function versions(id) { // memoized for 4 s so one refresh asks once
     want(id);
+    if (streaming(id)) return Promise.resolve(live[id].map); // pushed: always current, no read needed
     const p = verP[id];
     if (p && Date.now() - p.t < 4000) return p.v;
     const v = (async () => {
@@ -227,5 +254,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { SRC, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

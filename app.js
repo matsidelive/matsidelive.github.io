@@ -292,24 +292,33 @@ function isLiveDay(m) {
   return m.sched.length > 0 || (Date.now() > new Date(i.start) - 2 * 36e5 && Date.now() < new Date(i.end).getTime() + 3 * 36e5 && i.status !== 'completed');
 }
 let pollId = null;
+// One refresh: mat queue first, then scores and brackets. Runs on a timer, and through the Mac also the moment a change is pushed.
+async function pull(m) {
+  if (m.pulling) { m.pullAgain = true; return; } m.pulling = true;
+  try {
+    m.tick = (m.tick || 0) + 1;
+    m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
+    if (m.tick % (POLL_SCORES / POLL_LIVE) === 0 || FLO.streaming?.(m.id)) await refreshScores(m); // pushed: scores only re-read when their version changed
+    // Through the Mac every bracket is checked: the phone reads a ~2 KB list of versions and fetches only brackets that changed
+    if (!REPLAY && FLO.SRC === 'mac') await refreshBrackets(m, Object.keys(m.br));
+    else if (!REPLAY && m.tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(m.rot || 0, (m.rot || 0) + 8); m.rot = ((m.rot || 0) + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
+    if (REPLAY && REPLAY.auto) { REPLAY.cut = Math.min(1, REPLAY.cut + 1 / Math.max(m.replayTotal || 100, 1)); buildBouts(m); await refreshSched(m); }
+    soft();
+  } finally { m.pulling = false; m.lastPull = Date.now(); if (m.pullAgain) { m.pullAgain = false; pull(m); } }
+}
 function startPolling(id) {
   if (pollId === id) return; stopPolling(); pollId = id;
-  const m = model(id); let tick = 0, rot = 0;
+  const m = model(id);
   m.tickAt = Date.now();
+  if (FLO.SRC === 'mac' && !REPLAY) FLO.watch(id, () => { if (!document.hidden && isLiveDay(m) && m.loaded) pull(m); }); // pushed changes refresh at once
   m.timer = setInterval(async () => {
     m.tickAt = Date.now(); // the status line counts down to the next one of these
     if (document.hidden || !isLiveDay(m)) return;
-    tick++;
-    m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
-    if (tick % (POLL_SCORES / POLL_LIVE) === 0) await refreshScores(m);
-    // Through the Mac every bracket is checked each tick: the phone reads a ~2 KB list of versions and fetches only brackets that changed
-    if (!REPLAY && FLO.SRC === 'mac') await refreshBrackets(m, Object.keys(m.br));
-    else if (!REPLAY && tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(rot, rot + 8); rot = (rot + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
-    if (REPLAY && REPLAY.auto) { REPLAY.cut = Math.min(1, REPLAY.cut + 1 / Math.max(m.replayTotal || 100, 1)); buildBouts(m); await refreshSched(m); }
-    soft();
+    if (FLO.streaming?.(id) && Date.now() - (m.lastPull || 0) < 30000) return; // while pushed, a safety re-read every 30 s
+    pull(m);
   }, POLL_LIVE);
 }
-function stopPolling() { if (pollId) { clearInterval(model(pollId).timer); pollId = null; } }
+function stopPolling() { if (pollId) { clearInterval(model(pollId).timer); FLO.unwatch?.(pollId); pollId = null; } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pollId) { const m = model(pollId); refreshSched(m).then(soft); } });
 
 // ---------------- Following ----------------
@@ -442,8 +451,10 @@ function evTick(m) {
   if (st === 'final') return `<b class="tks">CONCLUDED</b> · final results`;
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
-  const last = m.schedAt || m.loadedAt || now, stale = polling && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
-  const upd0 = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in ${String(Math.min(left, POLL_LIVE / 1000)).padStart(2, '\u2007')} s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
+  const pushed = polling && FLO.streaming?.(m.id), pAt = pushed ? FLO.pushedAt(m.id) : 0;
+  const last = m.schedAt || m.loadedAt || now, stale = polling && !pushed && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
+  const ps = Math.max(0, Math.round((now - pAt) / 1000));
+  const upd0 = !polling ? '' : pushed ? (ps < 100 ? `updated ${String(ps).padStart(2, '\u2007')} s ago` : `updated ${Math.round(ps / 60)} min ago`) /* pushed: how fresh, counting up from the Mac's last change */ : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in ${String(Math.min(left, POLL_LIVE / 1000)).padStart(2, '\u2007')} s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
   const upd = upd0 && `<span class="tupd">${upd0}</span>`; // one fixed-width slot for "updating in 10 s" and "updating…", so the line never shifts between reads (Neil, 2026-12-08: "The ticker is still moving the text")
   if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);

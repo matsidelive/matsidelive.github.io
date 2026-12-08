@@ -264,3 +264,14 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .sheet .sfoot{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));background:var(--card);margin:10px -18px 0;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 14px);border-top:1px solid var(--border);z-index:3}
 .sheet #mwq{position:sticky;top:-10px;z-index:3;box-shadow:0 0 0 10px var(--card)}
 .sheet .wrr{min-height:46px}
+/* Loading an event (Neil, 2026-12-08: "This loading screen is poor"): checklist + placeholder cards */
+.ldc{padding:12px 14px}.lst{display:flex;align-items:center;gap:10px;padding:7px 0;color:var(--t3)}.lst+.lst{border-top:1px solid var(--border)}
+.lst i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:800}
+.lst b{font-size:14px;font-weight:700}.lst span{margin-left:auto;font-size:12.5px}
+.lst.ok{color:var(--t1)}.lst.ok i{background:var(--accent);border-color:var(--accent);color:#fff}.lst.ok span{color:var(--t2)}
+.lst.now{color:var(--t1)}.lst.now i{border-color:var(--accent);border-top-color:transparent;animation:lspin .8s linear infinite}.lst.now span{color:var(--lblue)}
+@keyframes lspin{to{transform:rotate(360deg)}}
+.skc{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px;margin-top:10px}.skc>div{flex:1;display:flex;flex-direction:column;gap:7px}
+.sk{display:block;border-radius:6px;background:linear-gradient(90deg,#162033 0%,#1e2a40 50%,#162033 100%);background-size:200% 100%;animation:lsh 1.3s ease-in-out infinite}
+.sk.a{width:52px;height:52px;flex:none;border-radius:10px}.sk.b{height:12px;width:70%}.sk.c{height:8px;width:20%;margin-left:12px}
+@keyframes lsh{0%{background-position:100% 0}100%{background-position:-100% 0}}

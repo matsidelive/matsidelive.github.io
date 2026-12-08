@@ -219,16 +219,19 @@ const etaBox = e => `<span class="eta${e.cls ? ' ' + e.cls : ''}"><b>${E(e.time)
 async function loadEvent(id, force) {
   const m = model(id);
   if (m.loaded && !force) return m;
+  const step = k => { m.step = k; setTimeout(() => { if (route()[1] !== id || m.loaded) return; const el = document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); else render(); }, 0); }; // only the checklist redraws, so the header and logo never flicker // redraw after this call returns, never inside it // the loading screen ticks off each step (Neil, 2026-12-08)
+  m.loadT0 = Date.now(); step('event'); setTimeout(() => { const el = !m.loaded && route()[1] === id && document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); }, 12500); // shows the "Flo is slow" line
   try {
     const [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]);
     m.info = info; m.divs = divs; m.teams = teams;
     for (const t of teams) if (t.abbreviation) m.codes[t.name] = t.abbreviation.toUpperCase();
     const list = divs.flatMap(d => d.brackets.map(b => ({ ...b, div: d.name })));
+    m.nWts = list.length; m.nTeams = teams.length; step('brackets');
     const res = await FLO.brackets(id, list.map(b => b.id));
     list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
-    m.people = await FLO.participants(id).catch(() => []);
+    step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
-    buildBouts(m);
+    buildBouts(m); step('mats');
     await Promise.all([refreshSched(m), refreshScores(m)]);
     m.loaded = true; m.loadedAt = Date.now(); m.err = '';
     if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
@@ -370,7 +373,7 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   bouts: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
   brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
-function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo }) {
+function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${l}</a>`).join('')}</div></nav>` : '';
@@ -378,7 +381,7 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
   const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
   // Event pages: one centered tournament header, fixed at the top of every screen (Neil, 2026-12-08: "a nicer tournament header. needs to be centered and a fixture in all screens")
-  const inf = id && M[id]?.info;
+  const inf = id && (M[id]?.info || preInfo);
   // One status line on every event screen (Neil, 2026-12-08: "need a consistent updater/ ticker across the line. each screen seems to be a bit different"):
   // the right side of the header is always evTick(); a screen's own facts move to a small line at the top of its page
   if (inf && tabs && !dimTabs) {
@@ -857,12 +860,27 @@ async function confirmScreen(id) {
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));
 }
 
+// Loading an event (Neil, 2026-12-08: "This loading screen is poor"): the same tournament header as every event screen, from what the
+// phone saved, a checklist that ticks off each read from Flo, and placeholder bout cards where the screen will be
+function loadingCard(m) {
+  const order = ['event', 'brackets', 'people', 'mats'], at = Math.max(0, order.indexOf(m.step || 'event'));
+  const lines = [['Event details', m.info ? `${(m.nTeams ?? teamList(m).length) || 'no'} teams` : ''], ['Brackets', m.nWts != null ? `${m.nWts} brackets` : ''], ['Wrestlers', m.people?.length ? `${m.people.length} entered` : ''], ['Mats and scores', '']];
+  const chk = lines.map(([l, d], i) => `<div class="lst${i < at ? ' ok' : i === at ? ' now' : ''}"><i>${i < at ? '✓' : ''}</i><b>${l}</b><span>${i < at ? E(d) : i === at ? 'reading…' : ''}</span></div>`).join('');
+  const slow = Date.now() - (m.loadT0 || Date.now()) > 12000 ? `<div class="mut" style="margin-top:10px">FloWrestling is slow right now. Still reading…</div>` : '';
+  return `<div class="card ldc">${chk}${slow}</div>`;
+}
+function loadingScreen(id, m, page) {
+  const sv = Store.ev(id) || {}, inf = m.info || sv;
+  const sk = Array.from({ length: 4 }, () => `<div class="skc"><i class="sk a"></i><div><i class="sk b"></i><i class="sk c"></i><i class="sk b"></i></div><i class="sk a"></i></div>`).join('');
+  const tabsOn = ['event', 'now', 'bouts', 'brackets', 'scores'].includes(page) ? page : 'bouts';
+  return shell({ ev: inf.title || 'Loading', title: { event: 'Event', now: 'Mats', bouts: 'Bouts', brackets: 'Brackets', scores: 'Scores' }[tabsOn], meta: `<b class="tks">LOADING</b> · from FloWrestling`, preInfo: inf, tabs: true, id, active: tabsOn, dimTabs: true, body: loadingCard(m) + sk });
+}
 // Event routes
 async function eventRoute(id, page, rest, isSoft) {
   if (!Store.ev(id)) { history.replaceState(null, '', location.pathname + location.search + `#add/${id}`); return confirmScreen(id); } // nothing is saved until the person taps Open
   const m = model(id);
   if (!m.loaded) {
-    if (!isSoft) draw(shell({ ev: m.info?.title || Store.ev(id)?.title || 'Loading', title: 'Reading FloWrestling…', body: '<div class="load">Loading brackets, mats and scores…</div>', back: ['home', 'My events'] }));
+    if (!isSoft) draw(loadingScreen(id, m, page));
     if (!m.loading) { m.loading = loadEvent(id).then(() => { m.loading = null; if (route()[1] === id) render(); }); }
     return;
   }

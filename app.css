@@ -193,3 +193,4 @@ a.bc:active{background:#0f1a33}
 .bc .bvs{position:relative;top:1.5px} /* optical centre: the top name's descenders made VS read high (Neil, 2026-12-08) */
 .bc .p .c{margin-left:2px;padding-left:4px} /* school code right after the name (Neil, 2026-12-08) */
 .mgrp.off{opacity:.4}.mgrp.off .bc .bst.live{box-shadow:none} /* Mats tab: a mat with nothing for the filter stays, greyed (Neil, 2026-12-08) */
+.bsh.mh{align-items:center}.bsh.mh span{margin-left:auto}.mexp{flex:none;width:28px;height:24px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--lblue);display:inline-flex;align-items:center;justify-content:center;padding:0}.mexp i{font-style:normal;font-size:13px;line-height:1;transition:transform .15s}.mexp.on i{transform:rotate(180deg)} /* Mats: small expand icon beside the count (Neil, 2026-12-08) */

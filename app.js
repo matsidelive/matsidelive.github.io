@@ -216,7 +216,10 @@ function etaFor(m, b, pos) {
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
     const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
     if (mins < 15) return { mat: p.mat, time: 'Est. <15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc };
-    return { mat: p.mat, time: '~' + clockT(m, now + mins * 6e4), sub: `${n} AHEAD`, n, pc, mins };
+    // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
+    // and keep the numbers rounded"): 15-30 min out to 5 min, 30-60 to 10, over an hour to 15
+    const step = (mins < 30 ? 5 : mins < 60 ? 10 : 15) * 6e4;
+    return { mat: p.mat, time: '~' + clockT(m, Math.round((now + mins * 6e4) / step) * step), sub: `${n} AHEAD`, n, pc, mins };
   }
   // No mat yet: bouts still to go before it (lower bout numbers in its division), spread over the mats in use
   const mats = Math.max(1, Object.keys(queue(m)).length), ahead = m.bouts.filter(x => !x.done && !x.bye && x.div === b.div && x.num < b.num).length;

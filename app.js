@@ -251,7 +251,7 @@ async function loadEvent(id, force) {
     list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
     step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
-    buildBouts(m); step('mats');
+    buildBouts(m); fixTeamNames(m, id); step('mats');
     await Promise.all([refreshSched(m), refreshScores(m)]);
     m.loaded = true; m.loadedAt = Date.now(); m.err = '';
     if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
@@ -438,7 +438,8 @@ function evTick(m) {
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
   const last = m.schedAt || m.loadedAt || now, stale = polling && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
-  const upd = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in <span class="tsec">${Math.min(left, POLL_LIVE / 1000)}</span> s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
+  const upd0 = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in <span class="tsec">${Math.min(left, POLL_LIVE / 1000)}</span> s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
+  const upd = upd0 && `<span class="tupd">${upd0}</span>`; // one fixed-width slot for "updating in 10 s" and "updating…", so the line never shifts between reads (Neil, 2026-12-08: "The ticker is still moving the text")
   if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
   if (mins <= 0) return `<b class="tks">STARTING</b>${upd ? ' · ' + upd : ''}`;
@@ -935,6 +936,13 @@ async function eventRoute(id, page, rest, isSoft) {
 }
 
 // 3 · Which team(s)
+// Flo's team list can carry the state ("Glynn, GA") while brackets and entries say "Glynn" (Glynn County, 2026-12-08, through the Mac):
+// use the bracket name, so following a team finds its bouts, and move any team already followed under the long name.
+function fixTeamNames(m, id) {
+  const known = new Set(); for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s?.team) known.add(s.team); for (const p of m.people) if (p.teamName) known.add(p.teamName);
+  const map = {}; for (const t of m.teams) { const short = String(t.name || '').replace(/,\s*[A-Z]{2}$/, ''); if (short !== t.name && !known.has(t.name) && known.has(short)) { map[t.name] = short; if (t.abbreviation) m.codes[short] = m.codes[short] || t.abbreviation.toUpperCase(); t.name = short; } }
+  const f = Store.ev(id); if (f && f.teams.some(t => map[t])) Store.saveEv(id, { teams: [...new Set(f.teams.map(t => map[t] || t))] });
+}
 function teamList(m) {
   let t = m.teams.map(x => ({ name: x.name, code: teamCode(m, x.name, x.abbreviation), n: x.participantCount }));
   if (!t.length) { const c = {}; for (const p of entrants(m)) c[p.team] = (c[p.team] || 0) + 1; t = Object.entries(c).map(([name, n]) => ({ name, code: teamCode(m, name), n })); }
@@ -1463,7 +1471,9 @@ function shareSheet(id) {
 // ---------------- Clicks ----------------
 let sheetOpen = null;
 function openSheet(html, sec) { closeSheet(); const d = document.createElement('div'); d.innerHTML = html; sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen); swipeClose(sheetOpen);
-  const sh = sheetOpen.querySelector('.sheet'), t = sec && sec !== 'fol' && sh?.querySelector(`[data-sec="${sec}"]`); if (t) { sh.scrollTop = Math.max(0, t.getBoundingClientRect().top - sh.getBoundingClientRect().top + sh.scrollTop - 14); t.classList.add('hl'); } } // the tapped section's title turns blue, so it's clear where the sheet opened
+  const sh = sheetOpen.querySelector('.sheet'), t = sec && sec !== 'fol' && sh?.querySelector(`[data-sec="${sec}"]`); if (t) { const want = t.getBoundingClientRect().top - sh.getBoundingClientRect().top + sh.scrollTop - 14, room = want - (sh.scrollHeight - sh.clientHeight);
+      if (room > 0) { const sp = document.createElement('div'); sp.style.height = room + 'px'; const ft = sh.querySelector('.sfoot'); ft ? sh.insertBefore(sp, ft) : sh.appendChild(sp); } // room below, so a section near the end still lands at the top (Neil, 2026-12-08: "each button returns the same filter screen?")
+      sh.scrollTop = Math.max(0, want); (t.tagName === 'H3' ? t : t.nextElementSibling?.tagName === 'H3' ? t.nextElementSibling : t).classList.add('hl'); } } // the tapped section's title turns blue, so it's clear where the sheet opened
 function reSheet(html) { const y = sheetOpen?.querySelector('.sheet')?.scrollTop || 0; openSheet(html); const sh = sheetOpen?.querySelector('.sheet'); if (sh) sh.scrollTop = y; } // a pick redraws the sheet in place
 // Every popup closes with a swipe down from its top, like a phone sheet (Neil, 2026-12-08: "filter popup doesnt allow a slide down to close")
 function swipeClose(bg) {

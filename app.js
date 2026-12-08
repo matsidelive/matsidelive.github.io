@@ -376,7 +376,7 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
 function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
-  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${l}</a>`).join('')}</div></nav>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
   const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
@@ -393,7 +393,7 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
     const where = [inf.venue, inf.city && inf.state ? `${inf.city}, ${inf.state}` : inf.city].filter(Boolean)[0] || '';
     // Our logo sits top-left on every event screen and goes back to My events (Neil, 2026-12-08: "we need our logo incorporated across the top
     // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
-    const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
+    const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
     const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
     const shI = share ? `<button class="hb r" data-act="share" aria-label="Share">⤴</button>` : '';
     return `<header class="top evh">${lgI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
@@ -483,7 +483,7 @@ function home() {
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;
-  return shell({ logo: 'sm', title: 'My events', body });
+  return shell({ logo: 'sm', title: 'My Events', body });
 }
 
 
@@ -791,7 +791,7 @@ function addScreen() {
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
     ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type a tournament name (all or part of it), a venue, a town or an address, or paste the event’s Flo link or number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
-  return shell({ title: 'Add an event', meta: 'Step 1 of 3 · find your tournament', back: ['home', 'My events'], body });
+  return shell({ title: 'Add an event', meta: 'Step 1 of 3 · find your tournament', back: ['home', 'My Events'], body });
 }
 // What someone types, turned into Flo searches (Neil, 2026-12-08: "Location, address, flow number, tournament name, and part or
 // whole should all return reasonable results"). Flo matches names, partial words, towns and venues, so an address is cut down to its
@@ -893,7 +893,7 @@ async function eventRoute(id, page, rest, isSoft) {
     if (!m.loading) { m.loading = loadEvent(id).then(() => { m.loading = null; if (route()[1] === id) render(); }); }
     return;
   }
-  if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
+  if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My Events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'bouts' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
@@ -920,7 +920,7 @@ function teamsStep(id, m) {
     <div class="teams${big ? ' one' : ''}"${f.noTeam ? ' style="opacity:.45"' : ''}>${T.map(chip).join('')}</div><div id="tnone" class="mut" style="margin-top:8px"${q && !T.some(t => (t.name + ' ' + t.code).toLowerCase().includes(q)) ? '' : ' hidden'}>No team matches “${E(u.tq || '')}”.</div>
     <div class="mut" style="margin-top:12px">${f.noTeam ? 'No team followed. Every team shows equally.' : f.teams.length ? `${f.teams.length} team${f.teams.length > 1 ? 's' : ''} selected` : 'Pick one or more, or no specific team'}</div>
     <a class="btn" href="#e/${id}/wrestlers"${!f.noTeam && !f.teams.length ? ' style="opacity:.4;pointer-events:none"' : ''}>Next</a>`;
-  return shell({ ev: m.info.title, title: 'Which team(s) are you here for?', meta: 'Step 2 of 3 · pick one or more', back: ['home', 'My events'], body, tabs: true, id, dimTabs: true });
+  return shell({ ev: m.info.title, title: 'Which team(s) are you here for?', meta: 'Step 2 of 3 · pick one or more', back: ['home', 'My Events'], body, tabs: true, id, dimTabs: true });
 }
 // 4 · Which wrestler(s)
 function wrestlersStep(id, m) {
@@ -1019,7 +1019,7 @@ function eventTab(id, m) {
   const eq = (m.ui.ewq || '').trim().toLowerCase();
   body += `<div class="fset folw${m.ui.folW ? ' on' : ''}"><button class="fsh" data-act="folw"><b>Wrestlers</b><span>${E(wSum)}</span><i>▾</i></button>${m.ui.folW ? `<div class="folb">${ents.length ? `<input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off"><div class="wrl">${ents.map(e => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase(); return `<button class="wrr${on ? ' on' : ''}" data-act="followw" data-v="${E(e.key)}" data-k="${E(k)}"${eq && !k.includes(eq) ? ' hidden' : ''}><b>${E(e.lf)}</b><span>${E((e.code || '').toUpperCase())}${e.wt ? ' · ' + E(e.wt) : ''}</span><s class="fs">${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}<a class="fbtn" href="#e/${id}/wrestlers">${ents.length ? 'More ways to find (by team, by weight)' : 'Add a wrestler by name'}</a></div>` : ''}</div>`;
   body += `<div class="mut" style="margin-top:14px">Results and mats come straight from FloWrestling. <a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on Flo ›</a></div>`;
-  return shell({ ev: i.title, title, meta, back: ['home', 'My events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
+  return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
 function latestRow(id, m, b) {
   const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => mineSide(id, s)); const o = me === b.top ? b.bot : b.top;

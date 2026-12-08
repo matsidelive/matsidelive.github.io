@@ -95,6 +95,10 @@ function buildBouts(m) {
   }
   if (REPLAY) applyReplay(m, all);
   m.bouts = all; m.byId = Object.fromEntries(all.map(b => [b.id, b]));
+  // Who fills an empty side: the bout whose winner (or loser) moves into it ("#402 winner")
+  m.feed = {}; for (const b of all) { if (b.winnerTo) (m.feed[b.winnerTo] = m.feed[b.winnerTo] || []).push({ b, top: b.winnerToTop, how: 'winner' }); if (b.loserTo) (m.feed[b.loserTo] = m.feed[b.loserTo] || []).push({ b, top: b.loserToTop, how: 'loser' }); }
+  // When each bout was first seen finished, for "latest first" (bouts already done when the app opened sort by bout number)
+  m.doneSeen = m.doneSeen || {}; for (const b of all) if (b.done && !b.bye && !(b.id in m.doneSeen)) m.doneSeen[b.id] = m.loaded ? Date.now() : 0;
 }
 // Replay: rewind a finished event to a point in the day, so the live screens can be tested
 function applyReplay(m, all) {
@@ -182,7 +186,8 @@ function etaFor(m, b, pos) {
   // No mat yet: bouts still to go before it (lower bout numbers in its division), spread over the mats in use
   const mats = Math.max(1, Object.keys(queue(m)).length), ahead = m.bouts.filter(x => !x.done && !x.bye && x.div === b.div && x.num < b.num).length;
   const pc = Object.keys(queue(m)).map(k => matPace(m, k).min), pace = pc.length ? med(pc) : DEF_PACE;
-  const mid = now + (ahead / mats) * pace * 6e4; if (mid - now > 3 * 36e5) return { mat: '', time: 'Later today', sub: 'NO MAT YET', n: ahead };
+  const Q = Object.values(queue(m)).map(q => q.length), wait = Q.length ? Math.min(...Q) : 0; // it joins a mat only after that mat's lined-up bouts
+  const mid = now + (wait + ahead / mats) * pace * 6e4; if (mid - now > 3 * 36e5) return { mat: '', time: 'Later today', sub: 'NO MAT YET', n: ahead };
   const lo = Math.floor((mid - 15 * 6e4) / 9e5) * 9e5, hi = lo + 30 * 6e4;
   return { mat: '', time: clockT(m, Math.max(lo, now)).replace(/ [AP]M$/, '') + '–' + clockT(m, hi), sub: 'NO MAT YET', n: ahead };
 }
@@ -203,7 +208,7 @@ async function loadEvent(id, force) {
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
     buildBouts(m);
     await Promise.all([refreshSched(m), refreshScores(m)]);
-    m.loaded = true; m.err = '';
+    m.loaded = true; m.loadedAt = Date.now(); m.err = '';
     if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
   } catch (e) { m.err = 'Could not reach FloWrestling. ' + e.message; }
   return m;
@@ -306,7 +311,7 @@ function soft() { // data refresh: redraw without losing place or the keyboard
 }
 
 // ---------------- Shell pieces ----------------
-const TABS = [['event', 'Event'], ['now', 'Now'], ['next', 'Up next'], ['brackets', 'Brackets'], ['scores', 'Scores']];
+const TABS = [['event', 'Event'], ['now', 'Now'], ['bouts', 'Bouts'], ['brackets', 'Brackets'], ['scores', 'Scores']];
 function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
@@ -342,7 +347,9 @@ function render(isSoft) {
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
-function draw(html, after) { $app.innerHTML = html; lastRender = Date.now(); after && after(); }
+function draw(html, after) { $app.innerHTML = html; lastRender = Date.now(); fitNames(); after && after(); }
+// Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
+function fitNames() { for (const el of $app.querySelectorAll('.bc .p .n[data-full]')) if (el.scrollWidth > el.clientWidth + 1) el.textContent = short(el.dataset.full); }
 
 // 0 · My events
 function home() {
@@ -761,9 +768,9 @@ async function eventRoute(id, page, rest, isSoft) {
   }
   if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   startPolling(id);
-  if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'now' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
+  if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'bouts' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
-  const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
+  const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
 
@@ -952,7 +959,91 @@ function nowFilterSheet(id, m) {
     <button class="btn" data-act="closesheet">Show bouts</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div>`;
 }
 
-// 11 · Up next
+// 11 · Bouts: the app's primary screen (Neil, 2026-12-08). Southern Slam card format: weight and round | the two wrestlers |
+// a status box (mat and bout number, when, how far off; or the result). Following = bouts with a followed team or wrestler on
+// either side; Everyone = every bout, with weight, mat and team filters. Coming up soonest first, then done, latest first.
+function feedLabel(m, b, top) { // an empty side: "#402 winner", with both teams' codes
+  const f = (m.feed[b.id] || []).find(x => !!x.top === !!top); if (!f) return null;
+  const a = f.b.top, c = f.b.bot;
+  if (a && c && !f.b.done) return { tbd: true, name: `${last(a.name)} or ${last(c.name)}`, code: '' }; // who it will be, before the bout is set
+  return { tbd: true, name: `#${f.b.n} ${f.how}`, code: '' };
+}
+function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; return `P${ls.periodNumber || 1}${ls.clocks?.main?.tick ? ' · ' + ls.clocks.main.tick : ''}`; }
+function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwise; the score with the winner's (or your) points first
+  const wt = (b.winType || '').toUpperCase(), rest = String(b.result || '').replace(/^\S+\s*/, '').trim();
+  const W = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null, L = W === b.top ? b.bot : b.top;
+  let t, u;
+  if (/^F(ALL)?$/.test(wt)) { t = 'Fall'; u = rest; }
+  else if (/FOR|FF|MFF/.test(wt)) { t = 'Forfeit'; u = ''; }
+  else if (/^(DQ|INJ|DEF|NC)$/.test(wt)) { t = WT[wt] || wt; u = rest; }
+  else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
+    t = sc || (WT[wt] || 'Final'); u = { DEC: 'Decision', D: 'Decision', MD: 'Major dec.', TF: 'Tech fall', SV: 'Sudden victory', TB: 'Tiebreaker', UTB: 'Ult. tiebreaker' }[wt] || ''; }
+  const cls = me ? (me.winner ? 'won' : 'lost') : '', head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
+  return `<span class="bst ${cls}"><span class="m">${head}</span><span class="t">${E(t)}</span><span class="u">${E(u || '')}</span></span>`;
+}
+function bcard(id, m, b, pos, mode) {
+  let sides = [b.top || feedLabel(m, b, true), b.bot || feedLabel(m, b, false)];
+  if (!mineSide(id, b.top) && mineSide(id, b.bot)) sides = [sides[1], sides[0]]; // your wrestler always on the top line
+  const row = s => { if (!s) return `<span class="p tbd"><span class="d"></span><span class="sd"></span><span class="n">To be decided</span><span class="c"></span></span>`;
+    const me = !s.tbd && mineSide(id, s), res = b.done && !s.tbd ? (s.winner ? ' w' : ' l') : '';
+    return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"`}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
+  let box;
+  if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => s && followsT(id, s.team)); box = doneBox(m, id, b, me); }
+  else { const e = etaFor(m, b, pos), mt = e.mat ? `${E(e.mat.toUpperCase())} · #${E(b.n)}` : `BOUT #${E(b.n)}`;
+    if (e.cls === 'live') box = `<span class="bst live"><span class="m">${mt}</span><span class="t">Now</span><span class="u">${E(liveBits(m, b, pos) || 'Wrestling')}</span></span>`;
+    else if (e.time === 'Up next') box = `<span class="bst deck"><span class="m">${mt}</span><span class="t">Any minute</span><span class="u">Up next</span></span>`;
+    else if (e.cls === 'soon') box = `<span class="bst soon"><span class="m">${mt}</span><span class="t">&lt;15 min</span><span class="u">Est. · ${e.n} ahead</span></span>`;
+    else { const win = !e.mat && /–/.test(e.time), lt = /later/i.test(e.time); box = `<span class="bst"><span class="m">${mt}</span><span class="t${win || lt ? ' sm' : ''}">${E(win ? e.time.replace(/\s?[AP]M/g, '') : e.time)}</span><span class="u">${E(e.mat ? e.n + ' ahead' : win ? (/PM/.test(e.time) ? 'PM' : 'AM') + ' · no mat' : e.sub)}</span></span>`; }
+    b._rank = e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
+  return `<a class="bc" href="#e/${id}/bout/${b.id}"><span class="bwt"><b>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
+}
+function shortRound(r) { // fits the 48 px weight box: Semi, C-Semi, Quarter, Final, 3rd, 5th, Cons, R1
+  const x = String(r || '').trim(), l = x.toLowerCase();
+  if (/^(1st|championship|final)/.test(l) || l === 'finals') return 'Final';
+  const pl = l.match(/^(\d+)(st|nd|rd|th)/); if (pl) return pl[1] + pl[2];
+  if (/cons.*semi/.test(l)) return 'C-Semi'; if (/cons.*quarter/.test(l)) return 'C-Qtr'; if (/semi/.test(l)) return 'Semi'; if (/quarter/.test(l)) return 'Quarter';
+  if (/^cons/.test(l)) return 'Cons'; const rn = l.match(/round\s*(\d+)|^r(\d+)/); if (rn) return 'R' + (rn[1] || rn[2]);
+  return x.slice(0, 7);
+}
+function boutsTab(id, m) {
+  const u = m.ui, f = fol(id), pos = position(m), has = f.teams.length || f.wrestlers.length;
+  const mode = u.bMode || (has ? 'following' : 'everyone');
+  const pass = b => !b.bye && (b.top || b.bot || !b.done) && (mode === 'everyone' || mineBout(id, b))
+    && (!u.bWt || String(b.wt) === String(u.bWt)) && (!u.bTeam || [b.top, b.bot].some(s => s && s.team === u.bTeam)) && (!u.bMat || pos[b.id]?.mat === u.bMat);
+  const all = m.bouts.filter(pass);
+  // Coming up: both wrestlers known, or one known and the other fed by an earlier bout
+  const upc = all.filter(b => !b.done && (b.top || b.bot || mode === 'everyone'));
+  const cards = upc.map(b => ({ b, h: bcard(id, m, b, pos, mode) }));
+  cards.sort((x, y) => x.b._rank - y.b._rank || x.b.num - y.b.num);
+  const done = all.filter(b => b.done && b.top && b.bot).sort((x, y) => (m.doneSeen[y.id] || 0) - (m.doneSeen[x.id] || 0) || y.num - x.num);
+  let wl = ''; if (mode === 'following') { let w = 0, l = 0; for (const b of done) for (const s of [b.top, b.bot]) if (mineSide(id, s)) s.winner ? w++ : l++; wl = `${E(f.teams.length === 1 && !f.wrestlers.length ? schoolName(f.teams[0]) : 'Followed')} ${w}–${l} · `; }
+  const nf = [u.bWt, u.bMat, u.bTeam].filter(Boolean).length;
+  const ctl = `<div class="bctl"><div class="btog"><button data-act="bmode" data-v="following" class="${mode === 'following' ? 'on' : ''}">★ Following</button><button data-act="bmode" data-v="everyone" class="${mode === 'everyone' ? 'on' : ''}">Everyone</button></div><button class="bflt" data-act="bfilter">Filter${nf ? `<span>${nf}</span>` : ''}</button></div>`
+    + (nf ? `<div class="bact">${u.bWt ? `<button data-act="bunf" data-v="bWt">${E(u.bWt)} ✕</button>` : ''}${u.bMat ? `<button data-act="bunf" data-v="bMat">${E(u.bMat)} ✕</button>` : ''}${u.bTeam ? `<button data-act="bunf" data-v="bTeam">${E(schoolName(u.bTeam))} ✕</button>` : ''}</div>` : '');
+  const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;
+  let body = ctl;
+  if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/teams">Pick who to follow</a></div>`;
+  else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b><div class="mut" style="margin-top:4px">Bouts appear here as soon as FloWrestling publishes the brackets.</div></div>`;
+  else {
+    body += `<div class="bsh"><b>Coming up</b><span>${cards.length} bout${cards.length === 1 ? '' : 's'} · soonest first</span></div>`
+      + (cards.length ? `<div class="blist">${cards.slice(0, capU).map(c => c.h).join('')}${cards.length > capU ? `<button class="bmore" data-act="bmore" data-v="bUpAll">Show all ${cards.length} ›</button>` : ''}</div>` : `<div class="card mut">Nothing still to wrestle${nf ? ' for this filter' : ''}.</div>`);
+    if (done.length) body += `<div class="bsh"><b>Done${mode === 'following' ? ' today' : ''}</b><span>${wl}${done.length} · latest first</span></div><div class="blist">${done.slice(0, capD).map(b => bcard(id, m, b, pos, mode)).join('')}${done.length > capD ? `<button class="bmore" data-act="bmore" data-v="bDoneAll">Show all ${done.length} ›</button>` : ''}</div>`;
+    const anyEta = cards.some(c => !c.b.done); if (anyEta) body += `<div class="mut" style="margin:10px 4px 0">Times are estimates from each mat’s pace today. Results and mats come from FloWrestling as they post.</div>`;
+  }
+  const live = isLiveDay(m) && m.sched.length;
+  return shell({ ev: m.info.title, title: 'Bouts', meta: `${live ? '<span class="ldot"></span>Live · ' : ''}updated ${m.schedAt ? ago(m.schedAt) : ago(m.loadedAt || Date.now())}${live ? ` · ${Object.keys(queue(m)).length} mat${Object.keys(queue(m)).length === 1 ? '' : 's'}` : ''}`, tabs: true, id, active: 'bouts', body });
+}
+function boutsFilterSheet(id, m) {
+  const u = m.ui, wts = [...new Set(m.bouts.map(b => b.wt))].sort((a, b) => parseFloat(a) - parseFloat(b)), mats = Object.keys(queue(m));
+  const fc = (l, on, act, v) => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${E(l)}</button>`;
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter bouts</h2>
+    <h3>Weight</h3><div class="fchips">${wts.map(w => fc(w, u.bWt === w, 'bwt', w)).join('')}</div>
+    ${mats.length ? `<h3>Mat</h3><div class="fchips">${mats.map(x => fc(x, u.bMat === x, 'bmat', x)).join('')}</div>` : ''}
+    <h3>Team</h3><div class="fchips">${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.bTeam === t.name, 'bteam', t.name)).join('')}</div>
+    <button class="btn" data-act="closesheet">Show bouts</button><button class="skip" data-act="bclear">Clear filters</button></div></div>`;
+}
+
+// 11b · Up next (kept, no longer a tab)
 function nextTab(id, m) {
   const f = fol(id), pos = position(m);
   const keys = new Set(f.wrestlers.map(w => w.key));
@@ -1050,7 +1141,7 @@ function boutPage(id, m, rest) {
     <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
     <div id="flolinks" class="mut" style="margin-top:14px"></div>`;
   setTimeout(() => floLinks(id, b), 0);
-  return shell({ ev: m.info.title, title: 'Matchup', meta: 'Read live from FloWrestling', back: [history.length > 1 ? 'back' : `e/${id}/now`, 'Back'], tabs: true, id, active: 'next', body });
+  return shell({ ev: m.info.title, title: 'Matchup', meta: 'Read live from FloWrestling', back: [history.length > 1 ? 'back' : `e/${id}/now`, 'Back'], tabs: true, id, active: 'bouts', body });
 }
 async function floLinks(id, b) { // Flo profile links for earlier seasons, from Flo's bout detail
   try { const d = await FLO.boutDetail(id, b.id); const urls = []; (function w(o) { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (typeof v === 'string' && /flowrestling\.org\/(people|athletes|wrestlers|profile)/i.test(v)) urls.push(v); else w(v); } })(d);
@@ -1137,7 +1228,7 @@ document.addEventListener('click', async e => {
     case 'finderwt': m.ui.finderWt = v || null; return render();
     case 'pickw': { const p = entrants(m).find(x => x.key === v) || fol(id).wrestlers.find(x => x.key === v); if (p) toggleW(id, p); return soft(); }
     case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler, wrestlers: f.noWrestler ? f.wrestlers : [] }); return render(); }
-    case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'now' : 'event'}`);
+    case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`);
     case 'followteam': toggleT(id, v); return soft();
     case 'followw': { const p = entrantOf(m, v) || { key: v, name: v.split('|')[0], team: v.split('|')[1] }; toggleW(id, p); return soft(); }
     case 'nowmode': m.ui.nowMode = v; if (v === 'all') { m.ui.fTeam = m.ui.fWt = m.ui.fMat = null; } if (sheetOpen) { closeSheet(); openSheet(nowFilterSheet(id, m)); } return soft();
@@ -1147,6 +1238,12 @@ document.addEventListener('click', async e => {
     case 'fmat': m.ui.fMat = m.ui.fMat === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
     case 'clearfilters': m.ui.fTeam = m.ui.fWt = m.ui.fMat = null; m.ui.nowMode = 'all'; closeSheet(); return render();
     case 'expand': m.ui.expand = m.ui.expand === v ? null : v; return soft();
+    case 'bmode': m.ui.bMode = v; return soft();
+    case 'bfilter': return openSheet(boutsFilterSheet(id, m));
+    case 'bwt': case 'bmat': case 'bteam': { const k = { bwt: 'bWt', bmat: 'bMat', bteam: 'bTeam' }[act]; m.ui[k] = m.ui[k] === v ? null : v; closeSheet(); openSheet(boutsFilterSheet(id, m)); return soft(); }
+    case 'bunf': m.ui[v] = null; return soft();
+    case 'bclear': m.ui.bWt = m.ui.bMat = m.ui.bTeam = null; closeSheet(); return soft();
+    case 'bmore': m.ui[v] = !m.ui[v]; return soft();
     case 'div': m.ui.div = v; return render();
     case 'scoregroup': m.ui.scoreGroup = v; return render();
     case 'share': LOG('opened share'); return openSheet(shareSheet(id));

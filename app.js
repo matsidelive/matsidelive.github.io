@@ -1014,9 +1014,10 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   const wt = (b.winType || '').toUpperCase(), rest = String(b.result || '').replace(/^\S+\s*/, '').trim();
   const W = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null, L = W === b.top ? b.bot : b.top;
   let t, u;
-  if (/^F(ALL)?$/.test(wt)) { t = 'Fall'; u = rest; }
-  else if (/FOR|FF|MFF/.test(wt)) { t = 'Forfeit'; u = ''; }
-  else if (/^(DQ|INJ|DEF|NC)$/.test(wt)) { t = WT[wt] || wt; u = rest; }
+  if (/^F(ALL)?$/.test(wt)) { t = { html: mcSpan(m, b, W, 'Fall') }; u = rest; } // the result word in the winner's mat color
+  else if (/FOR|FF|MFF/.test(wt)) { t = { html: mcSpan(m, b, W, 'Forfeit') }; u = ''; }
+  else if (/^(DQ|INJ|DEF)$/.test(wt)) { t = { html: mcSpan(m, b, W, WT[wt] || wt) }; u = rest; }
+  else if (wt === 'NC') { t = WT[wt] || wt; u = rest; }
   else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
     if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}–${mcSpan(m, b, o, o.score)}` };
     t = t || sc || (WT[wt] || 'Final'); u = { DEC: 'Decision', D: 'Decision', MD: 'Major dec.', TF: 'Tech fall', SV: 'Sudden victory', TB: 'Tiebreaker', UTB: 'Ult. tiebreaker' }[wt] || ''; }
@@ -1024,8 +1025,7 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   return `<span class="bst ${cls}"><span class="m">${head}</span><span class="t">${t && t.html ? t.html : E(t)}</span><span class="u">${E(u || '')}</span></span>`;
 }
 function bcard(id, m, b, pos, mode) {
-  let sides = [b.top || feedLabel(m, b, true), b.bot || feedLabel(m, b, false)];
-  if (!mineSide(id, b.top) && mineSide(id, b.bot)) sides = [sides[1], sides[0]]; // your wrestler always on the top line
+  const sides = [b.top || feedLabel(m, b, true), b.bot || feedLabel(m, b, false)]; // Flo's bracket order, never re-ordered (Neil, 2026-12-08: "Keep the cards in the order that Flo has them")
   const row = s => { if (!s) return `<span class="p tbd"><span class="d"></span><span class="sd"></span><span class="n">To be decided</span><span class="c"></span></span>`;
     const me = !s.tbd && mineSide(id, s), res = b.done && !s.tbd ? (s.winner ? ' w' : ' l') : '';
     const mc = s.tbd ? '' : matCol(m, b, s);

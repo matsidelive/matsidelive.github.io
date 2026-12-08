@@ -333,7 +333,7 @@ function stopPolling() { if (pollId) { clearInterval(model(pollId).timer); FLO.u
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pollId) { const m = model(pollId); refreshSched(m).then(soft); } });
 
 // ---------------- Following ----------------
-function fol(id) { return Store.ev(id) || { teams: [], wrestlers: [] }; }
+function fol(id) { const f = Store.ev(id) || { teams: [], wrestlers: [] }; for (const w of f.wrestlers || []) if (w.color && !WCOLORS.some(x => x[1] === w.color)) w.color = ''; return f; } // retired colors (red, yellow, green) show as standard
 // One wrestler can be entered in several age groups (HS and MS, 12U and 14U…), sometimes spelled differently: Flo's personId links them
 function pidOf(m, k) {
   if (!m.pidMap || m.pidN !== m.people.length) { m.pidMap = {}; m.pidN = m.people.length; for (const p of m.people) if (p.personId) m.pidMap[key(`${p.firstName} ${p.lastName}`.trim(), p.teamName)] = p.personId; }
@@ -344,9 +344,10 @@ function followsW(id, k) {
   const m = M[id], pid = m && pidOf(m, k); return !!pid && ws.some(w => pidOf(m, w.key) === pid);
 }
 // Wrestler colors (Neil, 2026-12-08): each followed wrestler can have his own color in the lineups; '' = the app's standard blue
-const WCOLORS = [['Orange', '#fb923c'], ['Red', '#f87171'], ['Yellow', '#facc15'], ['Green', '#4ade80'], ['Teal', '#2dd4bf'], ['Purple', '#c084fc'], ['Pink', '#f472b6'], ['White', '#f8fafc']];
+// no red, green or yellow (Neil, 2026-12-08): red and green are mat colors, yellow is live; nothing near the standard blue
+const WCOLORS = [['Orange', '#fb923c'], ['Peach', '#fed7aa'], ['Tan', '#d6a77a'], ['Pink', '#f472b6'], ['Fuchsia', '#e879f9'], ['Purple', '#c084fc'], ['Lavender', '#ddd6fe'], ['Indigo', '#818cf8'], ['Cyan', '#22d3ee'], ['White', '#f8fafc']];
 function folW(id, k) { const ws = fol(id).wrestlers, x = ws.find(w => w.key === k); if (x) return x; const m = M[id], pid = m && pidOf(m, k); return pid ? ws.find(w => pidOf(m, w.key) === pid) : null; }
-function wColor(id, k) { return (k && folW(id, k)?.color) || ''; }
+function wColor(id, k) { const c = (k && folW(id, k)?.color) || ''; return WCOLORS.some(x => x[1] === c) ? c : ''; } // a color no longer offered (red, yellow, green) falls back to standard
 const cst = (id, k) => { const c = wColor(id, k); return c ? ` style="color:${c}"` : ''; };
 function colorSheet(id, k) {
   const w = folW(id, k); if (!w) return '';

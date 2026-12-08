@@ -956,10 +956,11 @@ function nowTab(id, m) {
   const mats = Object.keys(q);
   const hasFollow = f.teams.length || f.wrestlers.length;
   const ch = (l, on, act, v = '') => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
-  const chips = `<div class="fchips">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${ch(E(folChip(id, u.fFol)) + ' ▾', u.nowMode === 'following', 'nowfilter')}${ch((u.fTeam ? E(schoolName(u.fTeam)) : 'Team') + ' ▾', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + ' ▾', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + ' ▾', !!u.fMat, 'nowfilter')}</div>`;
+  const chips = `<div class="fchips one">${ch('All', u.nowMode === 'all' && !u.fTeam && !u.fWt && !u.fMat, 'nowmode', 'all')}${ch(E(folChip(id, u.fFol)) + '', u.nowMode === 'following', 'nowfilter')}${ch((u.fWr?.length ? (u.fWr.length === 1 ? E(lastFirst(m, u.fWr[0]).split(',')[0]) : `${u.fWr.length} wrestlers`) : 'Wrestler') + '', !!u.fWr?.length, 'wrsheet')}${ch((u.fTeam ? E(schoolName(u.fTeam)) : 'Team') + '', !!u.fTeam, 'nowfilter')}${ch((u.fWt || 'Weight') + '', !!u.fWt, 'nowfilter')}${ch((u.fMat || 'Mat') + '', !!u.fMat, 'nowfilter')}</div>`;
   const keep = x => { const b = boutForActivity(m, x); const d = x.detail || {};
     const sides = b ? [b.top, b.bot] : [d.topEventParticipant, d.bottomEventParticipant].map(p => p && { team: p.team?.name, key: key(`${p.firstName} ${p.lastName}`, p.team?.name) });
     if (u.nowMode === 'following' && !sides.some(s => folPick(id, u.fFol, s))) return false;
+    if (u.fWr?.length && !sides.some(s => s && wrPick(m, u.fWr, s.key))) return false;
     if (u.fTeam && !sides.some(s => s && s.team === u.fTeam)) return false;
     if (u.fWt && String(b?.wt || d.weightClassName) !== String(u.fWt)) return false;
     return true; };
@@ -983,22 +984,37 @@ function nowTab(id, m) {
   } else {
     // Every mat of the event always has a card (Neil, 2026-12-08). With a filter, mats with a matching bout move to the top and their
     // collapsed card is the next matching bout; the rest stay, greyed, still showing what's on them now.
-    const filt = u.nowMode === 'following' || u.fTeam || u.fWt || u.fMat;
-    const what = [u.nowMode === 'following' ? (u.fFol ? folItems(id).filter(([v]) => u.fFol.includes(v)).map(([, n]) => n.split(' ')[0]).join(' + ') : 'who you follow') : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
+    const filt = u.nowMode === 'following' || u.fWr?.length || u.fTeam || u.fWt || u.fMat;
+    const what = [u.nowMode === 'following' ? (u.fFol ? folItems(id).filter(([v]) => u.fFol.includes(v)).map(([, n]) => n.split(' ')[0]).join(' + ') : 'who you follow') : '', u.fWr?.length ? u.fWr.map(k => lastFirst(m, k).split(',')[0]).join(' + ') : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
     if (u.nowMode === 'following' && !hasFollow) body += `<div class="mut" style="margin:2px 4px 8px">You're not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</div>`;
+    // "to go" read as everything left; a mat only holds the bouts assigned to it, so say "assigned" and count the rest (Neil, 2026-12-08)
+    const onMat = new Set(); for (const l of Object.values(q)) for (const x of l) { const b = boutForActivity(m, x); if (b) onMat.add(b.id); }
+    const unas = m.bouts.filter(b => !b.done && !b.bye && !onMat.has(b.id)).length;
+    if (unas) body += `<div class="mut" style="margin:0 4px 6px">${unas} bout${unas === 1 ? '' : 's'} not on a mat yet: see Bouts for estimated times.</div>`;
     const names = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {})])].sort((a, b) => (parseInt(a.replace(/\D/g, '')) || 0) - (parseInt(b.replace(/\D/g, '')) || 0) || a.localeCompare(b));
-    const mk = mat => { const all = q[mat] || []; const hit = all.map((x, i) => [x, i]).filter(([x]) => (!u.fMat || u.fMat === mat) && (!(u.nowMode === 'following' || u.fTeam || u.fWt) || keep(x))); return { mat, all, hit, ok: !filt || hit.length > 0 }; };
+    const mk = mat => { const all = q[mat] || []; const hit = all.map((x, i) => [x, i]).filter(([x]) => (!u.fMat || u.fMat === mat) && (!(u.nowMode === 'following' || u.fWr?.length || u.fTeam || u.fWt) || keep(x))); return { mat, all, hit, ok: !filt || hit.length > 0 }; };
     const list = names.map(mk); list.sort((a, b) => (b.ok - a.ok)); // stable: matching mats first, mat order kept within each group
     for (const { mat, all, hit, ok } of list) {
       const open = u.expand === mat, live = all[0]?.activityStatus === 'live';
       const rows = ok && filt ? hit : all.map((x, i) => [x, i]);
-      const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} for ${E(what)} · ${all.length} to go` : filt ? `None for ${E(what)} · ${all.length} to go` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} to go`;
+      const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} for ${E(what)} · ${all.length} assigned` : filt ? `None for ${E(what)} · ${all.length} assigned` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} assigned`;
       body += `<div class="mgrp${ok ? '' : ' off'}"><div class="bsh mh"><b>${E(mat)}</b><span>${sub}</span>${rows.length > 1 ? `<button class="mexp${open ? ' on' : ''}" data-act="expand" data-v="${E(mat)}" aria-label="${open ? 'Hide' : 'Show'} upcoming on ${E(mat)}"><i>▾</i></button>` : ''}</div>${rows.length ? `<div class="blist">${(open ? rows : rows.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}</div>` : ''}</div>`; // a small expand icon, not a full line (Neil, 2026-12-08)
     }
   }
-  const wait = m.sched.filter(a => !a.activity.area?.name).length;
-  if (wait) body += `<div class="mut">${wait} more bouts waiting for a mat.</div>`;
   return shell({ ev: m.info.title, title: 'Mats', meta: `Updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
+}
+// Mats Wrestler filter (Neil, 2026-12-08: "same as following but just the full wrestler list sorted last name, first name"): pick any number
+function lastFirst(m, k) { const p = m.people.find(p => key(`${p.firstName} ${p.lastName}`.trim(), p.teamName) === k); if (p) return `${p.lastName}, ${p.firstName}`.trim();
+  const e = entrants(m).find(x => x.key === k), n = (e?.name || k.split('|')[0]).trim().split(/\s+/); return n.length > 1 ? `${n.slice(-1)[0]}, ${n.slice(0, -1).join(' ')}` : n[0]; }
+function wrPick(m, sel, k) { if (sel.includes(k)) return true; const pid = pidOf(m, k); return !!pid && sel.some(x => pidOf(m, x) === pid); }
+function wrSheet(id, m) {
+  const sel = m.ui.fWr || [], seen = new Set();
+  const list = entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; })
+    .sort((a, b) => a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Wrestlers</h2>
+    <input id="mwq" class="inp" placeholder="🔍 Search ${list.length} wrestlers" autocomplete="off">
+    <div class="wrl">${list.map(e => `<button class="wrr${wrPick(m, sel, e.key) ? ' on' : ''}" data-act="fwr" data-v="${E(e.key)}" data-k="${E(e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase())}"><b>${E(e.lf)}</b><span>${E(e.code || '')}${e.wt ? ' · ' + E(e.wt) : ''}</span><i>✓</i></button>`).join('')}</div>
+    <button class="btn" data-act="closesheet">Show bouts</button><button class="skip" data-act="clearwr">Clear wrestlers</button></div></div>`;
 }
 function nowFilterSheet(id, m) {
   const u = m.ui, q = queue(m);
@@ -1314,15 +1330,18 @@ document.addEventListener('click', async e => {
     case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`);
     case 'followteam': toggleT(id, v); return soft();
     case 'followw': { const p = entrantOf(m, v) || { key: v, name: v.split('|')[0], team: v.split('|')[1] }; toggleW(id, p); return soft(); }
-    case 'nowmode': m.ui.nowMode = v; if (v === 'all') { m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = null; } if (sheetOpen) { closeSheet(); openSheet(nowFilterSheet(id, m)); } return soft();
+    case 'nowmode': m.ui.nowMode = v; if (v === 'all') { m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = m.ui.fWr = null; } if (sheetOpen) { closeSheet(); openSheet(nowFilterSheet(id, m)); } return soft();
     case 'nowfilter': return openSheet(nowFilterSheet(id, m));
     case 'ffol': { const u = m.ui; if (v === '*') { const on = u.nowMode === 'following' && !u.fFol; u.fFol = null; u.nowMode = on ? 'all' : 'following'; }
       else { let l = u.nowMode === 'following' && u.fFol ? [...u.fFol] : []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (l.length) { u.fFol = l; u.nowMode = 'following'; } else { u.fFol = null; u.nowMode = 'all'; } }
       closeSheet(); openSheet(nowFilterSheet(id, m)); return soft(); }
+    case 'wrsheet': return openSheet(wrSheet(id, m));
+    case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
+    case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
     case 'fteam': m.ui.fTeam = m.ui.fTeam === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
     case 'fwt': m.ui.fWt = m.ui.fWt === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
     case 'fmat': m.ui.fMat = m.ui.fMat === v ? null : v; closeSheet(); openSheet(nowFilterSheet(id, m)); return;
-    case 'clearfilters': m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = null; m.ui.nowMode = 'all'; closeSheet(); return render();
+    case 'clearfilters': m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = m.ui.fWr = null; m.ui.nowMode = 'all'; closeSheet(); return render();
     case 'expand': m.ui.expand = m.ui.expand === v ? null : v; return soft();
     case 'bmode': m.ui.bMode = v; return soft();
     case 'bfilter': return openSheet(boutsFilterSheet(id, m));
@@ -1359,6 +1378,7 @@ document.addEventListener('input', e => {
     document.querySelectorAll('.teams:not(.mine) [data-act=pickteam]').forEach(b => { const on = !q || b.dataset.k.includes(q); b.hidden = !on; n += on; });
     const t = document.getElementById('tnone'); if (t) { t.hidden = n > 0; t.textContent = `No team matches “${e.target.value}”.`; } return;
   }
+  if (e.target.id === 'mwq') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.wrl .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
   if (e.target.id === 'wq') { const r = route(), m = model(r[1]); m.ui.q = e.target.value; const pos = e.target.selectionStart; draw(wrestlersStep(r[1], m)); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }
 });

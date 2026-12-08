@@ -203,12 +203,12 @@ const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[M
 function matPace(m, mat) { // minutes a bout on this mat, and whether it was measured
   if (REPLAY) { const k = parseInt(String(mat).replace(/\D/g, '')) || 1; return { min: [5.4, 6.2, 5.8, 6.6][(k - 1) % 4], measured: true }; } // replay: sample paces so the times can be seen
   // Southern Slam method (Davie app, 2026-12-05; replay: average miss 7.7 -> 6.7 min): start-to-start gaps on each mat over the last
-  // 3 hours, capped at 20 min; once there are 6, each mat = its own average blended with the gym's average weighted like 30 bouts,
+  // 3 hours, capped at 20 min; once there are 3, each mat = its own average blended with the gym's average weighted like 30 bouts,
   // kept between 3 and 15 min. Starts come from the Mac (seen all day) when reading through it, else from this phone while open.
   const now = Date.now(), src = m.macPace?.starts || paceStore(m).starts;
   const gaps = st => { const L = (st || []).filter(t => now - t < 3 * 36e5).sort((a, b) => a - b); return L.slice(1).map((x, i) => Math.min(20, (x - L[i]) / 6e4)).filter(g => g > 0.5); };
   const all = Object.values(src).flatMap(gaps);
-  if (all.length < 6) return { min: DEF_PACE, measured: false };
+  if (all.length < 3) return { min: DEF_PACE, measured: false }; // 3 gaps, not 6 (replay 2026-12-08, Glynn MS: average miss 9.9 -> 7.3 min; Braids MS unchanged)
   const gym = all.reduce((a, b) => a + b, 0) / all.length, own = gaps(src[mat]);
   return { min: Math.min(15, Math.max(3, (own.reduce((a, b) => a + b, 0) + 30 * gym) / (own.length + 30))), measured: true };
 }

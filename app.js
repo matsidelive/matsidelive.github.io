@@ -184,7 +184,7 @@ const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 // (a bout start = a new bout showing live on that mat), median of the last 6, kept per event on the phone. Shown as:
 // Wrestling now / Up next / Est. <15 min / ~10:42 AM (n ahead); no mat yet: a half-hour range. Before a mat has 3 starts
 // the event-wide pace is used, then 6 min a bout, marked "rough".
-const DEF_PACE = 6;
+const DEF_PACE = 6.5; // before any pace is measured: the Davie app's rules figure (6 min bout + turnaround)
 function paceStore(m) { if (!m.pace) { try { m.pace = JSON.parse(localStorage.getItem('msl_pace_' + m.id) || '{}'); } catch (e) { m.pace = {}; } m.pace.starts = m.pace.starts || {}; m.pace.on = m.pace.on || {}; } return m.pace; }
 function notePace(m) {
   const P = paceStore(m), t = Date.now();
@@ -195,10 +195,15 @@ function notePace(m) {
 const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 function matPace(m, mat) { // minutes a bout on this mat, and whether it was measured
   if (REPLAY) { const k = parseInt(String(mat).replace(/\D/g, '')) || 1; return { min: [5.4, 6.2, 5.8, 6.6][(k - 1) % 4], measured: true }; } // replay: sample paces so the times can be seen
-  const P = paceStore(m), gaps = st => st.slice(1).map((x, i) => (x - st[i]) / 6e4).filter(g => g > 1 && g < 20);
-  const own = gaps(P.starts[mat] || []).slice(-6); if (own.length >= 2) return { min: med(own), measured: true };
-  const all = Object.values(P.starts).flatMap(gaps).slice(-12); if (all.length >= 3) return { min: med(all), measured: true };
-  return { min: DEF_PACE, measured: false };
+  // Southern Slam method (Davie app, 2026-12-05; replay: average miss 7.7 -> 6.7 min): start-to-start gaps on each mat over the last
+  // 3 hours, capped at 20 min; once there are 6, each mat = its own average blended with the gym's average weighted like 30 bouts,
+  // kept between 3 and 15 min. Starts come from the Mac (seen all day) when reading through it, else from this phone while open.
+  const now = Date.now(), src = m.macPace?.starts || paceStore(m).starts;
+  const gaps = st => { const L = (st || []).filter(t => now - t < 3 * 36e5).sort((a, b) => a - b); return L.slice(1).map((x, i) => Math.min(20, (x - L[i]) / 6e4)).filter(g => g > 0.5); };
+  const all = Object.values(src).flatMap(gaps);
+  if (all.length < 6) return { min: DEF_PACE, measured: false };
+  const gym = all.reduce((a, b) => a + b, 0) / all.length, own = gaps(src[mat]);
+  return { min: Math.min(15, Math.max(3, (own.reduce((a, b) => a + b, 0) + 30 * gym) / (own.length + 30))), measured: true };
 }
 const clockT = (m, t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: m.info?.tz || undefined });
 function etaFor(m, b, pos) {
@@ -207,8 +212,9 @@ function etaFor(m, b, pos) {
     if (p.act.activityStatus === 'live') return { mat: p.mat, time: 'Wrestling now', sub: 'ON THE MAT', cls: 'live', n: 0 };
     const n = p.i, pc = matPace(m, p.mat);
     if (n <= 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n };
-    const P = paceStore(m), liveFor = REPLAY ? (m.demoLive || 2) : P.since?.[p.mat] ? (now - P.since[p.mat]) / 6e4 : 0;
-    const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min * 0.8));
+    const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
+    const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
+    const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
     if (mins < 15) return { mat: p.mat, time: 'Est. <15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc };
     return { mat: p.mat, time: '~' + clockT(m, now + mins * 6e4), sub: `${n} AHEAD`, n, pc, mins };
   }
@@ -252,6 +258,7 @@ async function refreshSched(m) {
   try {
     const before = new Set(m.sched.map(a => a.activity.id));
     m.sched = REPLAY ? await replaySchedule(m) : await FLO.schedule(m.id);
+    if (!REPLAY) m.macPace = await FLO.pace(m.id);
     m.schedAt = Date.now();
     notePace(m); harvestColors(m);
     if (!REPLAY) { // bouts that left the queue have finished: re-read their brackets

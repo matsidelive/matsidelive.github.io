@@ -201,6 +201,8 @@ const FLO = (() => {
         detail: { ...d, bracketId: d.bracketId ?? d.bracketOfpId ?? x.bracketOfpId, roundName: d.roundName ?? d.round, liveState: ls } } };
     });
   }
+  // when each bout went live on each mat, measured by the Mac all day (null when not reading through the Mac)
+  async function pace(id) { return viaMac ? fbGet(id, 'pace').catch(() => null) : null; }
   async function schedule(id) { if (viaMac) return macSchedule(id); return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
   async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
   async function teamScores(id) {
@@ -225,5 +227,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { SRC, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { SRC, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

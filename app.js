@@ -617,14 +617,11 @@ function addScreen() {
     list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
       <h3>${r.length} upcoming tournament${r.length === 1 ? '' : 's'} · soonest first</h3>` +
       r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
-      (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and duals aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link.</div>`);
+      (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and duals aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
   }
-  const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Search events by name" value="${E(SR.q)}" autocomplete="off"></form>
+  const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
-    ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type the tournament’s name, a host school or a town.</div>`}
-    <div class="orline"><span>or</span></div>
-    <form data-act="paste"><input id="pid" class="inp" style="font-size:15px" placeholder="Paste a Flo link or event ID" autocomplete="off" inputmode="url"></form>
-    <div id="perr" class="mut" style="margin-top:6px"></div>`;
+    ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type the tournament’s name, a host school or a town, or paste its Flo link or event number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
   return shell({ title: 'Add an event', meta: 'Step 1 of 3 · find your tournament', back: ['home', 'My events'], body });
 }
 async function doSearch(q) {

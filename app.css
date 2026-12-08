@@ -297,3 +297,12 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 /* picked filter: blue outline + soft blue tint, light-blue text, blue ✕ badge (Neil, 2026-12-08, picked style B over solid blue) */
 .fchips .fc.on,.fchips.one .fc.on,.sheet .fchips .fc.on{background:rgba(59,130,246,.16);border:1.5px solid var(--accent);color:#93c5fd}
 .sheet .fchips[class*=fg] .fc.on i,.sheet .fg6 .fc.on i{background:var(--accent);color:#fff}
+/* filters line: picks as chips until the row runs out, +N ▾ for the rest, Clear on the right (Neil, 2026-12-08) */
+.fset.fin{padding:6px 8px 6px 11px}.finr{display:flex;align-items:center;gap:6px;min-width:0}
+.finl{flex:none;color:var(--t2);font-size:12px;font-weight:700}
+.finc{flex:1 1 auto;min-width:0;display:flex;gap:6px;overflow:hidden;flex-wrap:nowrap}.finc>[hidden]{display:none}
+.fset.fin.on .finc{flex-wrap:wrap}.fset.fin.on .finr{align-items:flex-start}
+.finc .fx{flex:none;padding:5px 9px;font-size:12px;background:var(--chip);border-color:var(--border);color:var(--t1);white-space:nowrap}.finc .fx i{font-size:11px;color:var(--t2)}.finc .fx.na{opacity:.45}
+.finm{flex:none;background:none;border:0;color:var(--lblue);font-size:12px;font-weight:700;padding:5px 4px;white-space:nowrap}.finm[hidden]{display:none}
+.finx{flex:none;background:none;border:0;color:var(--lblue);font-size:12.5px;font-weight:700;padding:5px 2px 5px 6px}
+.finn{color:var(--t3);font-size:11px;font-weight:600;padding:4px 0 0}

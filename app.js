@@ -448,10 +448,19 @@ function render(isSoft) {
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
-function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); $app.innerHTML = html; lastRender = Date.now(); fitNames(); chipView(sx); after && after(); }
+function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); $app.innerHTML = html; lastRender = Date.now(); fitNames(); fitSets(); chipView(sx); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
+function fitSets() { // hide the picks that don't fit on the filters line and count them on +N ▾
+  for (const f of $app.querySelectorAll('.fset.fin')) {
+    const c = f.querySelector('.finc'), mb = f.querySelector('.finm'), xs = [...c.children];
+    xs.forEach(x => x.hidden = false); mb.hidden = true;
+    if (f.classList.contains('on')) { mb.hidden = false; mb.textContent = 'Less ▴'; continue; }
+    let n = 0;
+    for (let i = xs.length - 1; i > 0 && c.scrollWidth > c.clientWidth + 1; i--) { xs[i].hidden = true; n++; mb.hidden = false; mb.textContent = `+${n} ▾`; }
+  }
+}
 function fitNames() { for (const el of $app.querySelectorAll('.bc .p .n[data-full]')) if (el.scrollWidth > el.clientWidth + 1) el.textContent = short(el.dataset.full); }
 
 // 0 · My events
@@ -1045,7 +1054,8 @@ function filterBar(id, m, tab) {
   if (u.fTeam) set.push([schoolName(u.fTeam), 'team', 'team']); if (u.fDiv) set.push([u.fDiv, 'div', 'div']); if (u.fWt) set.push([String(u.fWt), 'wt', 'wt']); if (u.fMat) set.push([u.fMat, 'mat', 'mat']);
   const unused = set.filter(x => !use.includes(x[2])).length;
   const note = !set.length ? '' : !use ? 'not used on this screen' : unused ? `${unused} not used here` : '';
-  const setBar = set.length ? `<div class="fset${u.fsOpen ? ' on' : ''}"><button class="fsh" data-act="fsopen"><span>${set.length} filter${set.length === 1 ? '' : 's'} set${u.fsOpen ? '' : ': ' + E(set.map(x => x[0]).join(', '))}${note ? ` <em>· ${note}</em>` : ''}</span><i>▾</i></button>${u.fsOpen ? `<div class="fsl">${set.map(([l, v, k]) => `<button class="fx${use.includes(k) ? '' : ' na'}" data-act="rmf" data-v="${E(v)}">${E(l)}<i>✕</i></button>`).join('')}<button class="fx clr" data-act="clearfilters">Clear all</button></div>` : ''}</div>` : '';
+  // filters line: each pick shown as a chip with ✕ until the row runs out, then +N ▾ opens the full list; Clear on the right (Neil, 2026-12-08: "showing the filters until the space runs out so you dont have to expand … expand is still available")
+  const setBar = set.length ? `<div class="fset fin${u.fsOpen ? ' on' : ''}"><div class="finr"><span class="finl">Filters:</span><div class="finc">${set.map(([l, v, k]) => `<button class="fx${use.includes(k) ? '' : ' na'}" data-act="rmf" data-v="${E(v)}">${E(l)}<i>✕</i></button>`).join('')}</div><button class="finm" data-act="fsopen" hidden></button><button class="finx" data-act="clearfilters">Clear</button></div>${note ? `<div class="finn">${note}</div>` : ''}</div>` : '';
   return chips + setBar;
 }
 function fPass(id, m, b, pos) { // a bout against the shared filter; Following and Wrestler picks add together, the rest narrow
@@ -1547,3 +1557,4 @@ async function freshCheck() {
   render();
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();
+window.addEventListener('resize', () => fitSets());

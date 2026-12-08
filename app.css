@@ -307,3 +307,10 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .finx{flex:none;background:none;border:0;color:var(--lblue);font-size:12.5px;font-weight:700;padding:5px 2px 5px 6px}
 .finn{color:var(--t3);font-size:11px;font-weight:600;padding:4px 0 0}
 @media (max-width:385px){.fchips.one{gap:2px}.fchips.one .fc{padding:6px 3px}} /* "Division" is longer than "Age": keep the 7 chips on one row on small phones */
+/* bigger logo on every screen and a My events tab at the left of the tab bar (Neil, 2026-12-08: "the logo could be bigger on all pages. probally need to add an icon at the bottom to get to My Events"; draft) */
+:root{--lw:84px}
+.evh .hlogo{width:var(--lw)}
+.top.evh{padding-left:max(calc(var(--lw) + 12px),env(safe-area-inset-left,0px));padding-right:max(calc(var(--lw) + 12px),env(safe-area-inset-right,0px))}
+.evh .evb{margin-left:calc(-1 * (var(--lw) + 12px) + max(18px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * (var(--lw) + 12px) + max(18px,env(safe-area-inset-right,0px)))}
+.tab{min-width:0;flex:1 1 0}.tab.home{border-right:1px solid var(--line)}
+.logo.sm{width:168px}

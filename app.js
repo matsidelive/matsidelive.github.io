@@ -502,7 +502,7 @@ function render(isSoft) {
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
-function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); $app.innerHTML = html; lastRender = Date.now(); fitNames(); fitSets(); chipView(sx); after && after(); }
+function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, r.scrollLeft])); $app.innerHTML = html; $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); r.scrollLeft = r.dataset.k in bx ? bx[r.dataset.k] : c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); lastRender = Date.now(); fitNames(); fitSets(); chipView(sx); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1392,6 +1392,88 @@ function bracketsTab(id, m) {
   return shell({ ev: m.info.title, title: 'Brackets', meta: `${brs.length === d.brackets.length ? d.brackets.length : brs.length + ' of ' + d.brackets.length} weights · tap one for every bout`, tabs: true, id, active: 'brackets', body: fb + seg + (rows || '<div class="card mut">No weights match these filters.</div>') });
 }
 // 13 · One weight
+// Drawn brackets (Neil, 2026-12-08: "The brackets tab needs to show drawn brackets like we did with the Davie app"; draft): the Davie
+// layout — championship to the right, consolation mirrored to its left so swiping left runs down to 3rd place, the page opening on the
+// championship side. Built from Flo's own links (winnerTo / loserTo), not from names.
+function brTrees(m, brId) {
+  const B = m.bouts.filter(b => b.bracketId === brId), by = Object.fromEntries(B.map(b => [b.id, b]));
+  const isCons = b => /^consolation|3rd|third/i.test(b.round || '') || b.place === 3;
+  const fin = B.find(b => b.place === 1 || b.round === 'Final');
+  const third = B.find(b => b.place === 3 || /^3rd/i.test(b.placementLabel || '') || /^3rd/i.test(b.round || ''));
+  const kid = (b, top, cons) => { const f = (m.feed[b.id] || []).find(x => !!x.top === !!top && x.how === 'winner' && by[x.b.id] && !!isCons(x.b) === cons); return f ? f.b : null; };
+  const tree = (b, cons, seen = new Set()) => { if (!b || seen.has(b.id)) return null; seen.add(b.id); return { b, kids: [kid(b, true, cons), kid(b, false, cons)].map(k => k && tree(k, cons, seen)) }; };
+  const used = new Set(); const mark = t => { if (!t) return; used.add(t.b.id); t.kids.forEach(mark); };
+  const C = tree(fin, false), K = tree(third, true); mark(C); mark(K);
+  const other = B.filter(b => !used.has(b.id) && b.place && b.place > 3).sort((a, b) => a.place - b.place).map(b => ({ b, kids: [null, null] }));
+  return { C, K, other };
+}
+const brMeasure = (() => { let cx; return (txt, font) => { cx = cx || document.createElement('canvas').getContext('2d'); cx.font = font; return cx.measureText(txt).width; }; })();
+function brLabel(m, b, pos) {
+  if (b.bye) return 'Bye';
+  if (b.done) return resultText(b);
+  const p = pos[b.id];
+  if (p && p.act?.activityStatus === 'live') return `LIVE · ${ML(p.mat)}`;
+  const num = b.n != null && b.n !== '' ? `#${b.n}` : '';
+  if (p) { const k = slot(m, p.mat, p.i); const e = k >= 2 ? etaFor(m, b, pos) : null; return [num, ML(p.mat), k === 1 ? 'on deck' : e && e.time ? etaShort(e) : ''].filter(Boolean).join(' · '); }
+  const e = etaFor(m, b, pos); return [num, e && e.time && !/later/i.test(e.time) ? etaShort(e) : ''].filter(Boolean).join(' · ');
+}
+function brSvgM(id, m, root, endLabel, mir, pos) {
+  if (!root) return '';
+  const FF = getComputedStyle(document.body).fontFamily || 'system-ui', FN = `600 13px ${FF}`, FC = `700 10.5px ${FF}`, FL = `600 10.5px ${FF}`, FH = `800 10.5px ${FF}`;
+  const U = 46, G = 14, TOP = 40; // room for the result between the two names
+  // columns: leaves (furthest from the root) on the left
+  const depth = t => t ? 1 + Math.max(0, ...t.kids.map(depth)) : 0, D = depth(root);
+  const cols = Array.from({ length: D }, () => []);
+  let cur = TOP;
+  const place = (t, d) => { // returns {a, b}: the y of the top and bottom lines
+    const ys = t.kids.map(k => { if (k) { const r = place(k, d + 1); return (r.a + r.b) / 2; } const y = cur; cur += U; return y; });
+    if (!t.kids[0] && !t.kids[1]) cur += G;
+    const r = { a: ys[0], b: Math.max(ys[1], ys[0] + 40) }; t.y = r; t.col = D - 1 - d; cols[t.col].push(t); return r;
+  };
+  place(root, 0);
+  const side = (b, top) => { const s = top ? b.top : b.bot; if (s) return s; if (b.bye) return null; return feedLabel(m, b, top); };
+  const nameTxt = s => s ? (s.tbd ? s.name : `${s.seed ? s.seed + ' ' : ''}${s.name}`) : '';
+  const hdr = c => { const b0 = cols[c][0]?.b, r = b0?.round || ''; return b0?.place === 3 ? 'For 3rd' : b0?.place > 3 ? 'For ' + ord(b0.place) : /^consolation semi/i.test(r) ? 'Cons. semi' : r; };
+  const CW = cols.map((L, c) => Math.ceil(Math.max(78, brMeasure(hdr(c).toUpperCase(), FH) * 1.12 + 10, ...L.flatMap(t => [true, false].map(tp => { const s = side(t.b, tp); return s ? brMeasure(nameTxt(s), FN) + (s.code ? brMeasure(' ' + s.code, FC) : 0) + 12 : 0; })), ...L.map(t => brMeasure(brLabel(m, t.b, pos), FL) + 16))));
+  const win = root.b.done ? [root.b.top, root.b.bot].find(s => s?.winner) : null;
+  const EW = Math.ceil(Math.max(86, brMeasure(endLabel.toUpperCase(), FH) * 1.12 + 10, win ? brMeasure(nameTxt(win), FN) + brMeasure(' ' + (win.code || ''), FC) + 12 : 0));
+  const XS = [6]; CW.forEach((w, k) => XS.push(XS[k] + w)); const Wd = XS[D] + EW + 6;
+  let H = TOP; cols.flat().forEach(t => H = Math.max(H, t.y.b)); H += 18;
+  const fx = x => mir ? Wd - x : x; // mirrored: the same drawing flipped, text kept readable
+  const line = (x1, y1, x2, y2, me) => `<line x1="${fx(x1)}" y1="${y1}" x2="${fx(x2)}" y2="${y2}" class="bl${me ? ' me' : ''}"/>`;
+  const txt = (x, y, cls, body, href) => { const t = `<text x="${fx(x)}" y="${y}" class="${cls}"${mir ? ' text-anchor="end"' : ''}>${body}</text>`; return href ? `<a href="${href}">${t}</a>` : t; };
+  const nm = (s, b, x, y) => {
+    if (!s) return '';
+    if (s.tbd) return txt(x + 4, y - 6, 'bn gh', E(s.name));
+    const me = mineSide(id, s), c = wColor(id, s.key), cls = `bn${b.done ? (s.winner ? ' w' : ' l') : ''}${me ? ' me' : ''}`;
+    return txt(x + 4, y - 6, cls, `${s.seed ? `<tspan class="bs">${E(s.seed)} </tspan>` : ''}<tspan${c ? ` style="fill:${c}"` : ''}>${E(s.name)}</tspan>${s.code ? `<tspan class="bc2"> ${E(s.code)}</tspan>` : ''}`, `#e/${id}/w/${encodeURIComponent(s.key)}`);
+  };
+  let g = '', hg = '';
+  cols.forEach((L, c) => {
+    const x = XS[c], w = CW[c];
+    hg += `<text x="${fx(x + w / 2)}" y="14" text-anchor="middle" class="bh">${E(hdr(c).toUpperCase())}</text>`;
+    for (const t of L) {
+      const b = t.b, me = [b.top, b.bot].some(s => s && !s.tbd && mineSide(id, s)), live = pos[b.id]?.act?.activityStatus === 'live';
+      const sa = side(b, true), sb = side(b, false);
+      g += line(x, t.y.a, x + w, t.y.a, me && sa && !sa.tbd && mineSide(id, sa)) + line(x, t.y.b, x + w, t.y.b, me && sb && !sb.tbd && mineSide(id, sb)) + line(x + w, t.y.a, x + w, t.y.b, me);
+      g += nm(sa || (b.bye ? { tbd: true, name: 'Bye' } : null), b, x, t.y.a) + nm(sb || (b.bye ? { tbd: true, name: 'Bye' } : null), b, x, t.y.b);
+      const lb = brLabel(m, b, pos);
+      if (lb && !b.bye) g += `<a href="#e/${id}/bout/${b.id}"><text x="${fx(x + w - 6)}" y="${(t.y.a + t.y.b) / 2 + 4}" class="bl2${live ? ' lv' : ''}"${mir ? '' : ' text-anchor="end"'}>${E(lb)}</text></a>`;
+    }
+  });
+  const fy = (root.y.a + root.y.b) / 2, X = XS[D];
+  hg += `<text x="${fx(X + EW / 2)}" y="14" text-anchor="middle" class="bh">${E(endLabel.toUpperCase())}</text>`;
+  g += line(X, fy, X + EW, fy, win && mineSide(id, win)) + (win ? nm({ ...win, winner: true }, { done: true }, X, fy) : txt(X + 4, fy - 6, 'bn gh', E(endLabel)));
+  return `<svg class="brd" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">${hg}${g}</svg>`;
+}
+function bracketDrawn(id, m, brId) {
+  const { C, K, other } = brTrees(m, brId), pos = position(m);
+  if (!C) return '';
+  const cs = brSvgM(id, m, C, 'Champion', false, pos);
+  const ks = K ? brSvgM(id, m, K, '3rd place', true, pos) : '';
+  const os = other.map(o => `<div class="brmh">${E(o.b.round || ord(o.b.place) + ' place')}</div>` + brSvgM(id, m, o, (o.b.round || ord(o.b.place) + ' place').replace(/\s*match$/i, ''), true, pos)).join('');
+  return `<div class="brsc" data-k="${E(brId)}"><div class="brrow">${ks || os ? `<section class="brk"><div class="brmh r">‹ Consolation</div>${ks}${os}</section>` : ''}<section class="brc"><div class="brmh">Championship ›</div>${cs}</section></div></div>`;
+}
 function weightPage(id, m, rest) {
   const br = m.br[rest[0]]; if (!br) return bracketsTab(id, m);
   const bl = m.bouts.filter(b => b.bracketId === rest[0] && !b.bye);
@@ -1402,7 +1484,11 @@ function weightPage(id, m, rest) {
   let body = '';
   const pl = plc(m, rest[0]);
   if (pl.length) body += `<h3>Placers</h3>` + pl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''} <small>${E(teamCode(m, p.teamName))}</small></span></a>`).join('');
+  const view = m.ui.brView || 'draw', drawn = view === 'draw' ? bracketDrawn(id, m, rest[0]) : '';
+  const sw = `<div class="seg brsw"><button class="${view === 'draw' ? 'on' : ''}" data-act="brview" data-v="draw">Bracket</button><button class="${view === 'list' ? 'on' : ''}" data-act="brview" data-v="list">Bout list</button></div>`;
+  if (drawn) body = sw + drawn + body; else { body = sw + body;
   for (const k of keys) body += `<div class="rd">${E(k)}</div>` + groups[k].sort((a, b) => a.num - b.num).map(b => boutCard(id, m, b, pos[b.id] ? `${E(ML(pos[b.id].mat))} · ${lineLabel(m, pos[b.id].mat, pos[b.id].i).toLowerCase()}` : '')).join('');
+  }
   return shell({ ev: m.info.title, title: `${br.weight}${m.divs.length > 1 ? ' · ' + br.div : ''}`, meta: `${bl.length} bouts · ${bl.filter(b => !b.done).length} still to wrestle`, back: [`e/${id}/brackets`, 'Brackets'], tabs: true, id, active: 'brackets', body });
 }
 
@@ -1587,6 +1673,7 @@ document.addEventListener('click', async e => {
     case 'bmore': m.ui[v] = !m.ui[v]; return soft();
     case 'div': m.ui.div = v; if (m.ui.fDiv) { m.ui.fDiv = v; m.ui.fWt = null; } return render();
     case 'scoregroup': m.ui.scoreGroup = v; return render();
+    case 'brview': m.ui.brView = v; return render();
     case 'share': LOG('opened share'); return openSheet(shareSheet(id));
     case 'shareapp': LOG('opened app share'); return openSheet(appShareSheet());
     case 'sendlink': { const d = { title: 'MatSide Live', text: 'Live wrestling bout times and results from FloWrestling.', url: APP_URL };

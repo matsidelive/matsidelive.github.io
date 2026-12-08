@@ -939,8 +939,10 @@ function eventTab(id, m) {
     body += followCard();
   }
   const T = teamList(m);
-  body += `<h3>Teams · tap ☆ to follow</h3><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>
-    <a class="fbtn" href="#e/${id}/wrestlers">Change who I follow</a>
+  // Teams and wrestlers to follow sit in one collapsed line, not a full-screen grid (Neil, 2026-12-08: "teams or wrestlers to follow need to be a collapsed list")
+  const who = [...f.wrestlers.map(w => w.name), ...f.teams.map(t => schoolName(t))];
+  body += `<div class="fset folw${m.ui.folOpen ? ' on' : ''}"><button class="fsh" data-act="folopen"><span>${who.length ? `Following ${who.length}: ${E(who.join(', '))}` : 'Follow teams or wrestlers'}</span><i>▾</i></button>${m.ui.folOpen ? `<div class="folb"><h3>Teams · tap ☆ to follow</h3><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>
+    <a class="fbtn" href="#e/${id}/wrestlers">Pick wrestlers to follow</a></div>` : ''}</div>
     <div class="mut" style="margin-top:14px">Results and mats come straight from FloWrestling. <a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on Flo ›</a></div>`;
   return shell({ ev: i.title, title, meta, back: ['home', 'My events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
@@ -1385,6 +1387,7 @@ document.addEventListener('click', async e => {
       else { let l = u.nowMode === 'following' && u.fFol ? [...u.fFol] : []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (l.length) { u.fFol = l; u.nowMode = 'following'; } else { u.fFol = null; u.nowMode = 'all'; } }
       closeSheet(); openSheet(nowFilterSheet(id, m)); return soft(); }
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
+    case 'folopen': m.ui.folOpen = !m.ui.folOpen; return soft();
     case 'rmf': { const u = m.ui, [t, ...r] = v.split(':'), x = r.join(':');
       if (t === 'fol') { if (x === '*' || !u.fFol) { u.fFol = null; u.nowMode = 'all'; } else { u.fFol = u.fFol.filter(y => y !== x); if (!u.fFol.length) { u.fFol = null; u.nowMode = 'all'; } } }
       else if (t === 'wr') { u.fWr = (u.fWr || []).filter(y => y !== x); if (!u.fWr.length) u.fWr = null; }

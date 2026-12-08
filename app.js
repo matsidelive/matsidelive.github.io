@@ -352,7 +352,7 @@ function soft() { // data refresh: redraw without losing place or the keyboard
 }
 
 // ---------------- Shell pieces ----------------
-const TABS = [['event', 'Event'], ['now', 'Now'], ['bouts', 'Bouts'], ['brackets', 'Brackets'], ['scores', 'Scores']];
+const TABS = [['event', 'Event'], ['now', 'Mats'], ['bouts', 'Bouts'], ['brackets', 'Brackets'], ['scores', 'Scores']];
 function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
@@ -986,7 +986,7 @@ function nowTab(id, m) {
   }
   const wait = m.sched.filter(a => !a.activity.area?.name).length;
   if (wait) body += `<div class="mut">${wait} more bouts waiting for a mat.</div>`;
-  return shell({ ev: m.info.title, title: 'Now', meta: `Live bout lineup · updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
+  return shell({ ev: m.info.title, title: 'Mats', meta: `What's on each mat · updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
 }
 function nowFilterSheet(id, m) {
   const u = m.ui, q = queue(m);

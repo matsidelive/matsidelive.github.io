@@ -153,13 +153,20 @@ async function fetchColors(m, list) { // finished bouts read before we saw them 
 }
 
 // The live queue: per mat, in Flo's order
-const RANK = { live: 0, 'in-progress': 0, 'on-deck': 1, assigned: 2 };
+const RANK = { live: 0, 'in-progress': 0, 'on-deck': 1, assigned: 2, held: 4 };
 function queue(m) {
   const mats = {};
   for (const a of m.sched) {
     const x = a.activity; const area = x.area?.name; if (!area) continue;
     (mats[area] = mats[area] || []).push(x);
   }
+  // one LIVE per mat: Flo sometimes leaves a bout live at the table after the next one starts (Glynn Mat 2, 2026-12-08: #33 stuck at
+  // P1 1:00 while #45 ran). Keep the most recently updated; the others are 'held', listed last on the mat and never counted in line.
+  for (const k in mats) { const past = m.macPace?.past?.[k] || []; // the Mac lists live bouts on a mat where a newer bout has since gone live: stuck at the table
+    mats[k] = mats[k].map(x => x.activityStatus === 'live' && past.includes(x.id) ? { ...x, activityStatus: 'held' } : x);
+    const lv = mats[k].filter(x => x.activityStatus === 'live');
+    if (lv.length > 1) { const keep = lv.reduce((a, b) => (Date.parse(b.updatedAt) || 0) > (Date.parse(a.updatedAt) || 0) ? b : a);
+      mats[k] = mats[k].map(x => x.activityStatus === 'live' && x !== keep ? { ...x, activityStatus: 'held' } : x); } }
   for (const k in mats) mats[k].sort((a, b) => (RANK[a.activityStatus] ?? 3) - (RANK[b.activityStatus] ?? 3) || (a.order || 0) - (b.order || 0));
   return Object.fromEntries(Object.entries(mats).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })));
 }
@@ -182,7 +189,7 @@ function position(m) { // boutId -> {mat, i, act}
 const POSL = ['On the mat', 'On deck', 'In the hole'];
 const ML = mat => /^\d+$/.test(String(mat ?? '')) ? 'Mat ' + mat : String(mat ?? ''); // Flo names some mats just "1" (Glynn County)
 const liveTxt = act => { const d = act?.detail || {}, t = d.topEventParticipant, u = d.bottomEventParticipant; return act?.activityStatus === 'live' && t && u ? `live · ${t.lastName} ${t.score ?? 0}, ${u.lastName} ${u.score ?? 0}` : ''; }; // live score with names, so it never depends on which side Flo lists first
-const lineLabel = (m, mat, i) => { const k = slot(m, mat, i); return k <= 2 ? POSL[k] : `${ord(i + 1)} in line`; }; // place in line = bouts ahead + 1, like N AHEAD
+const lineLabel = (m, mat, i) => { if (queue(m)[mat]?.[i]?.activityStatus === 'held') return 'Not live'; const k = slot(m, mat, i); return k <= 2 ? POSL[k] : `${ord(i + 1)} in line`; }; // place in line = bouts ahead + 1, like N AHEAD
 const slot = (m, mat, i) => i + (queue(m)[mat]?.[0]?.activityStatus === 'live' ? 0 : 1); // with nothing live on a mat, the first in line is on deck (Neil, 2026-12-08: "Can't have two on decks")
 const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 
@@ -217,6 +224,7 @@ function etaFor(m, b, pos) {
   pos = pos || position(m); const p = pos[b.id], now = Date.now();
   if (p) {
     if (p.act.activityStatus === 'live') return { mat: p.mat, time: 'Wrestling now', sub: 'ON THE MAT', cls: 'live', n: 0 };
+    if (p.act.activityStatus === 'held') return { mat: p.mat, time: 'Not live', sub: 'NOT LIVE', cls: 'held', n: p.i };
     const n = p.i, pc = matPace(m, p.mat);
     // one ON DECK per mat: the first bout after the one on the mat, or the first in line when the mat is between bouts (Neil, 2026-12-08)
     const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
@@ -1264,12 +1272,13 @@ function bcard(id, m, b, pos, mode) {
     // Short values so the time never sets the box width (Neil, 2026-12-08): ~8:21 (no AM/PM: it's one day), Next, <15 min, ~10:00, Later
     const hm = t => String(t).replace(/\s?[AP]M/g, '');
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
+    else if (e.cls === 'held') box = sbox('', mt, lsc || '–', 'Not live', '');
     else if (e.time === 'Up next') box = sbox('deck', mt, 'Next', 'On deck', '');
     else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '', 1);
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
     else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }
     else box = sbox('', mt, 'Later', 'No mat', '');
-    b._rank = e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
+    b._rank = e.cls === 'live' ? -2 : e.cls === 'held' ? -0.5 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
   const stripe = wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
 }
@@ -1466,7 +1475,7 @@ function teamPage(id, m, rest) {
   for (const p of ppl) {
     if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }
     const r = record(m, p.key), nx = wrestlerBouts(m, p.key).find(b => !b.done), ps = nx && pos[nx.id], pl = placeOf(m, p.key);
-    const s = nx ? `<span class="pill nx${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? 'live' : lineLabel(m, ps.mat, ps.i).toLowerCase()) : 'no mat yet'}${(() => { const e = !ps || slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, nx, pos) : null; return e && e.time && !/now|next/i.test(e.time) ? ' · ' + E(etaShort(e)) : ''; })()}</span>` /* mat and time on every row (audit 2026-12-08: a parent needs where and when) */ : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
+    const s = nx ? `<span class="pill nx${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? 'live' : ps.act.activityStatus === 'held' ? 'not live' : lineLabel(m, ps.mat, ps.i).toLowerCase()) : 'no mat yet'}${(() => { const e = !ps || slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, nx, pos) : null; return e && e.time && !/now|next/i.test(e.time) ? ' · ' + E(etaShort(e)) : ''; })()}</span>` /* mat and time on every row (audit 2026-12-08: a parent needs where and when) */ : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
     body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small>${nx ? s : ''}</span>${nx ? '' : `<span class="r">${s}</span>`}</a>`; // next bout under the name so it never squeezes it (audit 2026-12-08)
   }
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;

@@ -224,7 +224,7 @@ const FLO = (() => {
       const d = x.detail || {}, aid = x.ofpId || x.id;
       const area = matOf(x) || where[aid] || '';
       const ls = d.liveState || (x.activityStatus === 'live' || x.activityStatus === 'in-progress' ? { periodNumber: d.periodNumber || d.period || (d.currentPeriod && d.currentPeriod.number) || 1, clocks: d.clocks } : null);
-      return { activity: { id: aid, area: area ? { name: area } : null, activityStatus: x.activityStatus, order: x.order, number: x.number ?? x.boutNumber ?? x.matchNumber ?? d.boutNumber ?? d.matchNumber,
+      return { activity: { id: aid, area: area ? { name: area } : null, activityStatus: x.activityStatus, updatedAt: x.updatedAt, order: x.order, number: x.number ?? x.boutNumber ?? x.matchNumber ?? d.boutNumber ?? d.matchNumber,
         detail: { ...d, bracketId: d.bracketId ?? d.bracketOfpId ?? x.bracketOfpId, roundName: d.roundName ?? d.round, liveState: ls } } };
     });
   }

@@ -1020,7 +1020,7 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
     if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}–${mcSpan(m, b, o, o.score)}` };
     t = t || sc || (WT[wt] || 'Final'); u = { DEC: 'Decision', D: 'Decision', MD: 'Major dec.', TF: 'Tech fall', SV: 'Sudden victory', TB: 'Tiebreaker', UTB: 'Ult. tiebreaker' }[wt] || ''; }
-  const cls = me ? (me.winner ? 'won' : 'lost') : '', head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
+  const cls = me ? (me.winner ? 'won' : 'lost') : 'fin', head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
   return `<span class="bst ${cls}"><span class="m">${head}</span><span class="t">${t && t.html ? t.html : E(t)}</span><span class="u">${E(u || '')}</span></span>`;
 }
 function bcard(id, m, b, pos, mode) {

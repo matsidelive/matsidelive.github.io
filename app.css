@@ -167,7 +167,7 @@ a.bc:active{background:#0f1a33}
 .bst.live{border-color:var(--blue);background:#0f1a33}.bst.live .m{color:var(--lblue)}.bst.live .u{color:var(--lblue)}
 .bst.deck{border-color:#fbbf24;background:#1f1808}.bst.deck .t{color:#fbbf24}.bst.deck .u{color:#fcd34d}
 .bst.soon .t{color:#fde68a}
-.bst.won{border-color:var(--blue);background:#0f1a33}.bst.won .m{color:var(--lblue)}.bst.lost{border-color:#334155;background:#0d1424}.bst.lost .m{color:var(--dim)}
+.bst.won .m,.bst.lost .m,.bst.fin .m{color:#fff} /* FINAL, WON and LOST all white (Neil, 2026-12-08) */
 .bmore{display:block;width:100%;text-align:center;font-size:13px;font-weight:700;color:var(--lblue);padding:11px;border-top:1px solid var(--line)}
 .bst .t.sm{font-size:12.5px;letter-spacing:-.2px}
 .bwt i{font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.03em;color:var(--lblue);text-transform:uppercase;white-space:nowrap;max-width:46px;overflow:hidden;margin-bottom:4px;line-height:1}

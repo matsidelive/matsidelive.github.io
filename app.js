@@ -1129,7 +1129,7 @@ function boutsTab(id, m) {
   const ctl = `<div class="bctl"><div class="btog"><button data-act="bmode" data-v="following" class="${mode === 'following' ? 'on' : ''}">★ Following</button><button data-act="bmode" data-v="everyone" class="${mode === 'everyone' ? 'on' : ''}">Everyone</button></div><button class="bflt" data-act="bfilter">Filter${nf ? `<span>${nf}</span>` : ''}</button></div>`
     + (nf ? `<div class="bact">${u.bDiv ? `<button data-act="bunf" data-v="bDiv">${E(u.bDiv)} ✕</button>` : ''}${u.bWt ? `<button data-act="bunf" data-v="bWt">${E(u.bWt)} ✕</button>` : ''}${u.bMat ? `<button data-act="bunf" data-v="bMat">${E(u.bMat)} ✕</button>` : ''}${u.bTeam ? `<button data-act="bunf" data-v="bTeam">${E(schoolName(u.bTeam))} ✕</button>` : ''}</div>` : '');
   const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;
-  if (!REPLAY) fetchColors(m, done.slice(0, capD)); // finished bouts on screen without a color yet
+  fetchColors(m, done.slice(0, capD)); // finished bouts on screen without a color yet (replay too, so it looks like a real event; Neil, 2026-12-08: "formatting should match mats page")
   let body = ctl;
   if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/teams">Pick who to follow</a></div>`;
   else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b><div class="mut" style="margin-top:4px">Bouts appear here as soon as FloWrestling publishes the brackets.</div></div>`;

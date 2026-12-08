@@ -175,7 +175,33 @@ const FLO = (() => {
   }
   async function bracket(id, bracketId) { return viaMac ? fbGet(id, 'b_' + bracketId) : getJSON(`${WWW}${id}/brackets-compact/${bracketId}`); }
   async function brackets(id, list) { return pool(list, 6, b => bracket(id, b)); }
-  async function schedule(id) { if (viaMac) return []; return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
+  // Through the Mac, the mat queue comes from Flo's own bout-schedule and mat-center feeds (format learned live, 2026-12-08),
+  // turned into the activity shape the app already uses: {activity: {id, area: {name}, activityStatus, order, number, detail}}
+  const matLabel = v => { const t = typeof v === 'string' ? v : v && (v.name || v.title || v.label || v.displayName) || ''; return /mat|\d/i.test(t) ? String(t).replace(/^MAT/i, 'Mat') : ''; };
+  function matOf(x) { // the mat name wherever Flo put it on one queue entry
+    for (const o of [x, x.detail || {}]) for (const k of ['area', 'areaName', 'mat', 'matName', 'matArea', 'eventArea']) { const t = matLabel(o[k]); if (t) return t; }
+    return '';
+  }
+  function matIndex(feed) { // id -> mat name, from mat-center/areas: every id found inside a mat belongs to that mat
+    const out = {};
+    for (const mt of (feed && feed.mats) || []) {
+      const name = matLabel(mt) || matLabel(mt.area) || matLabel(mt.name); if (!name) continue;
+      (function w(o) { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (/^(ofpId|id|activityOfpId|boutOfpId)$/.test(k) && typeof v === 'string' && !(v in out)) out[v] = name; else w(v); } })(mt);
+    }
+    return out;
+  }
+  async function macSchedule(id) {
+    const [q, mf] = await Promise.all([fbGet(id, 'sched').catch(() => null), fbGet(id, 'mats').catch(() => null)]);
+    const where = matIndex(mf);
+    return ((q && q.matches) || []).map(x => {
+      const d = x.detail || {}, aid = x.ofpId || x.id;
+      const area = matOf(x) || where[aid] || '';
+      const ls = d.liveState || (x.activityStatus === 'live' || x.activityStatus === 'in-progress' ? { periodNumber: d.periodNumber || d.period || (d.currentPeriod && d.currentPeriod.number) || 1, clocks: d.clocks } : null);
+      return { activity: { id: aid, area: area ? { name: area } : null, activityStatus: x.activityStatus, order: x.order, number: x.number ?? x.boutNumber ?? x.matchNumber ?? d.boutNumber ?? d.matchNumber,
+        detail: { ...d, bracketId: d.bracketId ?? d.bracketOfpId ?? x.bracketOfpId, roundName: d.roundName ?? d.round, liveState: ls } } };
+    });
+  }
+  async function schedule(id) { if (viaMac) return macSchedule(id); return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
   async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
   async function teamScores(id) {
     if (viaMac) return (await fbGet(id, 'scores').catch(() => null)) || [];

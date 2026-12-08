@@ -162,7 +162,13 @@ function queue(m) {
 function boutForActivity(m, x) {
   if (m.byId[x.id]) return m.byId[x.id];
   const d = x.detail || {};
-  return m.bouts.find(b => b.bracketId === d.bracketId && String(b.n) === String(x.number)) || null;
+  const hit = m.bouts.find(b => b.bracketId === d.bracketId && String(b.n) === String(x.number));
+  if (hit || !d.topEventParticipant) return hit || null;
+  // Through the Mac the queue's ids may not be the bracket's: match by weight and both wrestlers' last names, not yet finished
+  const ln = p => String(p?.lastName || '').trim().toLowerCase(), t = ln(d.topEventParticipant), u = ln(d.bottomEventParticipant);
+  if (!t || !u) return null;
+  const has = (s, l) => !!s && s.name.toLowerCase().endsWith(l);
+  return m.bouts.find(b => !b.done && String(b.wt).startsWith(String(d.weightClassName || '')) && ((has(b.top, t) && has(b.bot, u)) || (has(b.top, u) && has(b.bot, t)))) || null;
 }
 function position(m) { // boutId -> {mat, i, act}
   const pos = {}; const q = queue(m);

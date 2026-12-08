@@ -347,7 +347,7 @@ function askLocation(fromTap) {
     if (first || NB.status !== 'on') {
       first = false; NB.status = 'on';
       try { localStorage.setItem('msl_loc', 'on'); } catch (e) {}
-      NB.live = null; loadNear(); logVisit(); locChanged();
+      logVisit(); locChanged(); // location is for the usage log only; no automatic nearby search (Neil, 2026-12-08)
     }
   }, err => {
     if (err.code === 1) { // the person, or the phone's settings, said no (now or later)
@@ -586,6 +586,9 @@ function nearSection() {
 // 1 · Add an event
 let SHARED = null; // follows from a shared link, applied only if the person taps Open
 let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '' };
+// Add an event is search only: a name search or a pasted Flo link. The automatic nearby list (Flo's whole schedule for up to
+// 14 days, then every event's place, weights and live state) was taken off (Neil, 2026-12-08: "just kind of distracting and
+// creates a load on the app"). loadNear()/nearSection() are kept but no longer called.
 function addScreen() {
   const res = SR.res;
   let list = '';
@@ -609,8 +612,8 @@ function addScreen() {
       (r.length ? '' : `<div class="mut" style="margin-top:8px">Nothing found. Try fewer words, a school or a town.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Search events by name" value="${E(SR.q)}" autocomplete="off"></form>
-    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Live and nearby</button>` : ''}
-    ${list}${res || SR.busy ? '' : nearSection()}
+    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
+    ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type the tournament’s name, a host school or a town.</div>`}
     <div class="orline"><span>or</span></div>
     <form data-act="paste"><input id="pid" class="inp" style="font-size:15px" placeholder="Paste a Flo link or event ID" autocomplete="off" inputmode="url"></form>
     <div id="perr" class="mut" style="margin-top:6px"></div>`;

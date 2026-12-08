@@ -182,7 +182,7 @@ const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 // ---------------- Mat time projection (DRAFT, not published: Neil, 2026-12-08) ----------------
 // Same method as the Davie app (Southern Slam, Dec 5): each mat's own pace, measured start to start while the app is open
 // (a bout start = a new bout showing live on that mat), median of the last 6, kept per event on the phone. Shown as:
-// Wrestling now / Up next / Est. <15 min / ~10:42 AM (n ahead); no mat yet: a half-hour range. Before a mat has 3 starts
+// Wrestling now / Up next / <15 min (Neil, 2026-12-08: no "Est.", shorter) / ~10:42 AM (n ahead); no mat yet: a half-hour range. Before a mat has 3 starts
 // the event-wide pace is used, then 6 min a bout, marked "rough".
 const DEF_PACE = 6.5; // before any pace is measured: the Davie app's rules figure (6 min bout + turnaround)
 function paceStore(m) { if (!m.pace) { try { m.pace = JSON.parse(localStorage.getItem('msl_pace_' + m.id) || '{}'); } catch (e) { m.pace = {}; } m.pace.starts = m.pace.starts || {}; m.pace.on = m.pace.on || {}; } return m.pace; }
@@ -215,7 +215,7 @@ function etaFor(m, b, pos) {
     const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
     const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
-    if (mins < 15) return { mat: p.mat, time: 'Est. <15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc };
+    if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc };
     // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
     // and keep the numbers rounded"): 15-30 min out to 5 min, 30-60 to 10, over an hour to 15
     const step = (mins < 30 ? 5 : mins < 60 ? 10 : 15) * 6e4;

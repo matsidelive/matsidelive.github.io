@@ -861,11 +861,17 @@ async function doSearch(q) {
     const w = plan.qs[0].split(' ').filter(x => x.length > 2);
     if (!up.length && w.length > 2) { const two = [...w].sort((a, b) => b.length - a.length).slice(0, 2).join(' '); const more = await FLO.search(two).catch(() => []); more.forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); res.push(e); } }); plan.terms.push(two.toLowerCase()); }
     // An address: read the upcoming events' own addresses (at most 30) and mark the ones on that street or zip
-    if (plan.street.length || plan.zip) {
+    // (not through the Mac: each read would have the Mac start reading that event; the town search alone is used)
+    if ((plan.street.length || plan.zip) && FLO.SRC !== 'mac') {
       const cand = res.filter(e => new Date(e.end) >= day0).slice(0, 30);
       await FLO.pool(cand, 6, async e => { const d = await FLO.event(e.id); const a = (d.line1 + ' ' + d.venue).toLowerCase(); e.addr = d.line1; e.atAddr = (!plan.street.length || plan.street.every(x => a.includes(x))) && (!plan.zip || d.zip.slice(0, 5) === plan.zip.slice(0, 5)); });
     }
   } catch (e) { err = 'Search did not reach FloWrestling. Check the connection and try again.'; }
+  // One listing per tournament (Neil, 2026-12-08: "Don't show duplicates, it's confusing"): Flo makes a separate listing for each team
+  // that puts a tournament on its season schedule (Battle of the Braids, Jan 9, 2027, Carlisle: three). Same name, day and place ->
+  // keep the oldest (the lowest number, normally the host's own).
+  if (res) { const k = e => [String(e.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), String(e.start).slice(0, 10), String(e.place).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()].join('|');
+    const best = {}; for (const e of res) { const x = k(e); if (!best[x] || +e.id < +best[x].id) best[x] = e; } res = res.filter(e => best[k(e)] === e); }
   if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile
   SR.res = res; SR.err = err; SR.plan = plan; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
 }

@@ -1050,7 +1050,12 @@ function bcard(id, m, b, pos, mode) {
   const stripe = wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
 }
-const divShort = d => String(d || '').replace(/junior\s*varsity/i, 'JV').replace(/high\s*school/i, 'HS').replace(/middle\s*school/i, 'MS').replace(/junior\s*high/i, 'JH').replace(/elementary/i, 'Elem').replace(/varsity/i, 'V').replace(/\bgirls?\b/i, 'G').replace(/\bboys?\b/i, 'B').replace(/\bwomen'?s?\b/i, 'W').replace(/\bmen'?s?\b/i, 'M').replace(/division|bracket/ig, '').replace(/\s+/g, ' ').trim().slice(0, 8);
+function divShort(d) { // the age group or class as it reads on Flo, short enough for the weight box: 13-14, 1-2 B, K G, HS B, Bantam G, JV
+  let x = String(d || '').replace(/junior\s*varsity/i, 'JV').replace(/high\s*school/i, 'HS').replace(/middle\s*school/i, 'MS').replace(/junior\s*high/i, 'JH').replace(/elementary/i, 'Elem').replace(/\bvarsity\b/i, 'VAR')
+    .replace(/pre-?\s*k(indergarten)?\b/i, 'PK').replace(/kindergarten|\bkinder\b/i, 'K').replace(/\b(grades?|division|bracket|age|ages)\b/ig, '').replace(/\s*&\s*under\b|\s+and\s+under\b/i, 'U');
+  let g = ''; x = x.replace(/\b(girls?|boys?|women'?s?|men'?s?|female|male)\b/ig, w => { w = w.toLowerCase(); g = /^g|^f/.test(w) ? 'G' : /^b|^male/.test(w) ? 'B' : /^w/.test(w) ? 'W' : 'M'; return ''; });
+  x = x.replace(/\s+/g, ' ').trim(); return ((x ? x + (g ? ' ' + g : '') : g) || String(d || '')).slice(0, 8);
+}
 const divsOf = m => { const has = new Set(m.bouts.filter(b => !b.bye).map(b => b.div)); return m.divs.map(d => d.name).filter(n => has.has(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); }; // 6U, 8U, 10U…
 function shortRound(r) { // fits the 48 px weight box: Semi, C-Semi, Quarter, Final, 3rd, 5th, Cons, R1
   const x = String(r || '').trim(), l = x.toLowerCase();

@@ -208,3 +208,8 @@ a.bc:active{background:#0f1a33}
 .evh .hb.l{left:max(12px,env(safe-area-inset-left,0px))}.evh .hb.r{right:max(12px,env(safe-area-inset-right,0px));font-size:16px}
 /* centered tournament header, fixed on every event screen (Neil, 2026-12-08) */
 .bc .p.w{justify-content:flex-start;gap:5px;padding:0;font-size:inherit} /* winner rows: the generic .w list style spread seed and name apart (found 2026-12-08) */
+.fc.na,.fx.na{opacity:.4} /* a filter that does nothing on this screen stays visible, dimmed (Neil, 2026-12-08: one filter across all screens) */
+.fsh em{font-style:normal;color:var(--dim)}
+.sheet h4{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:8px 0 6px 2px} /* Wrestler / Team under Following */
+.sheet .grab{touch-action:none;box-sizing:content-box;border:8px solid transparent;background-clip:padding-box;margin:-8px auto 4px} /* bigger touch area for the swipe, same 40x5 bar */
+.inp:focus::placeholder{opacity:0;color:transparent} /* tapping into a box clears the hint text and 🔍 (Neil, 2026-12-08); opacity hides the color emoji too */

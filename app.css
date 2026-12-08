@@ -334,3 +334,10 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 /* countdown seconds sit in a fixed two-digit slot so the status line never shifts as it ticks (2026-12-08) */
 .evt{font-variant-numeric:tabular-nums}
 .evh .evb .evt .tupd,.evt .tupd{display:inline-block;min-width:9.2em;text-align:left;overflow:visible;vertical-align:baseline}
+/* Event tab: tap ★ to unfollow, confirmed in place (2026-12-08) */
+.fwn{display:flex;align-items:center;gap:2px;min-width:0}
+.ustar{background:none;border:0;padding:6px 6px 6px 2px;margin:-6px 0 -6px -2px;font-size:14px;line-height:1;color:var(--lblue);cursor:pointer;flex:none}
+.uask{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--chip)}
+.uask span{flex:1;min-width:150px;font-size:14px;font-weight:700;color:var(--t1)}
+.uask .ub{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:7px 12px;font-weight:800;font-size:13px}
+.uask .uc{background:none;border:1px solid var(--border);color:var(--t2);border-radius:10px;padding:7px 12px;font-weight:700;font-size:13px}

@@ -1028,17 +1028,20 @@ function eventTab(id, m) {
   const myW = f.wrestlers;
   let body = '', title, meta;
   const ws = myW.map(w => { const bl = wrestlerBouts(m, w.key); const nx = bl.find(b => !b.done); return { w, bl, nx, rec: record(m, w.key) }; });
+  // Tap the ★ to unfollow, confirmed right here so a stray tap does nothing (Neil, 2026-12-08: "have confirmation in that screen in case you accidentally clicked it")
+  const ustar = w => `<button class="ustar" data-act="unfask" data-v="${E(w.key)}" aria-label="Unfollow ${E(w.name)}"${w.color ? ` style="color:${w.color}"` : ''}>★</button>`;
+  const uask = w => m.ui.unfAsk === w.key ? `<div class="uask"><span>Stop following ${E(w.name)}?</span><button class="ub" data-act="unfyes" data-v="${E(w.key)}">Unfollow</button><button class="uc" data-act="unfno">Cancel</button></div>` : '';
   const followCard = () => {
     if (!myW.length) return f.teams.length ? `<div class="nb"><div class="k">Following</div><div style="font-weight:800;margin-top:6px">${f.teams.map(E).join(' + ')}</div><div class="mut">Tap ☆ on any wrestler to follow them too.</div></div>` : '';
     return ws.map(({ w, nx, rec, bl }) => {
       let line;
       // design review (Neil, 2026-12-08): the next bout is the same card as on Bouts, so every screen shows a bout one way
-      if (nx) { const wt0 = entrantOf(m, w.key)?.wt; return `<div class="fwc"><div class="fwh"><a class="k" href="#e/${id}/w/${encodeURIComponent(w.key)}"${w.color ? ` style="color:${w.color}"` : ''}>★ ${E(w.name)}${wt0 ? ' · ' + E(wt0) : ''}</a><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button></div><div class="blist">${bcard(id, m, nx, pos)}</div></div>`; }
+      if (nx) { const wt0 = entrantOf(m, w.key)?.wt; return `<div class="fwc">${uask(w)}<div class="fwh"><span class="fwn">${ustar(w)}<a class="k" href="#e/${id}/w/${encodeURIComponent(w.key)}"${w.color ? ` style="color:${w.color}"` : ''}>${E(w.name)}${wt0 ? ' · ' + E(wt0) : ''}</a></span><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button></div><div class="blist">${bcard(id, m, nx, pos)}</div></div>`; }
       else if (bl.length) { const pl = placeOf(m, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${pl ? E(pl) : 'Done for the day'}</div><div class="mut">${rec.w}–${rec.l} today</div>`; }
       else line = `<div class="mut" style="margin-top:6px">${w.pending ? 'Not entered on Flo yet. Followed automatically once Flo lists them.' : 'No bouts on Flo yet'}</div>`;
       const wt = entrantOf(m, w.key)?.wt;
-      if (w.pending) return `<div class="nb"><div class="k">★ ${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</div>${line}</div>`;
-      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit;position:relative" href="#e/${id}/w/${encodeURIComponent(w.key)}"><div class="k"${w.color ? ` style="color:${w.color}"` : ''}>★ ${E(w.name)}${wt ? ' · ' + E(wt) : ''}</div><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>${line}</a>`;
+      if (w.pending) return `<div class="nb">${uask(w)}<div class="k">${ustar(w)}${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</div>${line}</div>`;
+      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit;position:relative" href="#e/${id}/w/${encodeURIComponent(w.key)}">${uask(w)}<div class="k"${w.color ? ` style="color:${w.color}"` : ''}>${ustar(w)}${E(w.name)}${wt ? ' · ' + E(wt) : ''}</div><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>${line}</a>`;
     }).join('');
   };
   if (finished) {
@@ -1535,6 +1538,9 @@ document.addEventListener('click', async e => {
     case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler, wrestlers: f.noWrestler ? f.wrestlers : [] }); if (f.noWrestler) return render(); Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`); }
     case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`);
     case 'followteam': toggleT(id, v); return soft();
+    case 'unfask': m.ui.unfAsk = v; return soft();
+    case 'unfno': m.ui.unfAsk = null; return soft();
+    case 'unfyes': { const w = fol(id).wrestlers.find(x => x.key === v); m.ui.unfAsk = null; if (w) toggleW(id, entrantOf(m, v) || w); return soft(); }
     case 'followw': { const p = entrantOf(m, v) || { key: v, name: v.split('|')[0], team: v.split('|')[1] }; toggleW(id, p); return soft(); }
     case 'nowmode': m.ui.nowMode = v; if (v === 'all') { m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = m.ui.fWr = m.ui.fDiv = null; } if (sheetOpen) { reSheet(nowFilterSheet(id, m)); } return soft();
     case 'nowfilter': return openSheet(nowFilterSheet(id, m), v); // opens at the section tapped (filter review, Neil 2026-12-08)

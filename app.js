@@ -1017,9 +1017,9 @@ function clockMid(a, b) { // middle of a "9:45–10:15 AM" window, as h:mm
   let x = mins(a), y = mins(b); if (y < x) y += 12 * 60; const z = Math.round((x + y) / 2), h = Math.floor(z / 60) % 12 || 12; return `${h}:${String(z % 60).padStart(2, '0')}`;
 }
 function sbox(cls, where, val, state, detail, small) {
-  return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m${where.replace(/<[^>]+>/g, '').length > 11 ? ' s' : ''}">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span><span class="u"><b>${E(state)}</b>${detail ? (cls === 'live' ? ' ' : ' · ') + E(detail) : ''}</span></span>`;
+  return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span><span class="u"><b>${E(state)}</b>${detail ? (cls === 'live' ? ' ' : ' · ') + E(detail) : ''}</span></span>`;
 }
-function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id]; return mat ? `${E(String(mat).toUpperCase())} <i>#</i>${E(b.n)}` : `BOUT <i>#</i>${E(b.n)}`; }
+function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id]; const bn = `<span class="bn${String(b.n).length > 4 ? ' s' : ''}">BOUT <i>#</i>${E(b.n)}</span>`; return mat ? bn + `<span class="mn">${E(String(mat).toUpperCase())}</span>` : bn; } // bout number over the mat number, same box height (Neil, 2026-12-08)
 function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwise; the score with the winner's (or your) points first
   const wt = (b.winType || '').toUpperCase(), rest = String(b.result || '').replace(/^\S+\s*/, '').trim();
   const W = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null, L = W === b.top ? b.bot : b.top;

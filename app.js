@@ -360,10 +360,16 @@ function soft() { // data refresh: redraw without losing place or the keyboard
 
 // ---------------- Shell pieces ----------------
 const TABS = [['event', 'Event'], ['now', 'Mats'], ['bouts', 'Bouts'], ['brackets', 'Brackets'], ['scores', 'Scores']];
+const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-12-08: replace the placeholder squares)
+  event: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  now: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
+  bouts: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
+  brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
+  scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
 function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
-  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
   const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
@@ -908,25 +914,26 @@ function eventTab(id, m) {
     if (!myW.length) return f.teams.length ? `<div class="nb"><div class="k">Following</div><div style="font-weight:800;margin-top:6px">${f.teams.map(E).join(' + ')}</div><div class="mut">Tap ☆ on any wrestler to follow them too.</div></div>` : '';
     return ws.map(({ w, nx, rec, bl }) => {
       let line;
-      if (nx) { const o = opp(nx, w.key), e = etaFor(m, nx, pos); line = `<div class="etarow"><div><div style="font-size:15px;font-weight:800;color:var(--hi)">${E(nx.round || 'Next')} #${E(nx.n)}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'}</div></div>${etaBox(e)}</div>`; }
+      // design review (Neil, 2026-12-08): the next bout is the same card as on Bouts, so every screen shows a bout one way
+      if (nx) { const wt0 = entrantOf(m, w.key)?.wt; return `<div class="fwc"><div class="fwh"><a class="k" href="#e/${id}/w/${encodeURIComponent(w.key)}"${w.color ? ` style="color:${w.color}"` : ''}>★ ${E(w.name)}${wt0 ? ' · ' + E(wt0) : ''}</a><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button></div><div class="blist">${bcard(id, m, nx, pos)}</div></div>`; }
       else if (bl.length) { const pl = placeOf(m, w.key); line = `<div style="font-size:15px;font-weight:800;margin-top:6px;color:var(--hi)">${pl ? E(pl) : 'Done for the day'}</div><div class="mut">${rec.w}–${rec.l} today</div>`; }
       else line = `<div class="mut" style="margin-top:6px">${w.pending ? 'Not entered on Flo yet. Followed automatically once Flo lists them.' : 'No bouts on Flo yet'}</div>`;
       const wt = entrantOf(m, w.key)?.wt;
       if (w.pending) return `<div class="nb"><div class="k">★ ${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</div>${line}</div>`;
-      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit;position:relative${w.color ? ';border-color:' + w.color : ''}" href="#e/${id}/w/${encodeURIComponent(w.key)}"><div class="k"${w.color ? ` style="color:${w.color}"` : ''}>★ ${E(w.name)}${wt ? ' · ' + E(wt) : ''}</div><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>${line}</a>`;
+      return `<a class="nb" style="display:block;color:inherit;font-weight:inherit;position:relative" href="#e/${id}/w/${encodeURIComponent(w.key)}"><div class="k"${w.color ? ` style="color:${w.color}"` : ''}>★ ${E(w.name)}${wt ? ' · ' + E(wt) : ''}</div><button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>${line}</a>`;
     }).join('');
   };
   if (finished) {
-    title = 'Final results'; meta = 'Completed · no more refreshing';
+    title = 'Event'; meta = 'Final results · completed';
     const g = (m.scores[0] || {}).items || [];
     body += g[0] ? `<div class="card" style="text-align:center"><div class="mut">Team champion</div><div class="big" style="font-size:24px">${E(g[0].teamName)}</div><div class="mut">${E(g[0].score)} points</div></div>` : '';
     body += `<table>${g.slice(0, 5).map(t => `<tr class="${followsT(id, t.teamName) ? 'me' : ''}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)}</td><td class="p">${E(t.score)}</td></tr>`).join('')}</table>`;
     body += followCard();
     for (const t of f.teams) { const pl = placersOf(m, t); if (pl.length) body += `<h3>${E(t)} placers</h3>` + pl.map(p => `<div class="hr"><span class="wl w" style="width:34px">${E(p.label)}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></div>`).join(''); }
   } else if (live) {
-    title = 'Live now'; meta = `Updated ${ago(m.schedAt || Date.now())} · refreshes every 20 s`;
+    title = 'Event'; meta = `<span class="ldot"></span>Live · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));
-    body += `<div class="card"><div class="flex"><span class="pill live">● Live</span><span class="mut">${mats.length ? mats.length + ' mat' + (mats.length > 1 ? 's' : '') + ' running' : ''}</span></div>
+    body += `<div class="card"><div class="flex"><span class="lvw">LIVE</span><span class="mut">${mats.length ? mats.length + ' mat' + (mats.length > 1 ? 's' : '') + ' running' : ''}</span></div>
       <div class="big" style="margin-top:6px">${done} <span style="font-size:15px;color:var(--mut);font-weight:600">of ${total} bouts done</span></div><div class="bar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>`;
     body += followCard();
     const latest = m.bouts.filter(b => b.done && !b.bye && mineBout(id, b)).sort((a, b) => b.num - a.num).slice(0, 5);
@@ -935,8 +942,8 @@ function eventTab(id, m) {
     if (mt && !REPLAY && Number(mt.score) > 0) body += `<a class="mini" href="#e/${id}/scores"><span>Team race</span><b>${ord(mt.place)} · ${E(teamCode(m, mt.teamName))} ${E(mt.score)}</b><span class="lnk">Scores ›</span></a>`;
   } else {
     const st = new Date(i.start), mins = Math.round((st - Date.now()) / 6e4);
-    title = fmtDate(i.start, i.tz, { weekday: 'long', month: 'short', day: 'numeric' });
-    meta = `${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
+    title = 'Event';
+    meta = `${E(fmtDate(i.start, i.tz, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
     body += `<div class="card"><div class="mut">Starts ${mins > 0 && mins < 48 * 60 ? 'in' : ''}</div><div class="big">${mins > 0 && mins < 120 ? mins + ' min' : mins > 0 && mins < 48 * 60 ? Math.round(mins / 60) + ' hr' : E(fmtTime(i.start, i.tz))}</div>
       <div class="mut">${E(fmtDate(i.start, i.tz))} · ${E(fmtTime(i.start, i.tz))} · ${E(i.venue)}${i.line1 ? '<br>' + E(i.line1) + ', ' + E(i.city) : ''}${i.line1 ? ` · <a href="https://maps.apple.com/?q=${encodeURIComponent(i.venue + ', ' + i.line1 + ', ' + i.city + ', ' + i.state)}" target="_blank" rel="noopener">Map</a>` : ''}</div></div>`;
     body += followCard();
@@ -1278,7 +1285,7 @@ function boutPage(id, m, rest) {
     return { r, today, s }; };
   const A = side(b.top), B = side(b.bot);
   const h2h = b.top && b.bot ? m.bouts.filter(x => x.done && x.id !== b.id && [x.top?.key, x.bot?.key].includes(b.top.key) && [x.top?.key, x.bot?.key].includes(b.bot.key)) : [];
-  const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:#fb923c">${E(pos.mat)} · ${posLabel(pos.i).toLowerCase()}</span>` : 'waiting for a mat';
+  const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:var(--lblue)">${E(pos.mat)} · ${posLabel(pos.i).toLowerCase()}</span>` : 'waiting for a mat';
   const nm = (s, right) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}" style="color:${wColor(id, s.key) || 'var(--hi)'};font-weight:800;font-size:16px;${right ? 'text-align:right' : ''}">${E(s.name)}${followsW(id, s.key) ? ' ★' : ''}<small style="display:block;font-size:12px;color:var(--mut);font-weight:600">${E(s.code)}${s.seed ? ' · seed ' + s.seed : ''}${b.done ? ' · ' + E(s.score ?? '') : ''}</small></a>` : '<span class="nm">To be decided</span>';
   const [win, lose] = nextPath(m, b);
   const body = `<div class="mut">${E(b.round || '')} · ${E(b.wt)} · Bout #${E(b.n)} · ${st}</div>

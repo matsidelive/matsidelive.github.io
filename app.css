@@ -219,3 +219,35 @@ a.bc:active{background:#0f1a33}
 .top.evh{padding-left:max(76px,env(safe-area-inset-left,0px));padding-right:max(76px,env(safe-area-inset-right,0px))}.evh .evb{margin-left:calc(-76px + max(18px,env(safe-area-inset-left,0px)));margin-right:calc(-76px + max(18px,env(safe-area-inset-right,0px)))}
 .evh .hlogo{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:max(10px,env(safe-area-inset-left,0px));display:block;width:62px}.evh .hlogo img{display:block;width:100%;height:auto;mix-blend-mode:screen} /* logo top-left, taps to My events (Neil, 2026-12-08) */
 .evh .hbk{color:var(--lblue);font-size:17px;font-weight:700;margin-right:7px;letter-spacing:0;text-decoration:none}
+/* ===== Design review pass (Neil, 2026-12-08): one look across all screens. Shared values first, then the parts that use them. ===== */
+:root{--bg:#0b1120;--surface:#111827;--chip:#162033;--border:#22304a;--t1:#f1f5f9;--t2:#94a3b8;--t3:#64748b;--live:#facc15;--accent:#3b82f6}
+/* colors: green/red only for mat colors, yellow only for live, blue for following and selection, no orange */
+.ldot{background:var(--live);box-shadow:0 0 0 3px rgba(250,204,21,.15)}
+.pill.live{background:rgba(250,204,21,.12);color:var(--live)}
+.lvw{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--live);text-shadow:0 0 10px rgba(250,204,21,.35)}
+.bar i{background:var(--accent)}
+.eta.live b{color:var(--live)}.eta.soon b{color:var(--t1)}
+/* one section-title style everywhere */
+h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);text-transform:uppercase}
+.bsh span{color:var(--t3)}
+/* cards and panels share one border, radius and surface */
+.card,.nb{border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.nb .k{color:var(--lblue)}
+.big{font-variant-numeric:tabular-nums}
+/* followed wrestler on Event: name line, then the Bouts card */
+.fwc{margin-bottom:12px}.fwh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 4px 6px}
+.fwh .k{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--lblue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fwh .cdot{position:static;flex:none;padding:3px 9px 3px 5px;font-size:11px}.fwh .cdot i{width:12px;height:12px}
+.fwc .blist{margin:0}
+/* list rows: same height, divider and text levels on every screen */
+.hr{min-height:46px}.hr .o small{color:var(--t3)}td{padding:11px 4px}td.n{color:var(--t3)}td.p{font-variant-numeric:tabular-nums}.hr .num{color:var(--t1);font-variant-numeric:tabular-nums}
+/* switches (Varsity / JV) sit a step below the filter row */
+.seg{background:var(--surface);border-color:var(--border);border-radius:10px;padding:3px;margin:8px 0 10px}.seg button{font-size:12px;padding:7px 6px;border-radius:7px;color:var(--t2)}.seg button.on{background:#24334a;color:var(--t1)}
+/* filters: one chip look on every tab */
+.fchips.one .fc{background:var(--chip);border-color:var(--border)}.fchips.one .fc.on{background:var(--blue);border-color:var(--blue);color:#fff}
+/* share button: quieter */
+.evh .hb.r{width:32px;height:32px;border-radius:50%;background:transparent;border-color:var(--border);color:var(--t2);font-size:14px}
+/* greyed mats a little easier to read */
+.mgrp.off{opacity:.55}
+/* bottom tab bar: real line icons */
+.tab i{background:none!important;width:22px;height:22px;border-radius:0;color:var(--t3)}.tab i svg{width:22px;height:22px;display:block}.tab.on i{color:var(--lblue)}.tab{color:var(--t3)}

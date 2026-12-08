@@ -1,14 +1,14 @@
 // flo.js: every FloWrestling read the app makes.
 // Two sources. "flo": phones read Flo directly (Flo has refused these since 2026-12-08, except its tournament search).
-// "mac" (test, 2026-12-08): the Mac reads Flo and writes each event to Firebase (Event Tracker/tools/matside_reader.py); phones read
-// Firebase, so Flo sees one reader however many phones are watching. Turn on with ?src=mac (kept on the phone), off with ?src=flo.
+// "mac" (the default since 2026-12-08): the Mac reads Flo and writes each event to Firebase (Event Tracker/tools/matside_reader.py); phones read
+// Firebase, so Flo sees one reader however many phones are watching. ?src=flo switches a phone back to direct reads (kept on the phone), ?src=mac returns it.
 'use strict';
 const FLO = (() => {
   const API = 'https://prod-web-api.flowrestling.org/api/event-hub/';
   const WWW = 'https://www.flowrestling.org/api/flowrestling/event-hub/';
   const SCHED = 'https://api.flowrestling.org/api/experiences/web/schedule/tab';
   const FB = 'https://mat-side-live-default-rtdb.firebaseio.com';
-  const SRC = (() => { try { const q = new URLSearchParams(location.search).get('src'); if (q === 'mac' || q === 'flo') localStorage.setItem('msl_src', q); return localStorage.getItem('msl_src') || 'flo'; } catch (e) { return 'flo'; } })();
+  const SRC = (() => { try { const q = new URLSearchParams(location.search).get('src'); if (q === 'mac' || q === 'flo') localStorage.setItem('msl_src', q); return localStorage.getItem('msl_src') || 'mac'; } catch (e) { return 'mac'; } })(); // the Mac is the default since 2026-12-08 (Neil: "Yes")
   const viaMac = SRC === 'mac';
 
   async function getJSON(url, opts = {}) {

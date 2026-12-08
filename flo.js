@@ -178,19 +178,19 @@ const FLO = (() => {
   async function schedule(id) { if (viaMac) return []; return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
   async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
   async function teamScores(id) {
-    if (viaMac) return [];
+    if (viaMac) return (await fbGet(id, 'scores').catch(() => null)) || [];
     const groups = (await getJSON(`${API}${id}/team-scores`)).results || [];
     const res = await pool(groups, 3, g => getJSON(`${API}${id}/team-scores/group?groupFilter=${encodeURIComponent(JSON.stringify({ id: 'teamScoreGroup', type: 'string', value: g.id }))}`));
     return groups.map((g, i) => ({ id: g.id, title: g.title, items: res[i]?.items || [] }));
   }
   async function teams(id) {
-    if (viaMac) return [];
+    if (viaMac) return (await fbGet(id, 'teams').catch(() => null)) || [];
     let out = [], off = 0;
     for (;;) { const d = (await getJSON(`${API}${id}/teams`, { body: { filters: [], search: null, limit: 50, offset: off } })).data?.results || []; out = out.concat(d); if (d.length < 50) break; off += 50; }
     return out;
   }
   async function participants(id) {
-    if (viaMac) return [];
+    if (viaMac) return (await fbGet(id, 'people').catch(() => null)) || [];
     let out = [], off = 0;
     for (;;) { const d = (await getJSON(`${API}${id}/participants`, { body: { filters: [], search: null, limit: 100, offset: off } })).data || []; out = out.concat(d); if (d.length < 100 || off > 3000) break; off += 100; }
     return out;

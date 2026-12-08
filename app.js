@@ -1173,8 +1173,10 @@ function nowFilterSheet(id, m) {
       return `${g(3)}${fc('All followed', u.nowMode === 'following' && !u.fFol, 'ffol', '*')}</div>${fw.length ? `<h4>Wrestler</h4>${g(3)}${fw.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}${ft.length ? `<h4>Team</h4>${g(3)}${ft.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}`; })() : '<div class="fchips"><span class="mut">Not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</span></div>'}
     <div class="sgh nar" data-sec="team">Additional filters</div><h3>Team</h3>${g(3)}${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
     ${dv.length > 1 ? `<h3 data-sec="div">Division</h3>${g(4)}${dv.map(x => fc(x, u.fDiv === x, 'fdiv', x)).join('')}</div>` : ''}
-    <h3 data-sec="wt">Weight</h3>${g(6)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>
-    <h3 data-sec="mat">Mat</h3>${g(4)}${Object.keys(q).map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>
+    <h3 data-sec="wt">Weight</h3>${wts.length ? `${g(6)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>` : '<div class="mut sempty">Weights aren’t posted on FloWrestling yet.</div>'}
+    <h3 data-sec="mat">Mat</h3>${(() => { // mats in the queue now, plus any a bout has been on today (Neil, 2026-12-08: an empty Mat section looked like nothing happened)
+      const ms = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {}).filter(Boolean)])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      return ms.length ? `${g(4)}${ms.map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>` : '<div class="mut sempty">No mats assigned yet. FloWrestling assigns mats as bouts are called.</div>'; })()}
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div></div>`;
 }
 
@@ -1458,7 +1460,7 @@ function shareSheet(id) {
 // ---------------- Clicks ----------------
 let sheetOpen = null;
 function openSheet(html, sec) { closeSheet(); const d = document.createElement('div'); d.innerHTML = html; sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen); swipeClose(sheetOpen);
-  const sh = sheetOpen.querySelector('.sheet'), t = sec && sec !== 'fol' && sh?.querySelector(`[data-sec="${sec}"]`); if (t) sh.scrollTop = Math.max(0, t.getBoundingClientRect().top - sh.getBoundingClientRect().top + sh.scrollTop - 14); }
+  const sh = sheetOpen.querySelector('.sheet'), t = sec && sec !== 'fol' && sh?.querySelector(`[data-sec="${sec}"]`); if (t) { sh.scrollTop = Math.max(0, t.getBoundingClientRect().top - sh.getBoundingClientRect().top + sh.scrollTop - 14); t.classList.add('hl'); } } // the tapped section's title turns blue, so it's clear where the sheet opened
 function reSheet(html) { const y = sheetOpen?.querySelector('.sheet')?.scrollTop || 0; openSheet(html); const sh = sheetOpen?.querySelector('.sheet'); if (sh) sh.scrollTop = y; } // a pick redraws the sheet in place
 // Every popup closes with a swipe down from its top, like a phone sheet (Neil, 2026-12-08: "filter popup doesnt allow a slide down to close")
 function swipeClose(bg) {

@@ -327,3 +327,7 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .qrc{width:200px;margin:16px auto 12px;padding:12px;background:#fff;border-radius:16px}.qrc img{display:block;width:100%;height:auto;image-rendering:pixelated}
 .btn.sec{background:var(--chip);border:1px solid var(--border);color:var(--t1);margin-top:8px}
 .shapp svg{vertical-align:-3px;margin-right:3px}.hs svg,.evh .hb.r svg{display:block}
+
+/* filter sheet: the section a chip opened is marked; empty sections say why (2026-12-08) */
+.sheet h3.hl{color:var(--accent)}
+.sheet .sempty{font-size:13px;margin:4px 0 6px}

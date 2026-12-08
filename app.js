@@ -365,7 +365,8 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
-  const lg = logo ? `<img class="logo ${logo}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
+  // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
+  const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
   // Event pages: one centered tournament header, fixed at the top of every screen (Neil, 2026-12-08: "a nicer tournament header. needs to be centered and a fixture in all screens")
   const inf = id && M[id]?.info;
   if (inf) {

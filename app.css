@@ -331,3 +331,6 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 /* filter sheet: the section a chip opened is marked; empty sections say why (2026-12-08) */
 .sheet h3.hl{color:var(--accent)}
 .sheet .sempty{font-size:13px;margin:4px 0 6px}
+/* countdown seconds sit in a fixed two-digit slot so the status line never shifts as it ticks (2026-12-08) */
+.evt{font-variant-numeric:tabular-nums}
+.evh .evb .evt .tsec,.evt .tsec{display:inline-block;min-width:2ch;text-align:right;overflow:visible}

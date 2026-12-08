@@ -437,7 +437,7 @@ function evTick(m) {
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
   const last = m.schedAt || m.loadedAt || now, stale = polling && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
-  const upd = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in ${Math.min(left, POLL_LIVE / 1000)} s` : 'updating…';
+  const upd = !polling ? '' : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in <span class="tsec">${Math.min(left, POLL_LIVE / 1000)}</span> s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
   if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
   if (mins <= 0) return `<b class="tks">STARTING</b>${upd ? ' · ' + upd : ''}`;

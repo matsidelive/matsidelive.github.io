@@ -275,3 +275,11 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .sk{display:block;border-radius:6px;background:linear-gradient(90deg,#162033 0%,#1e2a40 50%,#162033 100%);background-size:200% 100%;animation:lsh 1.3s ease-in-out infinite}
 .sk.a{width:52px;height:52px;flex:none;border-radius:10px}.sk.b{height:12px;width:70%}.sk.c{height:8px;width:20%;margin-left:12px}
 @keyframes lsh{0%{background-position:100% 0}100%{background-position:-100% 0}}
+/* Filter sheet buttons in even grids, one size per group, ✕ on each pick (Neil, 2026-12-08: "a more uniform size to all the buttons") */
+.sheet .fchips.fg2,.sheet .fchips.fg3,.sheet .fchips.fg4,.sheet .fchips.fg5{display:grid;gap:8px}
+.sheet .fg2{grid-template-columns:repeat(2,1fr)}.sheet .fg3{grid-template-columns:repeat(3,1fr)}.sheet .fg4{grid-template-columns:repeat(4,1fr)}.sheet .fg5{grid-template-columns:repeat(5,1fr)}
+.sheet .fchips[class*=fg] .fc{min-width:0;height:44px;min-height:44px;padding:0 10px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13.5px}
+.sheet .fchips[class*=fg] .fc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .fchips[class*=fg] .fc i{font-style:normal;font-size:11px;opacity:.85;flex:none}
+.sheet .fg5 .fc{padding:0 4px}.sheet .fg5 .fc i{display:none}.sheet .fg5 .fc.on span::after{content:" ✕";font-size:10px;opacity:.85}
+.fchips.one{gap:3px;margin-right:0}.fchips.one .fc{flex:1 1 auto;padding:6px 4px;font-size:11px;letter-spacing:-.01em;text-align:center} /* fixed labels fill the row edge to edge, picks live in the filters line (Neil, 2026-12-08) */

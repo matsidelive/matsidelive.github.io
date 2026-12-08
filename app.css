@@ -314,3 +314,9 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .evh .evb{margin-left:calc(-1 * (var(--lw) + 12px) + max(18px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * (var(--lw) + 12px) + max(18px,env(safe-area-inset-right,0px)))}
 .tab{min-width:0;flex:1 1 0}.tab.home{border-right:1px solid var(--line)}
 .logo.sm{width:168px}
+/* My Events header, option B (Neil, 2026-12-08): centered logo, MY EVENTS label row like the event screens */
+.top.hmh{text-align:center;padding-bottom:0}.logo.hm{width:150px;margin:0 auto}
+.hmr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:9px 0 10px;border-top:1px solid var(--line);text-align:left}
+.hmr b{color:var(--lblue);font-size:12px;letter-spacing:.14em;font-weight:800}.hmr span{color:var(--t2);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Home Screen phones already clear the camera cutout through the safe area, so My Events needs no extra 40 px (Neil's screenshot, 2026-12-08) */
+@media (display-mode: standalone){.top.hmh{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}}

@@ -216,6 +216,9 @@ function etaFor(m, b, pos) {
 const etaBox = e => `<span class="eta${e.cls ? ' ' + e.cls : ''}"><b>${E(e.time)}</b><small>${e.mat ? E(e.mat) + ' · ' : ''}${E(e.sub)}</small></span>`;
 
 // ---------------- Loading & polling ----------------
+// Since 2026-12-08 Flo refuses event reads from phones (only its tournament search still answers), so say so plainly
+const READ_FAIL = () => FLO.SRC === 'mac' ? 'The MatSide Mac hasn’t read this event from FloWrestling yet. Try again in a minute.'
+  : 'FloWrestling isn’t sharing live event data with outside apps right now, so MatSide Live can’t open events. Tournament search still works.';
 async function loadEvent(id, force) {
   const m = model(id);
   if (m.loaded && !force) return m;
@@ -235,7 +238,7 @@ async function loadEvent(id, force) {
     await Promise.all([refreshSched(m), refreshScores(m)]);
     m.loaded = true; m.loadedAt = Date.now(); m.err = '';
     if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
-  } catch (e) { m.err = 'Could not reach FloWrestling. ' + e.message; }
+  } catch (e) { m.err = READ_FAIL(); }
   return m;
 }
 async function refreshSched(m) {
@@ -276,7 +279,9 @@ function startPolling(id) {
     tick++;
     m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
     if (tick % (POLL_SCORES / POLL_LIVE) === 0) await refreshScores(m);
-    if (!REPLAY && tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(rot, rot + 8); rot = (rot + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
+    // Through the Mac every bracket is checked each tick: the phone reads a ~2 KB list of versions and fetches only brackets that changed
+    if (!REPLAY && FLO.SRC === 'mac') await refreshBrackets(m, Object.keys(m.br));
+    else if (!REPLAY && tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(rot, rot + 8); rot = (rot + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
     if (REPLAY && REPLAY.auto) { REPLAY.cut = Math.min(1, REPLAY.cut + 1 / Math.max(m.replayTotal || 100, 1)); buildBouts(m); await refreshSched(m); }
     soft();
   }, POLL_LIVE);
@@ -853,7 +858,7 @@ async function confirmScreen(id) {
   draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
   let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
   try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id)]); }
-  catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">No FloWrestling event found for “${E(id)}”.</div>` })); }
+  catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
   if (route()[1] !== id) return;
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
   // Weight classes count even while Flo keeps them hidden before the event (Combat Christmas Classic: 35 set up, none posted 12 days out)
@@ -879,7 +884,7 @@ function loadingCard(m) {
   const order = ['event', 'brackets', 'people', 'mats'], at = Math.max(0, order.indexOf(m.step || 'event'));
   const lines = [['Event details', m.info ? `${(m.nTeams ?? teamList(m).length) || 'no'} teams` : ''], ['Brackets', m.nWts != null ? `${m.nWts} brackets` : ''], ['Wrestlers', m.people?.length ? `${m.people.length} entered` : ''], ['Mats and scores', '']];
   const chk = lines.map(([l, d], i) => `<div class="lst${i < at ? ' ok' : i === at ? ' now' : ''}"><i>${i < at ? '✓' : ''}</i><b>${l}</b><span>${i < at ? E(d) : i === at ? 'reading…' : ''}</span></div>`).join('');
-  const slow = Date.now() - (m.loadT0 || Date.now()) > 12000 ? `<div class="mut" style="margin-top:10px">FloWrestling is slow right now. Still reading…</div>` : '';
+  const slow = Date.now() - (m.loadT0 || Date.now()) > 12000 ? `<div class="mut" style="margin-top:10px">${FLO.SRC === 'mac' ? 'The MatSide Mac is reading this event from FloWrestling…' : 'FloWrestling is slow right now. Still reading…'}</div>` : '';
   return `<div class="card ldc">${chk}${slow}</div>`;
 }
 function loadingScreen(id, m, page) {
@@ -892,12 +897,12 @@ function loadingScreen(id, m, page) {
 async function eventRoute(id, page, rest, isSoft) {
   if (!Store.ev(id)) { history.replaceState(null, '', location.pathname + location.search + `#add/${id}`); return confirmScreen(id); } // nothing is saved until the person taps Open
   const m = model(id);
+  if (m.err && !m.loading && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My Events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   if (!m.loaded) {
     if (!isSoft) draw(loadingScreen(id, m, page));
     if (!m.loading) { m.loading = loadEvent(id).then(() => { m.loading = null; if (route()[1] === id) render(); }); }
     return;
   }
-  if (m.err && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My Events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'bouts' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);

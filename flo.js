@@ -1,12 +1,18 @@
-// flo.js: every FloWrestling read the app makes. Phones read Flo directly; nothing is stored on a server.
+// flo.js: every FloWrestling read the app makes.
+// Two sources. "flo": phones read Flo directly (Flo has refused these since 2026-12-08, except its tournament search).
+// "mac" (test, 2026-12-08): the Mac reads Flo and writes each event to Firebase (Event Tracker/tools/matside_reader.py); phones read
+// Firebase, so Flo sees one reader however many phones are watching. Turn on with ?src=mac (kept on the phone), off with ?src=flo.
 'use strict';
 const FLO = (() => {
   const API = 'https://prod-web-api.flowrestling.org/api/event-hub/';
   const WWW = 'https://www.flowrestling.org/api/flowrestling/event-hub/';
   const SCHED = 'https://api.flowrestling.org/api/experiences/web/schedule/tab';
+  const FB = 'https://mat-side-live-default-rtdb.firebaseio.com';
+  const SRC = (() => { try { const q = new URLSearchParams(location.search).get('src'); if (q === 'mac' || q === 'flo') localStorage.setItem('msl_src', q); return localStorage.getItem('msl_src') || 'flo'; } catch (e) { return 'flo'; } })();
+  const viaMac = SRC === 'mac';
 
   async function getJSON(url, opts = {}) {
-    const r = await fetch(url, { headers: { Accept: 'application/json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }, method: opts.body ? 'POST' : 'GET', body: opts.body ? JSON.stringify(opts.body) : undefined, cache: 'no-store' });
+    const r = await fetch(url, { headers: { Accept: 'application/json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }, method: opts.body ? 'POST' : 'GET', body: opts.body ? JSON.stringify(opts.body) : undefined, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
     if (!r.ok) throw new Error(r.status + ' ' + url);
     const t = await r.text();
     if (t.trim().startsWith('<')) throw new Error('Flo sent a web page, not data');
@@ -19,6 +25,43 @@ const FLO = (() => {
     }));
     return out;
   }
+
+  // ---------- Through the Mac (Firebase) ----------
+  // /ev/<id>/v holds a short hash per value; a phone re-reads only values whose hash changed (a whole event is ~450 KB, the list ~2 KB).
+  const fbJSON = async path => { const r = await fetch(`${FB}${path}.json`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSide server'); return r.json(); };
+  const wantAt = {}, verP = {}, cache = {};
+  function want(id) { // tells the Mac this event is open (it reads events opened in the last 30 min); at most once a minute
+    if (Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
+    fetch(`${FB}/want/${id}.json`, { method: 'PUT', body: '{".sv":"timestamp"}' }).catch(() => {});
+  }
+  function versions(id) { // memoized for 4 s so one refresh asks once
+    want(id);
+    const p = verP[id];
+    if (p && Date.now() - p.t < 4000) return p.v;
+    const v = (async () => {
+      for (let i = 0; i < 20; i++) { // first open of an event: the Mac starts reading within ~5 s and needs ~15-30 s for the brackets
+        const v = await fbJSON(`/ev/${id}/v`);
+        if (v && v.event && v.divisions) return v;
+        await new Promise(r => setTimeout(r, 3000));
+      }
+      throw new Error('The MatSide Mac has not read this event yet');
+    })();
+    verP[id] = { t: Date.now(), v };
+    v.catch(() => { delete verP[id]; });
+    return v;
+  }
+  async function fbGet(id, key) {
+    const h = (await versions(id))[key];
+    if (!h) throw new Error('not on the MatSide server: ' + key);
+    const c = cache[id + '/' + key];
+    if (c && c.h === h) return c.val;
+    const s = await fbJSON(`/ev/${id}/r/${key}`);
+    const val = JSON.parse(s);
+    cache[id + '/' + key] = { h, val };
+    return val;
+  }
+  const evData = async id => viaMac ? (await fbGet(id, 'event')).data : (await getJSON(API + id)).data;
+  const divData = async id => viaMac ? (await fbGet(id, 'divisions')).data : (await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data;
 
   // ---------- Event search ----------
   function walkRows(o, acc) {
@@ -84,7 +127,7 @@ const FLO = (() => {
     return lat || lon ? { lat, lon } : null;
   }
   async function meta(id) { // where it is and what kind of event (for the Add screen's lists and filters)
-    const d = (await getJSON(API + id)).data, c = d.location?.coordinates;
+    const d = await evData(id), c = d.location?.coordinates;
     const t = d.title || '';
     const dual = !!d.isSeasonDual || (!d.isSeasonTournament && /\s@\s|\bvs\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad\b/i.test(t));
     // listed: Flo only lists it from a team's season schedule (isSeasonTournament/isSeasonDual); those never carry brackets or scores. signup: entries taken through Flo, brackets come later.
@@ -99,7 +142,7 @@ const FLO = (() => {
   // (2026 Combat Christmas Classic, Dec 19: 35 weights over 7 age divisions, all still hidden 12 days out); posted = brackets Flo shows.
   async function weightSetup(id) {
     try {
-      const o = Object.values((await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data?.bracketOptionsContent?.bracketOptions || {});
+      const o = Object.values((await divData(id))?.bracketOptionsContent?.bracketOptions || {});
       const per = o.map(l => l.filter(b => isWeight(b.text)).length), w = Math.max(0, ...per), all = o.reduce((n, l) => n + l.length, 0);
       return { code: w < 5 && all >= 2 ? -2 : w, total: per.reduce((a, b) => a + b, 0), divs: per.filter(Boolean).length, posted: o.reduce((n, l) => n + l.filter(b => !b.isDisabled).length, 0) };
     } catch (e) { return { code: -1, total: 0, divs: 0, posted: 0 }; }
@@ -112,17 +155,17 @@ const FLO = (() => {
     try { if (((await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []).length) return { live: true, teams }; } catch (e) {}
     try { return { live: (await divisions(id)).some(v => v.brackets.length), teams }; } catch (e) { return { live: false, teams }; }
   }
-  async function coords(id) { const d = (await getJSON(API + id)).data; return fixC(d.location?.coordinates); }
+  async function coords(id) { const d = await evData(id); return fixC(d.location?.coordinates); }
 
   // ---------- One event ----------
   async function event(id) {
-    const d = (await getJSON(API + id)).data;
+    const d = await evData(id);
     const a = d.location?.address || {};
-    return { id: String(d.coreId || id), hubId: d.id, title: d.title, status: d.status, start: d.startDate, end: d.endDate,
+    return { id: String(d.coreId || id), hubId: d.id || d.eventId, title: d.title, status: d.status || d.eventStatus, start: d.startDate, end: d.endDate,
       tz: d.timeZone || 'America/New_York', venue: d.location?.name || '', line1: a.line1 || '', city: a.city || '', state: a.state || '', zip: a.zipCode || '' };
   }
   async function divisions(id) {
-    const d = (await getJSON(`${API}${id}/brackets/divisions?filter=null&search=null&tab=null`)).data;
+    const d = await divData(id);
     const divs = Object.values(d.divisionContent?.divisions || {}).flat();
     const opts = d.bracketOptionsContent?.bracketOptions || {};
     const out = divs.map(v => ({ id: v.divisionId, name: v.text, brackets: (opts[v.divisionId] || []).filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) }));
@@ -130,21 +173,24 @@ const FLO = (() => {
     for (const [k, list] of Object.entries(opts)) if (!out.some(v => v.id === k) && list.some(b => !b.isDisabled)) out.push({ id: k, name: d.divisionContent?.title || 'Tournament', brackets: list.filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) });
     return out;
   }
-  async function bracket(id, bracketId) { return getJSON(`${WWW}${id}/brackets-compact/${bracketId}`); }
+  async function bracket(id, bracketId) { return viaMac ? fbGet(id, 'b_' + bracketId) : getJSON(`${WWW}${id}/brackets-compact/${bracketId}`); }
   async function brackets(id, list) { return pool(list, 6, b => bracket(id, b)); }
-  async function schedule(id) { return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
-  async function boutDetail(id, boutId) { return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
+  async function schedule(id) { if (viaMac) return []; return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
+  async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
   async function teamScores(id) {
+    if (viaMac) return [];
     const groups = (await getJSON(`${API}${id}/team-scores`)).results || [];
     const res = await pool(groups, 3, g => getJSON(`${API}${id}/team-scores/group?groupFilter=${encodeURIComponent(JSON.stringify({ id: 'teamScoreGroup', type: 'string', value: g.id }))}`));
     return groups.map((g, i) => ({ id: g.id, title: g.title, items: res[i]?.items || [] }));
   }
   async function teams(id) {
+    if (viaMac) return [];
     let out = [], off = 0;
     for (;;) { const d = (await getJSON(`${API}${id}/teams`, { body: { filters: [], search: null, limit: 50, offset: off } })).data?.results || []; out = out.concat(d); if (d.length < 50) break; off += 50; }
     return out;
   }
   async function participants(id) {
+    if (viaMac) return [];
     let out = [], off = 0;
     for (;;) { const d = (await getJSON(`${API}${id}/participants`, { body: { filters: [], search: null, limit: 100, offset: off } })).data || []; out = out.concat(d); if (d.length < 100 || off > 3000) break; off += 100; }
     return out;
@@ -153,5 +199,5 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { SRC, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

@@ -366,6 +366,15 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i></i>${l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   const lg = logo ? `<img class="logo ${logo}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
+  // Event pages: one centered tournament header, fixed at the top of every screen (Neil, 2026-12-08: "a nicer tournament header. needs to be centered and a fixture in all screens")
+  const inf = id && M[id]?.info;
+  if (inf) {
+    const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+    const where = [inf.venue, inf.city && inf.state ? `${inf.city}, ${inf.state}` : inf.city].filter(Boolean)[0] || '';
+    const bkI = back ? `<a class="hb l" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
+    const shI = share ? `<button class="hb r" data-act="share" aria-label="Share">⤴</button>` : '';
+    return `<header class="top evh">${bkI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
+  }
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function replayBar(m) {

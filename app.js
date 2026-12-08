@@ -4,7 +4,8 @@ const $app = document.getElementById('app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const Q = new URLSearchParams(location.search);
 const REPLAY = Q.has('replay') ? { cut: Math.min(1, Math.max(0, parseFloat(Q.get('replay')) || 0.6)), auto: false } : null;
-const POLL_LIVE = 20000, POLL_SCORES = 60000, POLL_ALL = 180000;
+// Through the Mac a phone checks every 10 s (a ~2 KB version list; Neil, 2026-12-08: the bout list and mat times must be current)
+const POLL_LIVE = FLO.SRC === 'mac' ? 10000 : 20000, POLL_SCORES = 60000, POLL_ALL = 180000;
 
 // ---------------- Store (this phone only) ----------------
 const Store = {

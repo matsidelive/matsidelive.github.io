@@ -1047,7 +1047,7 @@ function filterBar(id, m, tab) {
   const use = FUSE[tab] || '';
   const ch = (l, on, act, k, v = '') => `<button class="fc${on ? ' on' : ''}${k && !use.includes(k) ? ' na' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
   const multi = divsOf(m).length > 1;
-  const chips = `<div class="fchips one">${ch('All', !fAny(u), 'nowmode', '', 'all')}${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team')}${multi ? ch('Age', !!u.fDiv, 'nowfilter', 'div', 'div') : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt')}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat')}</div>`;
+  const chips = `<div class="fchips one">${ch('All', !fAny(u), 'nowmode', '', 'all')}${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team')}${multi ? ch('Division', !!u.fDiv, 'nowfilter', 'div', 'div') : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt')}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat')}</div>`;
   const set = [];
   if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } else set.push(['★ All followed', 'fol:*', 'fol']); }
   for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k, 'wr']);
@@ -1140,7 +1140,7 @@ function nowFilterSheet(id, m) {
       // followed picks split into Wrestler and Team (Neil, 2026-12-08: "under following it should say Wrestler and Team")
       return `${g(3)}${fc('All followed', u.nowMode === 'following' && !u.fFol, 'ffol', '*')}</div>${fw.length ? `<h4>Wrestler</h4>${g(3)}${fw.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}${ft.length ? `<h4>Team</h4>${g(3)}${ft.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}`; })() : '<div class="fchips"><span class="mut">Not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</span></div>'}
     <div class="sgh nar" data-sec="team">Additional filters</div><h3>Team</h3>${g(3)}${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
-    ${dv.length > 1 ? `<h3 data-sec="div">Age group</h3>${g(4)}${dv.map(x => fc(x, u.fDiv === x, 'fdiv', x)).join('')}</div>` : ''}
+    ${dv.length > 1 ? `<h3 data-sec="div">Division</h3>${g(4)}${dv.map(x => fc(x, u.fDiv === x, 'fdiv', x)).join('')}</div>` : ''}
     <h3 data-sec="wt">Weight</h3>${g(6)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>
     <h3 data-sec="mat">Mat</h3>${g(4)}${Object.keys(q).map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div></div>`;
@@ -1248,7 +1248,7 @@ function boutsFilterSheet(id, m) {
   const u = m.ui, dv = divsOf(m), wts = [...new Set(m.bouts.filter(b => !u.bDiv || b.div === u.bDiv).map(b => b.wt))].sort((a, b) => parseFloat(a) - parseFloat(b)), mats = Object.keys(queue(m));
   const fc = (l, on, act, v) => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${E(l)}</button>`;
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter bouts</h2>
-    ${dv.length > 1 ? `<h3>Age group</h3><div class="fchips">${dv.map(d => fc(d, u.bDiv === d, 'bdiv', d)).join('')}</div>` : ''}
+    ${dv.length > 1 ? `<h3>Division</h3><div class="fchips">${dv.map(d => fc(d, u.bDiv === d, 'bdiv', d)).join('')}</div>` : ''}
     <h3>Weight</h3><div class="fchips">${wts.map(w => fc(w, u.bWt === w, 'bwt', w)).join('')}</div>
     ${mats.length ? `<h3>Mat</h3><div class="fchips">${mats.map(x => fc(x, u.bMat === x, 'bmat', x)).join('')}</div>` : ''}
     <h3>Team</h3><div class="fchips">${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.bTeam === t.name, 'bteam', t.name)).join('')}</div>

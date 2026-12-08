@@ -306,3 +306,4 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .finm{flex:none;background:none;border:0;color:var(--lblue);font-size:12px;font-weight:700;padding:5px 4px;white-space:nowrap}.finm[hidden]{display:none}
 .finx{flex:none;background:none;border:0;color:var(--lblue);font-size:12.5px;font-weight:700;padding:5px 2px 5px 6px}
 .finn{color:var(--t3);font-size:11px;font-weight:600;padding:4px 0 0}
+@media (max-width:385px){.fchips.one{gap:2px}.fchips.one .fc{padding:6px 3px}} /* "Division" is longer than "Age": keep the 7 chips on one row on small phones */

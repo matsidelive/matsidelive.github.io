@@ -65,7 +65,7 @@ tr.tap{cursor:pointer}
 .stat{display:flex;gap:8px;margin:2px 0 14px}.stat div{flex:1;background:var(--card);border-radius:12px;padding:10px;text-align:center}
 .stat b{display:block;font-size:20px;font-weight:800;color:var(--hi)}.stat span{font-size:11px;color:var(--mut);font-weight:600}
 .hr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:9px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
-.hr .wl{font-weight:800;width:20px;flex:none}.hr .wl.l{color:#f87171}.hr .wl.w{color:#4ade80}
+.hr .wl{font-weight:800;width:20px;flex:none}.hr .wl.l{color:var(--dim)}.hr .wl.w{color:var(--hi)} /* green and red are mat colors only, never win/loss (Neil, 2026-12-08): W bright, L dimmed, like the bout cards */
 .hr .o{flex:1;min-width:0}.hr .o small{display:block;font-size:11.5px;color:var(--dim)}.hr .r{font-size:12.5px;color:#cbd5e1;text-align:right}
 .hr .num{width:40px;flex:none;font-weight:800;color:var(--fg)}
 .btn{display:block;width:100%;margin-top:14px;background:var(--blue);color:#fff;text-align:center;border-radius:12px;padding:13px;font-weight:700;font-size:15px}
@@ -214,3 +214,8 @@ a.bc:active{background:#0f1a33}
 .sheet .grab{touch-action:none;box-sizing:content-box;border:8px solid transparent;background-clip:padding-box;margin:-8px auto 4px} /* bigger touch area for the swipe, same 40x5 bar */
 .inp:focus::placeholder{opacity:0;color:transparent} /* tapping into a box clears the hint text and 🔍 (Neil, 2026-12-08); opacity hides the color emoji too */
 .fset.folw{margin:14px 0 10px}.folw .fsh{padding:12px 13px;font-size:13px;color:var(--fg)}.folb{padding:0 11px 12px}.folb h3{margin-top:4px} /* Event tab: who you follow, collapsed */
+.folw .fsh b{color:var(--hi);font-size:13.5px;font-weight:800;flex:none}.folw .fsh span{flex:1;min-width:0;text-align:right;color:var(--mut);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fset.folw+.fset.folw{margin-top:0}.folw .wrl{max-height:46vh}.wrr .fs{text-decoration:none;color:#475569;font-size:15px;font-weight:800;margin-left:auto}.wrr.on .fs{color:var(--lblue)}.wrr.on b{color:var(--lblue)}
+.top.evh{padding-left:max(76px,env(safe-area-inset-left,0px));padding-right:max(76px,env(safe-area-inset-right,0px))}.evh .evb{margin-left:calc(-76px + max(18px,env(safe-area-inset-left,0px)));margin-right:calc(-76px + max(18px,env(safe-area-inset-right,0px)))}
+.evh .hlogo{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:max(10px,env(safe-area-inset-left,0px));display:block;width:62px}.evh .hlogo img{display:block;width:100%;height:auto;mix-blend-mode:screen} /* logo top-left, taps to My events (Neil, 2026-12-08) */
+.evh .hbk{color:var(--lblue);font-size:17px;font-weight:700;margin-right:7px;letter-spacing:0;text-decoration:none}

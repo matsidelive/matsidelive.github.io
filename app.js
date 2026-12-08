@@ -372,9 +372,12 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   if (inf) {
     const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
     const where = [inf.venue, inf.city && inf.state ? `${inf.city}, ${inf.state}` : inf.city].filter(Boolean)[0] || '';
-    const bkI = back ? `<a class="hb l" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
+    // Our logo sits top-left on every event screen and goes back to My events (Neil, 2026-12-08: "we need our logo incorporated across the top
+    // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
+    const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
+    const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
     const shI = share ? `<button class="hb r" data-act="share" aria-label="Share">⤴</button>` : '';
-    return `<header class="top evh">${bkI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
+    return `<header class="top evh">${lgI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
   }
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
@@ -939,11 +942,16 @@ function eventTab(id, m) {
     body += followCard();
   }
   const T = teamList(m);
-  // Teams and wrestlers to follow sit in one collapsed line, not a full-screen grid (Neil, 2026-12-08: "teams or wrestlers to follow need to be a collapsed list")
-  const who = [...f.wrestlers.map(w => w.name), ...f.teams.map(t => schoolName(t))];
-  body += `<div class="fset folw${m.ui.folOpen ? ' on' : ''}"><button class="fsh" data-act="folopen"><span>${who.length ? `Following ${who.length}: ${E(who.join(', '))}` : 'Follow teams or wrestlers'}</span><i>▾</i></button>${m.ui.folOpen ? `<div class="folb"><h3>Teams · tap ☆ to follow</h3><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>
-    <a class="fbtn" href="#e/${id}/wrestlers">Pick wrestlers to follow</a></div>` : ''}</div>
-    <div class="mut" style="margin-top:14px">Results and mats come straight from FloWrestling. <a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on Flo ›</a></div>`;
+  // Teams and Wrestlers to follow: two collapsed dropdowns, never a full-screen grid (Neil, 2026-12-08: "it should have a teams and a wrestler
+  // dropdown to expand. if no wrestlers or teams are posted, buttons stay but it says none posted yet")
+  const fTeams = f.teams.map(t => schoolName(t)), fWres = f.wrestlers.map(w => w.name);
+  const tSum = !T.length ? 'None posted yet' : fTeams.length ? `Following ${fTeams.join(', ')}` : `${T.length} teams`;
+  body += `<div class="fset folw${m.ui.folT ? ' on' : ''}"><button class="fsh" data-act="folt"><b>Teams</b><span>${E(tSum)}</span><i>▾</i></button>${m.ui.folT ? `<div class="folb">${T.length ? `<div class="mut" style="margin:0 2px 8px">Tap ☆ to follow a team</div><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut">No teams are posted on FloWrestling yet. They appear here as soon as the event lists them.</div>'}</div>` : ''}</div>`;
+  const ents = (() => { const seen = new Set(); return entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; }).sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' })); })();
+  const wSum = !ents.length ? (fWres.length ? `Following ${fWres.join(', ')} · none posted yet` : 'None posted yet') : fWres.length ? `Following ${fWres.join(', ')}` : `${ents.length} wrestlers`;
+  const eq = (m.ui.ewq || '').trim().toLowerCase();
+  body += `<div class="fset folw${m.ui.folW ? ' on' : ''}"><button class="fsh" data-act="folw"><b>Wrestlers</b><span>${E(wSum)}</span><i>▾</i></button>${m.ui.folW ? `<div class="folb">${ents.length ? `<input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off"><div class="wrl">${ents.map(e => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase(); return `<button class="wrr${on ? ' on' : ''}" data-act="followw" data-v="${E(e.key)}" data-k="${E(k)}"${eq && !k.includes(eq) ? ' hidden' : ''}><b>${E(e.lf)}</b><span>${E((e.code || '').toUpperCase())}${e.wt ? ' · ' + E(e.wt) : ''}</span><s class="fs">${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}<a class="fbtn" href="#e/${id}/wrestlers">${ents.length ? 'More ways to find (by team, by weight)' : 'Add a wrestler by name'}</a></div>` : ''}</div>`;
+  body += `<div class="mut" style="margin-top:14px">Results and mats come straight from FloWrestling. <a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on Flo ›</a></div>`;
   return shell({ ev: i.title, title, meta, back: ['home', 'My events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
 function latestRow(id, m, b) {
@@ -1266,11 +1274,11 @@ function boutPage(id, m, rest) {
   const b = m.byId[rest[0]]; if (!b) return nowTab(id, m);
   const pos = position(m)[b.id];
   const side = s => { if (!s) return { h: '<div class="nm">TBD</div>', today: '' }; const r = record(m, s.key);
-    const today = wrestlerBouts(m, s.key).filter(x => x.done && x.id !== b.id).map(x => { const me = x.top?.key === s.key ? x.top : x.bot, o = opp(x, s.key); return `<div class="hr" style="display:block"><b style="font-size:12.5px;color:${me.winner ? '#4ade80' : '#f87171'}">${me.winner ? 'W' : 'L'} ${E(resultText(x))}</b><small style="display:block;color:var(--mut);font-size:11px">${E(o?.name || '')} (${E(o?.code || '')}) · ${E(x.round || '')}</small></div>`; }).join('') || '<div class="mut">No other bouts today</div>';
+    const today = wrestlerBouts(m, s.key).filter(x => x.done && x.id !== b.id).map(x => { const me = x.top?.key === s.key ? x.top : x.bot, o = opp(x, s.key); return `<div class="hr" style="display:block"><b style="font-size:12.5px;color:${me.winner ? 'var(--hi)' : 'var(--dim)'}">${me.winner ? 'W' : 'L'} ${E(resultText(x))}</b><small style="display:block;color:var(--mut);font-size:11px">${E(o?.name || '')} (${E(o?.code || '')}) · ${E(x.round || '')}</small></div>`; }).join('') || '<div class="mut">No other bouts today</div>';
     return { r, today, s }; };
   const A = side(b.top), B = side(b.bot);
   const h2h = b.top && b.bot ? m.bouts.filter(x => x.done && x.id !== b.id && [x.top?.key, x.bot?.key].includes(b.top.key) && [x.top?.key, x.bot?.key].includes(b.bot.key)) : [];
-  const st = b.done ? `<span style="color:#4ade80">${E(resultText(b))}</span>` : pos ? `<span style="color:#fb923c">${E(pos.mat)} · ${posLabel(pos.i).toLowerCase()}</span>` : 'waiting for a mat';
+  const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:#fb923c">${E(pos.mat)} · ${posLabel(pos.i).toLowerCase()}</span>` : 'waiting for a mat';
   const nm = (s, right) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}" style="color:${wColor(id, s.key) || 'var(--hi)'};font-weight:800;font-size:16px;${right ? 'text-align:right' : ''}">${E(s.name)}${followsW(id, s.key) ? ' ★' : ''}<small style="display:block;font-size:12px;color:var(--mut);font-weight:600">${E(s.code)}${s.seed ? ' · seed ' + s.seed : ''}${b.done ? ' · ' + E(s.score ?? '') : ''}</small></a>` : '<span class="nm">To be decided</span>';
   const [win, lose] = nextPath(m, b);
   const body = `<div class="mut">${E(b.round || '')} · ${E(b.wt)} · Bout #${E(b.n)} · ${st}</div>
@@ -1387,7 +1395,8 @@ document.addEventListener('click', async e => {
       else { let l = u.nowMode === 'following' && u.fFol ? [...u.fFol] : []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (l.length) { u.fFol = l; u.nowMode = 'following'; } else { u.fFol = null; u.nowMode = 'all'; } }
       closeSheet(); openSheet(nowFilterSheet(id, m)); return soft(); }
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
-    case 'folopen': m.ui.folOpen = !m.ui.folOpen; return soft();
+    case 'folt': m.ui.folT = !m.ui.folT; return soft();
+    case 'folw': m.ui.folW = !m.ui.folW; return soft();
     case 'rmf': { const u = m.ui, [t, ...r] = v.split(':'), x = r.join(':');
       if (t === 'fol') { if (x === '*' || !u.fFol) { u.fFol = null; u.nowMode = 'all'; } else { u.fFol = u.fFol.filter(y => y !== x); if (!u.fFol.length) { u.fFol = null; u.nowMode = 'all'; } } }
       else if (t === 'wr') { u.fWr = (u.fWr || []).filter(y => y !== x); if (!u.fWr.length) u.fWr = null; }
@@ -1437,6 +1446,7 @@ document.addEventListener('input', e => {
     document.querySelectorAll('.teams:not(.mine) [data-act=pickteam]').forEach(b => { const on = !q || b.dataset.k.includes(q); b.hidden = !on; n += on; });
     const t = document.getElementById('tnone'); if (t) { t.hidden = n > 0; t.textContent = `No team matches “${e.target.value}”.`; } return;
   }
+  if (e.target.id === 'ewq') { const r = route(), m = model(r[1]); m.ui.ewq = e.target.value; const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.folw .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
   if (e.target.id === 'mwq') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.wrl .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
   if (e.target.id === 'wq') { const r = route(), m = model(r[1]); m.ui.q = e.target.value; const pos = e.target.selectionStart; draw(wrestlersStep(r[1], m)); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }

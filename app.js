@@ -399,7 +399,7 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
     return `<header class="top evh">${lgI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
-  if (logo === 'home') return `<header class="top hmh"><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
+  if (logo === 'home') return `<header class="top hmh"><button class="hs" data-act="shareapp" aria-label="Share MatSide Live">⤴</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
@@ -485,6 +485,7 @@ function home() {
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;
+  body += `<button class="skip shapp" data-act="shareapp">⤴ Share MatSide Live</button>`; // share the app itself, not one event (Neil, 2026-12-08: "I wanna share the generic app")
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });
 }
@@ -1407,6 +1408,14 @@ function teamPage(id, m, rest) {
 }
 
 // Share sheet
+const APP_URL = 'https://matsidelive.github.io/';
+function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
+    <div class="mut">Have them scan this with their phone camera, or send them the link. They start with an empty My Events and add their own tournaments.</div>
+    <div class="qrc"><img src="img/qr-app.png" alt="QR code for ${APP_URL}"></div>
+    <input class="inp" style="font-size:13px;text-align:center" readonly value="${APP_URL}" id="shareurl">
+    <button class="btn" data-act="sendlink">Send link…</button><button class="btn sec" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;
+}
 function shareSheet(id) {
   const f = fol(id);
   const base = location.origin + location.pathname;
@@ -1497,6 +1506,10 @@ document.addEventListener('click', async e => {
     case 'div': m.ui.div = v; if (m.ui.fDiv) { m.ui.fDiv = v; m.ui.fWt = null; } return render();
     case 'scoregroup': m.ui.scoreGroup = v; return render();
     case 'share': LOG('opened share'); return openSheet(shareSheet(id));
+    case 'shareapp': LOG('opened app share'); return openSheet(appShareSheet());
+    case 'sendlink': { const d = { title: 'MatSide Live', text: 'Live wrestling bout times and results from FloWrestling.', url: APP_URL };
+      if (navigator.share) { try { await navigator.share(d); LOG('sent app link'); } catch (err) {} return; }
+      try { await navigator.clipboard.writeText(APP_URL); a.textContent = 'Link copied'; } catch (err) { document.getElementById('shareurl').select(); a.textContent = 'Press and hold to copy'; } return; }
     case 'copy': { const inp = document.getElementById('shareurl'); try { await navigator.clipboard.writeText(inp.value); a.textContent = 'Copied'; LOG('copied share link', { detail: inp.value }); } catch (err) { inp.select(); a.textContent = 'Press and hold to copy'; } return; }
     case 'retry': m.loaded = false; m.err = ''; return render();
     case 'replayauto': REPLAY.auto = !REPLAY.auto; return soft();

@@ -1199,7 +1199,7 @@ function wrSheet(id, m) {
     .sort((a, b) => a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Wrestlers</h2>
     <input id="mwq" class="inp" placeholder="🔍 Search ${list.length} wrestlers" autocomplete="off">
-    <div class="wrl">${list.map(e => `<button class="wrr${wrPick(m, sel, e.key) ? ' on' : ''}" data-act="fwr" data-v="${E(e.key)}" data-k="${E(e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase())}"><b>${E(e.lf)}</b><span>${E(e.code || '')}${e.wt ? ' · ' + E(e.wt) : ''}</span><i>✕</i></button>`).join('')}</div>
+    <div class="wrl">${list.map(e => `<button class="wrr${wrPick(m, sel, e.key) ? ' on' : ''}" data-act="fwr" data-v="${E(e.key)}" data-k="${E(e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase())}">${(() => { const f = followsW(id, e.key), c = f && wColor(id, e.key); return `<span class="wst${f ? ' on' : ''}" data-act="wrstar" data-v="${E(e.key)}"${c ? ` style="color:${c}"` : ''}>${f ? '★' : '☆'}</span>`; })()}<b>${E(e.lf)}</b><span>${E(e.code || '')}${e.wt ? ' · ' + E(e.wt) : ''}</span><i>✕</i></button>`).join('')}</div>
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearwr">Clear wrestlers</button></div></div></div>`;
 }
 function nowFilterSheet(id, m) {
@@ -1684,6 +1684,10 @@ document.addEventListener('click', async e => {
       else if (t === 'team') u.fTeam = null; else if (t === 'div') u.fDiv = null; else if (t === 'wt') u.fWt = null; else if (t === 'mat') u.fMat = null;
       return soft(); }
     case 'wrsheet': return openSheet(wrSheet(id, m));
+    case 'wrstar': { // follow from the Wrestler filter (Neil, 2026-12-08); unfollow asks first, like the Event tab
+      if (!followsW(id, v)) { const p = entrantOf(m, v); if (p) toggleW(id, p); a.className = 'wst on'; a.textContent = '★'; const c = wColor(id, v); if (c) a.style.color = c; return soft(); }
+      if (!a.dataset.ask) { a.dataset.ask = '1'; a.className = 'wst on ask'; a.textContent = 'Unfollow?'; return; }
+      const w = folW(id, v); if (w) toggleW(id, w); delete a.dataset.ask; a.className = 'wst'; a.style.color = ''; a.textContent = '☆'; return soft(); }
     case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
     case 'fteam': m.ui.fTeam = m.ui.fTeam === v ? null : v; reSheet(nowFilterSheet(id, m)); return;

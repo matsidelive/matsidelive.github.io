@@ -326,3 +326,4 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .skip.shapp{display:block;width:100%;margin-top:6px;color:var(--lblue);font-weight:700}
 .qrc{width:200px;margin:16px auto 12px;padding:12px;background:#fff;border-radius:16px}.qrc img{display:block;width:100%;height:auto;image-rendering:pixelated}
 .btn.sec{background:var(--chip);border:1px solid var(--border);color:var(--t1);margin-top:8px}
+.shapp svg{vertical-align:-3px;margin-right:3px}.hs svg,.evh .hb.r svg{display:block}

@@ -395,11 +395,11 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
     // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
     const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
     const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
-    const shI = share ? `<button class="hb r" data-act="share" aria-label="Share">⤴</button>` : '';
+    const shI = share ? `<button class="hb r" data-act="share" aria-label="Share">${SHARE_ICON}</button>` : '';
     return `<header class="top evh">${lgI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
-  if (logo === 'home') return `<header class="top hmh"><button class="hs" data-act="shareapp" aria-label="Share MatSide Live">⤴</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
+  if (logo === 'home') return `<header class="top hmh"><button class="hs" data-act="shareapp" aria-label="Share MatSide Live">${SHARE_ICON}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
@@ -485,7 +485,7 @@ function home() {
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;
-  body += `<button class="skip shapp" data-act="shareapp">⤴ Share MatSide Live</button>`; // share the app itself, not one event (Neil, 2026-12-08: "I wanna share the generic app")
+  body += `<button class="skip shapp" data-act="shareapp">${SHARE_ICON} Share MatSide Live</button>`; // share the app itself, not one event (Neil, 2026-12-08: "I wanna share the generic app")
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });
 }
@@ -1408,6 +1408,7 @@ function teamPage(id, m, rest) {
 }
 
 // Share sheet
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M18.5 8v6M15.5 11h6"/></svg>'; // share = invite icon, person with + (Neil, 2026-12-08, option D)
 const APP_URL = 'https://matsidelive.github.io/';
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>

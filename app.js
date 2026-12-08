@@ -1210,14 +1210,14 @@ function nowFilterSheet(id, m) {
   const fc = (l, on, act, v, off) => `<button class="fc${on ? ' on' : ''}${off ? ' off' : ''}" data-act="${act}" data-v="${E(v)}"><span>${E(l)}</span>${on ? '<i>✕</i>' : ''}</button>`; // a pick shows ✕: tap again to remove it
   const g = n => `<div class="fchips fg${n}">`; // even grid per group (Neil, 2026-12-08: "a more uniform size to all the buttons")
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter</h2>
-    <div class="sgh" data-sec="fol">Following</div>${folItems(id).length ? (() => { const on = v => u.nowMode === 'following' && !!u.fFol?.includes(v), fw = folItems(id).filter(([v]) => v.startsWith('w:')), ft = folItems(id).filter(([v]) => v.startsWith('t:'));
+    <div class="sgh" data-sec="fol">Following</div>${folItems(id).length ? (() => { const on = v => u.nowMode === 'following' && (!u.fFol || u.fFol.includes(v)), fw = folItems(id).filter(([v]) => v.startsWith('w:')), ft = folItems(id).filter(([v]) => v.startsWith('t:'));
       // followed picks split into Wrestler and Team (Neil, 2026-12-08: "under following it should say Wrestler and Team")
-      return `${g(3)}${fc('All followed', u.nowMode === 'following' && !u.fFol, 'ffol', '*')}</div>${fw.length ? `<h4>Wrestler</h4>${g(3)}${fw.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}${ft.length ? `<h4>Team</h4>${g(3)}${ft.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}`; })() : '<div class="fchips"><span class="mut">Not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</span></div>'}
+      return `${fw.length ? `<h4>Wrestler</h4>${g(3)}${fw.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}${ft.length ? `<h4>Team</h4>${g(3)}${ft.map(([v, n]) => fc(n, on(v), 'ffol', v)).join('')}</div>` : ''}`; })() : '<div class="fchips"><span class="mut">Not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</span></div>'}
     <div class="sgh nar" data-sec="team">Additional filters</div><h3>Team</h3>${g(3)}${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.fTeam === t.name, 'fteam', t.name)).join('')}</div>
     ${dv.length > 1 ? `<h3 data-sec="div">Division</h3>${g(4)}${dv.map(x => fc(x, u.fDiv === x, 'fdiv', x)).join('')}</div>` : ''}
     <h3 data-sec="wt">Weight</h3>${wts.length ? `${g(6)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>` : '<div class="mut sempty">Weights aren’t posted on FloWrestling yet.</div>'}
     <h3 data-sec="mat">Mat</h3>${(() => { // mats in the queue now, plus any a bout has been on today (Neil, 2026-12-08: an empty Mat section looked like nothing happened)
-      const ms = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {}).filter(Boolean)])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const ms = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {}).filter(Boolean), ...Object.keys(m.macPace?.starts || {})])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       return ms.length ? `${g(4)}${ms.map(x => fc(ML(x), u.fMat === x, 'fmat', x)).join('')}</div>` : '<div class="mut sempty">No mats assigned yet. FloWrestling assigns mats as bouts are called.</div>'; })()}
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div></div>`;
 }
@@ -1675,7 +1675,10 @@ document.addEventListener('click', async e => {
     case 'nowfilter': return openSheet(nowFilterSheet(id, m), v); // opens at the section tapped (filter review, Neil 2026-12-08)
     case 'folchip': { const f = fol(id); if (m.ui.nowMode !== 'following' && (f.teams.length || f.wrestlers.length)) { m.ui.nowMode = 'following'; m.ui.fFol = null; soft(); } return openSheet(nowFilterSheet(id, m), 'fol'); } // every tap opens the list, All followed already ticked; keep everyone or pick one, then Done (Neil, 2026-12-08, option A)
     case 'ffol': { const u = m.ui; if (v === '*') { const on = u.nowMode === 'following' && !u.fFol; u.fFol = null; u.nowMode = on ? 'all' : 'following'; }
-      else { let l = u.nowMode === 'following' && u.fFol ? [...u.fFol] : []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (l.length) { u.fFol = l; u.nowMode = 'following'; } else { u.fFol = null; u.nowMode = 'all'; } }
+      else { // each followed wrestler and team is its own pick, all ticked to start; untick any you don't want (Neil, 2026-12-08)
+        const all = folItems(id).map(([x]) => x), was = u.nowMode !== 'following' ? [] : u.fFol ? [...u.fFol] : all;
+        const l = was.includes(v) ? was.filter(x => x !== v) : [...was, v];
+        if (!l.length) { u.fFol = null; u.nowMode = 'all'; } else { u.nowMode = 'following'; u.fFol = all.every(x => l.includes(x)) ? null : l; } }
       reSheet(nowFilterSheet(id, m)); return soft(); }
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
     case 'folt': m.ui.folT = !m.ui.folT; return soft();

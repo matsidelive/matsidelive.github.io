@@ -211,11 +211,12 @@ function etaFor(m, b, pos) {
   if (p) {
     if (p.act.activityStatus === 'live') return { mat: p.mat, time: 'Wrestling now', sub: 'ON THE MAT', cls: 'live', n: 0 };
     const n = p.i, pc = matPace(m, p.mat);
-    if (n <= 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n };
+    const head = queue(m)[p.mat]?.[0]; // on deck = Flo says so, or first in line, or next after the bout on the mat (Glynn County, 2026-12-08: with nothing live yet the 2nd bout wrongly said ON DECK)
+    if (p.act.activityStatus === 'on-deck' || n === 0 || (n === 1 && head?.activityStatus === 'live')) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n };
     const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
     const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
-    if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc };
+    if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc, mins }; // mins kept so soonest-first sorts by it (1 ahead before 2 ahead)
     // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
     // and keep the numbers rounded"): 15-30 min out to 5 min, 30-60 to 10, over an hour to 15
     const step = (mins < 30 ? 5 : mins < 60 ? 10 : 15) * 6e4;
@@ -1199,7 +1200,9 @@ function clockMid(a, b) { // middle of a "9:45–10:15 AM" window, as h:mm
 function sbox(cls, where, val, state, detail, small) {
   return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span><span class="u"><b>${E(state)}</b>${detail ? (cls === 'live' ? ' ' : ' · ') + E(detail) : ''}</span></span>`;
 }
-function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id]; const bn = `<span class="bn${String(b.n).length > 4 ? ' s' : ''}">BOUT <i>#</i>${E(b.n)}</span>`; return mat ? `<span class="mn">${E(String(mat).toUpperCase())}</span>` + bn : bn; } // mat over the bout number, same box height (Neil, 2026-12-08: "put the mat number over top of bout")
+function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id]; const bn = b.n == null || b.n === '' ? '' : `<span class="bn${String(b.n).length > 4 ? ' s' : ''}">BOUT <i>#</i>${E(b.n)}</span>`; // some events have no bout numbers (Glynn County, 2026-12-08): no empty "BOUT #"
+  const ml = /^\d+$/.test(String(mat || '')) ? 'MAT ' + mat : String(mat || '').toUpperCase(); // Flo names some mats just "1"
+  return mat ? `<span class="mn">${E(ml)}</span>` + bn : bn; } // mat over the bout number, same box height (Neil, 2026-12-08: "put the mat number over top of bout")
 function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwise; the score with the winner's (or your) points first
   const wt = (b.winType || '').toUpperCase(), rest = String(b.result || '').replace(/^\S+\s*/, '').trim();
   const W = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null, L = W === b.top ? b.bot : b.top;

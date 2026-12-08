@@ -375,6 +375,12 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
   // Event pages: one centered tournament header, fixed at the top of every screen (Neil, 2026-12-08: "a nicer tournament header. needs to be centered and a fixture in all screens")
   const inf = id && M[id]?.info;
+  // One status line on every event screen (Neil, 2026-12-08: "need a consistent updater/ ticker across the line. each screen seems to be a bit different"):
+  // the right side of the header is always evTick(); a screen's own facts move to a small line at the top of its page
+  if (inf && tabs && !dimTabs) {
+    if (meta && !['Event', 'Mats', 'Bouts', 'Scores'].includes(title)) body = `<div class="pgsub">${meta}</div>` + body;
+    meta = evTick(M[id]);
+  }
   if (inf) {
     const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
     const where = [inf.venue, inf.city && inf.state ? `${inf.city}, ${inf.state}` : inf.city].filter(Boolean)[0] || '';
@@ -387,6 +393,19 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   }
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
+function evState(m) {
+  const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
+  if (!REPLAY && (m.info.status === 'completed' || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
+  return done > 0 || m.sched.some(a => a.activity.activityStatus === 'live') || REPLAY ? 'live' : 'pre';
+}
+function evTick(m) {
+  const st = evState(m), t = m.schedAt || m.loadedAt || Date.now();
+  if (st === 'final') return `<b class="tks">FINAL</b> · results complete`;
+  const up = `updated <span class="tk" data-t="${t}">${ago(t)}</span>`;
+  return st === 'live' ? `<span class="ldot"></span><b class="lvt">LIVE</b> · ${up} · every 20 s` : `<b class="tks">NOT STARTED</b> · ${up}`;
+}
+// the "updated N s ago" count runs every second between reads, the same on every screen
+setInterval(() => document.querySelectorAll('.tk[data-t]').forEach(el => { el.textContent = ago(+el.dataset.t); }), 1000);
 function replayBar(m) {
   return `<div class="replay"><div><b>Replay</b><input type="range" min="0" max="1000" value="${Math.round(REPLAY.cut * 1000)}" data-act="replay"><span>${m.replayCut ?? 0}/${m.replayTotal ?? 0}</span><button class="fc${REPLAY.auto ? ' on' : ''}" data-act="replayauto">${REPLAY.auto ? 'Pause' : 'Play'}</button></div></div>`;
 }
@@ -1296,7 +1315,7 @@ function boutPage(id, m, rest) {
     <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
     <div id="flolinks" class="mut" style="margin-top:14px"></div>`;
   setTimeout(() => floLinks(id, b), 0);
-  return shell({ ev: m.info.title, title: 'Matchup', meta: 'Read live from FloWrestling', back: [history.length > 1 ? 'back' : `e/${id}/now`, 'Back'], tabs: true, id, active: 'bouts', body });
+  return shell({ ev: m.info.title, title: 'Matchup', back: [history.length > 1 ? 'back' : `e/${id}/now`, 'Back'], tabs: true, id, active: 'bouts', body });
 }
 async function floLinks(id, b) { // Flo profile links for earlier seasons, from Flo's bout detail
   try { const d = await FLO.boutDetail(id, b.id); const urls = []; (function w(o) { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (typeof v === 'string' && /flowrestling\.org\/(people|athletes|wrestlers|profile)/i.test(v)) urls.push(v); else w(v); } })(d);

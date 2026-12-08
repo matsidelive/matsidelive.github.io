@@ -596,23 +596,28 @@ function addScreen() {
   else if (SR.err) list = `<div class="err">${E(SR.err)}</div>`;
   else if (res) {
     const now = Date.now(), wk = now + 7 * 864e5;
-    const states = [...new Set(res.map(e => (e.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort();
-    let r = res.filter(e => SR.when === 'all' || (new Date(e.end) >= now - 864e5 && new Date(e.start) <= wk));
+    const states = [...new Set(res.filter(e => new Date(e.end) >= now - 864e5).map(e => (e.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort();
+    // Only live and upcoming tournaments (Neil, 2026-12-08: "It does not need to return events from the past because it is only for
+    // live in person or upcoming events that are tournament based"). Kept: not yet ended, or on today's date (Flo often gives no end
+    // time). Duals and tri/quad meets by name are left out, the same test flo.js uses (multi-mat tournaments only).
+    const today = new Date().toDateString(), isDual = e => /\s@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad|\bquint|\bpentagonal\b|\bhex\b/i.test(e.title)
+      || /\btri\b(?![- ]?(county|state|cit|valley|river|lake|area|conference|district|metro|region))/i.test(e.title) // "Franklin Co. Tri", "Tri at Banks", not "Tri County"
+      || /[^/]+\/[^/]+\/[^/]+/.test(e.title); // three or more teams by slash: "Cardinal/Davis County/Moravia/Pekin"
+    const cur = res.filter(e => (new Date(e.end) >= now || new Date(e.start).toDateString() === today) && !isDual(e));
+    const hidden = res.length - cur.length;
+    let r = cur.filter(e => SR.when === 'all' || new Date(e.start) <= wk);
     if (SR.st) r = r.filter(e => new Date(0) && e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
     const words = SR.q.toLowerCase().split(/\s+/).filter(Boolean), phrase = SR.q.toLowerCase().trim();
     const score = e => { const t = (e.title + ' ' + e.place).toLowerCase(); return (t.includes(phrase) ? 100 : 0) + words.filter(w => new RegExp('\\b' + w.replace(/[^a-z0-9]/g, '')).test(t)).length * 10; };
     r.forEach(e => e._s = score(e));
     const best = Math.max(0, ...r.map(e => e._s));
     if (best >= 10 * words.length) r = r.filter(e => e._s >= 10 * words.length); // keep only events that match every word, when there are any
-    // Best match first; among equal matches, live and upcoming events first (soonest first), then past ones (most recent first)
-    // (Neil, 2026-12-08: searching "combat christmas classic" should return the upcoming one, not ones from the past first)
-    const ahead = e => new Date(e.end) >= now; // same test as the Live/Upcoming/Done label
-    r.sort((a, b) => b._s - a._s || ahead(b) - ahead(a) || (ahead(a) ? new Date(a.start) - new Date(b.start) : new Date(b.start) - new Date(a.start)));
-    const pill = e => { const s = new Date(e.start), en = new Date(e.end); return now >= s && now <= en ? '<span class="pill live">● Live</span>' : now < s ? '<span class="pill">Upcoming</span>' : '<span class="mut">Done</span>'; };
-    list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All dates</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
-      <h3>${r.length} event${r.length === 1 ? '' : 's'} on Flo · upcoming first</h3>` +
+    r.sort((a, b) => b._s - a._s || new Date(a.start) - new Date(b.start)); // best match, then soonest
+    const pill = e => { const s = new Date(e.start); return now < s ? (s.toDateString() === today ? '<span class="pill">Today</span>' : '<span class="pill">Upcoming</span>') : (s.toDateString() === today ? '<span class="pill live">Today</span>' : '<span class="pill">Under way</span>'); };
+    list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
+      <h3>${r.length} upcoming tournament${r.length === 1 ? '' : 's'} · soonest first</h3>` +
       r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
-      (r.length ? '' : `<div class="mut" style="margin-top:8px">Nothing found. Try fewer words, a school or a town.</div>`);
+      (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and duals aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Search events by name" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}

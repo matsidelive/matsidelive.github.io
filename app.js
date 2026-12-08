@@ -931,7 +931,7 @@ function eventTab(id, m) {
     body += followCard();
     for (const t of f.teams) { const pl = placersOf(m, t); if (pl.length) body += `<h3>${E(t)} placers</h3>` + pl.map(p => `<div class="hr"><span class="wl w" style="width:34px">${E(p.label)}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></div>`).join(''); }
   } else if (live) {
-    title = 'Event'; meta = `<span class="ldot"></span>Live · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
+    title = 'Event'; meta = `<span class="ldot"></span><b class="lvt">LIVE</b> · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));
     body += `<div class="card"><div class="flex"><span class="lvw">LIVE</span><span class="mut">${mats.length ? mats.length + ' mat' + (mats.length > 1 ? 's' : '') + ' running' : ''}</span></div>
       <div class="big" style="margin-top:6px">${done} <span style="font-size:15px;color:var(--mut);font-weight:600">of ${total} bouts done</span></div><div class="bar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>`;
@@ -1051,7 +1051,7 @@ function nowTab(id, m) {
       const open = u.expand === mat, live = all[0]?.activityStatus === 'live';
       const rows = ok && filt ? hit : all.map((x, i) => [x, i]);
       const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} match · ${all.length} assigned` : filt ? `No match · ${all.length} assigned` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} assigned`;
-      body += `<div class="mgrp${ok ? '' : ' off'}"><div class="bsh mh"><b>${E(mat)}</b><span>${sub}</span>${rows.length > 1 ? `<button class="mexp${open ? ' on' : ''}" data-act="expand" data-v="${E(mat)}" aria-label="${open ? 'Hide' : 'Show'} upcoming on ${E(mat)}"><i>▾</i></button>` : ''}</div>${rows.length ? `<div class="blist">${(open ? rows : rows.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}</div>` : ''}</div>`; // a small expand icon, not a full line (Neil, 2026-12-08)
+      body += `<div class="mgrp${ok ? '' : ' off'}"><div class="bsh mh"><b>${E(mat)}</b><span>${sub}</span>${all.length > 1 ? `<button class="mexp${open ? ' on' : ''}" data-act="expand" data-v="${E(mat)}" aria-label="${open ? 'Hide' : 'Show'} upcoming on ${E(mat)}"><i>▾</i></button>` : ''}</div>${rows.length || (open && all.length) ? `<div class="blist">${(open ? all.map((x, i) => [x, i]) : rows.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}</div>` : ''}</div>`; // a small expand icon, not a full line (Neil, 2026-12-08)
     }
   }
   return shell({ ev: m.info.title, title: 'Mats', meta: `Updated ${m.schedAt ? ago(m.schedAt) : '…'}`, tabs: true, id, active: 'now', body });
@@ -1180,7 +1180,7 @@ function boutsTab(id, m) {
     const anyEta = cards.some(c => !c.b.done); if (anyEta) body += `<div class="mut" style="margin:10px 4px 0">Times are estimates from each mat’s pace today. Results and mats come from FloWrestling as they post.</div>`;
   }
   const live = isLiveDay(m) && m.sched.length && !evOver(m);
-  return shell({ ev: m.info.title, title: 'Bouts', meta: `${live ? '<span class="ldot"></span>Live · ' : ''}updated ${m.schedAt ? ago(m.schedAt) : ago(m.loadedAt || Date.now())}${live ? ` · ${Object.keys(queue(m)).length} mat${Object.keys(queue(m)).length === 1 ? '' : 's'}` : ''}`, tabs: true, id, active: 'bouts', body });
+  return shell({ ev: m.info.title, title: 'Bouts', meta: `${live ? '<span class="ldot"></span><b class="lvt">LIVE</b> · ' : ''}updated ${m.schedAt ? ago(m.schedAt) : ago(m.loadedAt || Date.now())}${live ? ` · ${Object.keys(queue(m)).length} mat${Object.keys(queue(m)).length === 1 ? '' : 's'}` : ''}`, tabs: true, id, active: 'bouts', body });
 }
 function boutsFilterSheet(id, m) {
   const u = m.ui, dv = divsOf(m), wts = [...new Set(m.bouts.filter(b => !u.bDiv || b.div === u.bDiv).map(b => b.wt))].sort((a, b) => parseFloat(a) - parseFloat(b)), mats = Object.keys(queue(m));

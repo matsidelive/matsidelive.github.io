@@ -26,12 +26,15 @@ const fmtDate = (iso, tz, o = { weekday: 'short', month: 'short', day: 'numeric'
 const fmtTime = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }; // always the phone's own clock: Flo's event time zone is sometimes wrong (Greenville SC listed as Central)
 const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
-const WT = { F: 'Fall', FALL: 'Fall', MD: 'Major', TF: 'Tech fall', DEC: 'Dec', D: 'Dec', FOR: 'Forfeit', FF: 'Forfeit', DQ: 'DQ', INJ: 'Injury', DEF: 'Default', BYE: 'Bye', SV: 'Dec (SV)', TB: 'Dec (TB)', UTB: 'Dec (UTB)', MFF: 'Forfeit', NC: 'No contest' };
+const WT = { F: 'Fall', FALL: 'Fall', MD: 'Major', TF: 'Tech fall', DEC: 'Dec', D: 'Dec', FOR: 'Forfeit', FF: 'Forfeit', DQ: 'DQ', INJ: 'Injury', DEF: 'Default', BYE: 'Bye', SV: 'Dec (SV)', TB: 'Dec (TB)', UTB: 'Dec (UTB)', MFF: 'Forfeit', 'M FOR': 'Med. forfeit', MFOR: 'Med. forfeit', NC: 'No contest' };
 function resultText(b) {
   if (!b.done) return '';
-  const wt = (b.winType || '').toUpperCase();
-  const rest = String(b.result || '').replace(/^\S+\s*/, '');
-  return ((WT[wt] || b.winType || '') + (rest && wt !== 'FOR' && wt !== 'BYE' ? ' ' + rest : '')).trim() || b.result || 'Final';
+  const wt = (b.winType || '').toUpperCase().trim();
+  const r0 = String(b.result || '').trim(); // Flo: "F 0:17", "TF 2:30", "DEC", "M FOR" (medical forfeit)
+  let rest = r0.toUpperCase().startsWith(wt) ? r0.slice(wt.length).trim() : r0.replace(/^\S+\s*/, '');
+  const w = [b.top, b.bot].find(s => s?.winner), l = w === b.top ? b.bot : b.top; // a decision with no score in Flo's text: add it, winner's first
+  if (!rest && /^(DEC|D|MD|SV|TB|UTB)$/.test(wt) && w && l && Number.isFinite(+w.score) && Number.isFinite(+l.score) && +w.score + +l.score > 0) rest = `${w.score}-${l.score}`;
+  return ((WT[wt] || b.winType || '') + (rest && !/FOR|FF|BYE/.test(wt) ? ' ' + rest : '')).trim() || b.result || 'Final';
 }
 const short = n => { const p = String(n || '').split(' '); return p.length > 1 ? p[0][0] + '. ' + p.slice(1).join(' ') : n; };
 const last = n => String(n || '').split(' ').slice(1).join(' ') || n;
@@ -1112,7 +1115,7 @@ function filterBar(id, m, tab) {
   const set = [];
   if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } else set.push(['★ All followed', 'fol:*', 'fol']); }
   for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k, 'wr']);
-  if (u.fTeam) set.push([schoolName(u.fTeam), 'team', 'team']); if (u.fDiv) set.push([u.fDiv, 'div', 'div']); if (u.fWt) set.push([String(u.fWt), 'wt', 'wt']); if (u.fMat) set.push([u.fMat, 'mat', 'mat']);
+  if (u.fTeam) set.push([schoolName(u.fTeam), 'team', 'team']); if (u.fDiv) set.push([u.fDiv, 'div', 'div']); if (u.fWt) set.push([String(u.fWt), 'wt', 'wt']); if (u.fMat) set.push([ML(u.fMat), 'mat', 'mat']);
   const unused = set.filter(x => !use.includes(x[2])).length;
   const note = !set.length ? '' : !use ? 'not used on this screen' : unused ? `${unused} not used here` : '';
   // filters line: each pick shown as a chip with ✕ until the row runs out, then +N ▾ opens the full list; Clear on the right (Neil, 2026-12-08: "showing the filters until the space runs out so you dont have to expand … expand is still available")
@@ -1163,7 +1166,7 @@ function nowTab(id, m) {
     // Every mat of the event always has a card (Neil, 2026-12-08). With a filter, mats with a matching bout move to the top and their
     // collapsed card is the next matching bout; the rest stay, greyed, still showing what's on them now.
     const filt = fAny(u);
-    const what = [u.nowMode === 'following' ? (u.fFol ? folItems(id).filter(([v]) => u.fFol.includes(v)).map(([, n]) => n.split(' ')[0]).join(' + ') : 'who you follow') : '', u.fWr?.length ? u.fWr.map(k => lastFirst(m, k).split(',')[0]).join(' + ') : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', u.fMat || ''].filter(Boolean).join(' · ');
+    const what = [u.nowMode === 'following' ? (u.fFol ? folItems(id).filter(([v]) => u.fFol.includes(v)).map(([, n]) => n.split(' ')[0]).join(' + ') : 'who you follow') : '', u.fWr?.length ? u.fWr.map(k => lastFirst(m, k).split(',')[0]).join(' + ') : '', u.fTeam ? schoolName(u.fTeam) : '', u.fWt ? u.fWt : '', (u.fMat ? ML(u.fMat) : '')].filter(Boolean).join(' · ');
     if (u.nowMode === 'following' && !hasFollow) body += `<div class="mut" style="margin:2px 4px 8px">You're not following anyone yet: tap ☆ on a team or wrestler on the Event tab.</div>`;
     // "to go" read as everything left; a mat only holds the bouts assigned to it, so say "assigned" and count the rest (Neil, 2026-12-08)
     const names = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {})])].sort((a, b) => (parseInt(a.replace(/\D/g, '')) || 0) - (parseInt(b.replace(/\D/g, '')) || 0) || a.localeCompare(b));
@@ -1205,7 +1208,7 @@ function nowFilterSheet(id, m) {
     <h3 data-sec="wt">Weight</h3>${wts.length ? `${g(6)}${wts.map(w => fc(w, u.fWt === w, 'fwt', w)).join('')}</div>` : '<div class="mut sempty">Weights aren’t posted on FloWrestling yet.</div>'}
     <h3 data-sec="mat">Mat</h3>${(() => { // mats in the queue now, plus any a bout has been on today (Neil, 2026-12-08: an empty Mat section looked like nothing happened)
       const ms = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {}).filter(Boolean)])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-      return ms.length ? `${g(4)}${ms.map(x => fc(x, u.fMat === x, 'fmat', x)).join('')}</div>` : '<div class="mut sempty">No mats assigned yet. FloWrestling assigns mats as bouts are called.</div>'; })()}
+      return ms.length ? `${g(4)}${ms.map(x => fc(ML(x), u.fMat === x, 'fmat', x)).join('')}</div>` : '<div class="mut sempty">No mats assigned yet. FloWrestling assigns mats as bouts are called.</div>'; })()}
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearfilters">Clear filters</button></div></div></div>`;
 }
 
@@ -1281,7 +1284,7 @@ function shortRound(r) { // fits the 48 px weight box: Semi, C-Semi, Quarter, Fi
   const x = String(r || '').trim(), l = x.toLowerCase();
   if (/^(1st|championship|final)/.test(l) || l === 'finals') return 'Final';
   const pl = l.match(/^(\d+)(st|nd|rd|th)/); if (pl) return pl[1] + pl[2];
-  if (/cons.*semi/.test(l)) return 'C-Semi'; if (/cons.*quarter/.test(l)) return 'C-Qtr'; if (/semi/.test(l)) return 'Semi'; if (/quarter/.test(l)) return 'Quarter';
+  if (/cons.*semi/.test(l)) return 'C-Semi'; if (/cons.*quarter/.test(l)) return 'C-Qtr'; if (/semi/.test(l)) return 'Semi'; if (/quarter/.test(l)) return 'Qtr';
   if (/^cons/.test(l)) return 'Cons'; const rn = l.match(/round\s*(\d+)|^r(\d+)/); if (rn) return 'R' + (rn[1] || rn[2]);
   return x.slice(0, 7);
 }
@@ -1463,8 +1466,8 @@ function teamPage(id, m, rest) {
   for (const p of ppl) {
     if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }
     const r = record(m, p.key), nx = wrestlerBouts(m, p.key).find(b => !b.done), ps = nx && pos[nx.id], pl = placeOf(m, p.key);
-    const s = nx ? `<span class="pill${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? 'live' : lineLabel(m, ps.mat, ps.i).toLowerCase()) : 'no mat yet'}${(() => { const e = !ps || slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, nx, pos) : null; return e && e.time && !/now|next/i.test(e.time) ? ' · ' + E(etaShort(e)) : ''; })()}</span>` /* mat and time on every row (audit 2026-12-08: a parent needs where and when) */ : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
-    body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small></span><span class="r">${s}</span></a>`;
+    const s = nx ? `<span class="pill nx${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? 'live' : lineLabel(m, ps.mat, ps.i).toLowerCase()) : 'no mat yet'}${(() => { const e = !ps || slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, nx, pos) : null; return e && e.time && !/now|next/i.test(e.time) ? ' · ' + E(etaShort(e)) : ''; })()}</span>` /* mat and time on every row (audit 2026-12-08: a parent needs where and when) */ : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
+    body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small>${nx ? s : ''}</span>${nx ? '' : `<span class="r">${s}</span>`}</a>`; // next bout under the name so it never squeezes it (audit 2026-12-08)
   }
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;
   return shell({ ev: m.info.title, title: t, meta: `${E(teamCode(m, t))} · ${ppl.length} entries`, back: ['back', 'Back'], tabs: true, id, active: 'scores', body });

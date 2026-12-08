@@ -1049,9 +1049,9 @@ function bcard(id, m, b, pos, mode) {
     const hm = t => String(t).replace(/\s?[AP]M/g, '');
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
     else if (e.time === 'Up next') box = sbox('deck', mt, 'Next', 'On deck', '');
-    else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '');
-    else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '');
-    else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', ''); }
+    else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '', 1);
+    else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
+    else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }
     else box = sbox('', mt, 'Later', 'No mat', '');
     b._rank = e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
   const stripe = wColor(id, b.top?.key) || wColor(id, b.bot?.key);

@@ -1029,7 +1029,7 @@ function bcard(id, m, b, pos, mode) {
   const row = s => { if (!s) return `<span class="p tbd"><span class="d"></span><span class="sd"></span><span class="n">To be decided</span><span class="c"></span></span>`;
     const me = !s.tbd && mineSide(id, s), res = b.done && !s.tbd ? (s.winner ? ' w' : ' l') : '';
     const mc = s.tbd ? '' : matCol(m, b, s);
-    return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"${mc ? ` style="background:${MATC[mc]}"` : ''}></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"` + cst(id, s.key)}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
+    return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"${mc ? ` style="background:${MATC[mc]};box-shadow:none"` : ''}></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"` + cst(id, s.key)}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
   let box;
   if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => s && followsT(id, s.team)); box = doneBox(m, id, b, me); }
   else { const e = etaFor(m, b, pos), mt = e.mat ? `${E(e.mat.toUpperCase())} · #${E(b.n)}` : `BOUT #${E(b.n)}`;

@@ -566,7 +566,7 @@ function evTick(m) {
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
   if (mins <= 0) return mid(`<b class="tks">STARTING</b>`);
   const until = mins >= 24 * 60 ? `${fmtDate(m.info.start, m.info.tz, { weekday: 'short' })} ${fmtTime(m.info.start)}` : mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
-  return mid(`<b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : 'in ' + until}`);
+  return `<span class="tmid"><b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : 'in ' + until}</span>`; // no "Updated" before the start: the long upcoming line ran into it (Neil's screenshot, 2026-12-09)
 }
 setInterval(() => document.querySelectorAll('.evt[data-id]').forEach(el => { const m = M[el.dataset.id]; if (m?.info) el.innerHTML = evTick(m); }), 1000);
 function replayBar(m) {

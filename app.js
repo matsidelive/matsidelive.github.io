@@ -593,6 +593,7 @@ function render(isSoft) {
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
   if (r[0] === 'notif') return draw(NOTIFY.screen());
+  if (r[0] === 'sent' && r[1]) { INBOX.done(r[1]); location.replace('#' + (Store.get().events[r[1]] ? `e/${r[1]}/auto` : `add/${r[1]}`)); return; } // a sent event (Neil, 2026-12-09)
   if (r[0] === 'alerts') return draw(alertsScreen()); // Alerts list (Neil, 2026-12-09)
   if (r[0] === 'ntest') return ntestScreen(); // hidden test: which alerts iOS still holds, which were closed or tapped, badge dot or number (Neil, 2026-12-09) // notifications (notify.js; Neil, 2026-12-09)
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
@@ -659,7 +660,7 @@ const ALERTS = (() => {
   }
   return { load, read, get list() { return list; }, isNew: id => unread.has(id), get n() { return list.filter(r => unread.has(r.id)).length; }, get ready() { return ready; } };
 })();
-const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], place: ['PLACE', 'rs'], brackets: ['BRKT', 'br'], team: ['TEAM', 'br'], start: ['START', 'br'], entered: ['ENTRY', 'br'], request: ['ACCESS', 'br'] };
+const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], place: ['PLACE', 'rs'], brackets: ['BRKT', 'br'], team: ['TEAM', 'br'], start: ['START', 'br'], entered: ['ENTRY', 'br'], sent: ['SENT', 'br'], request: ['ACCESS', 'br'] };
 function alertTag(r) { const t = ATYPE[r.typ] || ['ALERT', 'br']; return r.typ === 'result' ? (/ won /.test(r.body) ? ['WON', 'rs'] : ['LOST', 'br']) : t; }
 function alertWhen(at) { const m = Math.round((Date.now() - at) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const d = new Date(at), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
 function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSide LIVE' : ''); }
@@ -721,6 +722,8 @@ function home() {
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
   if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;
+  INBOX.load().then(ch => { if (ch && route()[0] === 'home') render(); }); // events others sent me (checked at most every 30 s)
+  if (INBOX.list.length) body = INBOX.bar() + body;
   if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
   if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
@@ -1804,13 +1807,54 @@ const MI = {
   go: '<svg class="mgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
 };
 function menuSheet() {
-  const m = ACC.menu();
+  const m = ACC.menu(), r0 = route(), sev = ACC.on && ACC.me() && r0[0] === 'e' && r0[1] && M[r0[1]]?.info; // Send this event, on event screens (Neil, 2026-12-09)
   const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b><small>${sub}</small></span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', 'To someone on MatSide', '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
+// ---- Send this event to someone on MatSide (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
+// the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
+// The Mac keeps /dir (approved people: first name, and which events each has); a send is /send/<to>/<k> {ev, t, from, at}, kept for good.
+const SEND = { id: null, pick: new Set(), dir: null, busy: false, msg: '' };
+function sendSheet() {
+  const id = SEND.id, me = ACC.me()?.uid, t = M[id]?.info?.title || Store.get().events[id]?.title || 'this event';
+  const ppl = Object.entries(SEND.dir || {}).filter(([u]) => u !== me).sort((a, b) => a[1].f.localeCompare(b[1].f));
+  const rows = SEND.dir == null ? '<div class="mut" style="padding:14px 4px">Loading…</div>' : !ppl.length ? '<div class="mut" style="padding:14px 4px">Nobody else is on MatSide yet.</div>'
+    : ppl.map(([u, p]) => { const has = p.ev && p.ev[id], on = SEND.pick.has(u);
+      return `<button class="sndp${on ? ' on' : ''}${has ? ' has' : ''}" ${has ? 'disabled' : `data-act="sndp" data-v="${E(u)}"`}><span class="av">${E((p.f || '?')[0].toUpperCase())}</span><b>${E(p.f)}</b>${has ? '<small>Has it</small>' : '<i class="ck"></i>'}</button>`; }).join('');
+  const n = SEND.pick.size, one = n === 1 && SEND.dir[[...SEND.pick][0]]?.f;
+  const btn = SEND.msg ? `<div class="sndok">${E(SEND.msg)}</div>` : `<button class="btn" data-act="sndgo"${n && !SEND.busy ? '' : ' disabled'}>${SEND.busy ? 'Sending…' : !n ? 'Pick who gets it' : one ? 'Send to ' + E(one) : `Send to ${n} people`}</button>`;
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Send this event</h2>
+    <div class="mut">${E(t)}${M[id]?.info?.start ? ' · ' + E(fmtDate(M[id].info.start, M[id].info.tz)) : ''}. They pick their own wrestlers and teams.</div>
+    <div class="sndl">${rows}</div>${btn}</div></div>`;
+}
+function sendRedraw() { if (sheetOpen?.querySelector('.sndl')) { const d = document.createElement('div'); d.innerHTML = sendSheet(); sheetOpen.querySelector('.sheet').innerHTML = d.firstElementChild.querySelector('.sheet').innerHTML; } }
+async function sendGo() {
+  const me = ACC.me(); if (!me || !SEND.pick.size || SEND.busy) return;
+  const id = SEND.id, t = String(M[id]?.info?.title || Store.get().events[id]?.title || '').slice(0, 120), to = [...SEND.pick];
+  SEND.busy = true; sendRedraw();
+  const ok = await Promise.all(to.map(u => ACC.write('POST', `/send/${u}`, { ev: String(id), t, from: me.uid, at: { '.sv': 'timestamp' } }).then(() => 1, () => 0)));
+  SEND.busy = false; const sent = to.filter((u, i) => ok[i]).map(u => SEND.dir[u]?.f);
+  LOG('sent event', { event: id, detail: sent.join(', ') });
+  SEND.msg = sent.length === to.length ? `Sent to ${sent.length === 1 ? sent[0] : sent.length + ' people'}` : `Couldn't send to ${to.length - sent.length}. Try again.`;
+  if (sent.length === to.length) { sendRedraw(); setTimeout(() => { if (sheetOpen?.querySelector('.sndl')) closeSheet(); }, 1400); }
+  else { to.forEach((u, i) => ok[i] && SEND.pick.delete(u)); sendRedraw(); setTimeout(() => { SEND.msg = ''; sendRedraw(); }, 2200); }
+}
+// What others sent me: a bar on My Events until it's opened or dismissed (marked done, never deleted)
+const INBOX = { list: [], dir: {}, at: 0,
+  async load(force) {
+    const me = ACC.on && ACC.me(); if (!me || (!force && Date.now() - this.at < 30000)) return false; this.at = Date.now();
+    try { const [s, d] = await Promise.all([ACC.write('GET', `/send/${me.uid}`), ACC.write('GET', '/dir')]); this.dir = d || {};
+      const l = Object.entries(s || {}).filter(([, x]) => x && !x.done && x.ev).map(([k, x]) => ({ k, ...x })).sort((a, b) => b.at - a.at);
+      const seen = new Set(), out = l.filter(x => !seen.has(x.ev) && seen.add(x.ev)); // the same event from two people shows once (newest)
+      const ch = JSON.stringify(out) !== JSON.stringify(this.list); this.list = out; return ch; } catch (e) { return false; } },
+  done(ev) { const me = ACC.me(); if (!me) return; const ks = []; for (const x of this.list) if (x.ev === ev) ks.push(x.k); this.list = this.list.filter(x => x.ev !== ev); this.at = Date.now();
+    // every send of this event to me is closed, not just the newest
+    ACC.write('GET', `/send/${me.uid}`).then(s => Object.entries(s || {}).forEach(([k, x]) => { if (x?.ev === ev && !x.done) ACC.write('PUT', `/send/${me.uid}/${k}/done`, { '.sv': 'timestamp' }).catch(() => {}); })).catch(() => {}); },
+  bar() { return this.list.map(x => { const has = Store.get().events[x.ev], who = this.dir[x.from]?.f || 'Someone';
+    return `<div class="anew sndb"><a href="#sent/${E(x.ev)}"><span class="sndt">${E(who)} sent you ${E(x.t || 'an event')}${has ? '<small>It\'s in My Events</small>' : ''}</span><span class="g">${has ? 'Open' : 'Add'} ›</span></a><button class="sndx" data-act="inbx" data-v="${E(x.ev)}" aria-label="Dismiss">×</button></div>`; }).join(''); } };
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
     <div class="mut">Have them scan this with their phone camera, or send them the link. They add MatSide to their Home Screen and send a request, and Neil approves it.</div>
@@ -1856,6 +1900,11 @@ document.addEventListener('click', async e => {
   e.preventDefault();
   switch (act) {
     case 'alertgo': { const u = a.dataset.v || './'; ALERTS.read([a.dataset.id]); const h = (u.split('#')[1] || 'home'); location.hash = h; return; }
+    case 'sendev': closeSheet(); Object.assign(SEND, { id, pick: new Set(), dir: null, busy: false, msg: '' }); openSheet(sendSheet());
+      ACC.write('GET', '/dir').then(d => { SEND.dir = d || {}; sendRedraw(); }, () => { SEND.dir = {}; SEND.msg = "Couldn't load the list. Try again."; sendRedraw(); }); return;
+    case 'sndp': SEND.pick.has(v) ? SEND.pick.delete(v) : SEND.pick.add(v); sendRedraw(); return;
+    case 'sndgo': return sendGo();
+    case 'inbx': INBOX.done(v); return render();
     case 'alertall': ALERTS.read(null).then(() => go('home')); return; // done with them: straight back to My Events (Neil, 2026-12-09)
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
     case 'when': SR.when = v; return draw(addScreen());

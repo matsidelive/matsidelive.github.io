@@ -319,10 +319,10 @@ h3,.bsh b{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--t2);te
 .hmr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:9px 0 10px;border-top:1px solid var(--line);text-align:left}
 .hmr b{color:var(--lblue);font-size:12px;letter-spacing:.14em;font-weight:800}.hmr span{color:var(--t2);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Home Screen phones already clear the camera cutout through the safe area, so My Events needs no extra 40 px (Neil's screenshot, 2026-12-08) */
-@media (display-mode: standalone){.top.hmh{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}}
+@media (display-mode: standalone){.top.hmh{padding-top:calc(env(safe-area-inset-top,0px) + 26px)}} /* +14 sat the logo in the iPhone's blurred status-bar band (Neil, 2026-12-09: "starts to get fuzzy at the top"); +40 left a gap (Neil, 2026-12-08) */
 /* Share MatSide Live (Neil, 2026-12-08; draft): quiet round icon top-right of My Events, a text button under Add an event, and a sheet with a QR code and the link */
 .top.hmh{position:sticky}.hmh .hs{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(14px,env(safe-area-inset-right,0px));width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--t2);font-size:14px;display:flex;align-items:center;justify-content:center;padding:0}
-@media (display-mode: standalone){.hmh .hs{top:calc(env(safe-area-inset-top,0px) + 12px)}}
+@media (display-mode: standalone){.hmh .hs{top:calc(env(safe-area-inset-top,0px) + 26px)}}
 .skip.shapp{display:block;width:100%;margin-top:6px;color:var(--lblue);font-weight:700}
 .qrc{width:200px;margin:16px auto 12px;padding:12px;background:#fff;border-radius:16px}.qrc img{display:block;width:100%;height:auto;image-rendering:pixelated}
 .btn.sec{background:var(--chip);border:1px solid var(--border);color:var(--t1);margin-top:8px}
@@ -414,3 +414,5 @@ html.brfull .brfsb{display:none}
 .mgo{flex:none;width:16px;height:16px;color:var(--t3)}
 .mkey{position:fixed!important;margin:0;border-radius:50%;border:1px solid var(--lblue);background:#1b2a4a;color:var(--lblue);display:flex;align-items:center;justify-content:center;padding:0;z-index:23}
 .btn.accopen{display:block;text-align:center;text-decoration:none;color:#fff}
+/* waiting requests: red dot on ☰ (Neil, 2026-12-09: "Put a red dot at the top"), the menu's count badge red too */
+.mdot{width:10px!important;height:10px!important;background:#ef4444!important;top:-2px!important;right:-2px!important}.mbadge{background:#ef4444}

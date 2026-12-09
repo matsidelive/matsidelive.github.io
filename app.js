@@ -9,10 +9,18 @@ const POLL_LIVE = FLO.SRC === 'mac' ? 10000 : 20000, POLL_SCORES = 60000, POLL_A
 
 // ---------------- Store (this phone only) ----------------
 const Store = {
-  get() { try { return JSON.parse(localStorage.getItem('msl') || '{"events":{}}'); } catch (e) { return { events: {} }; } },
-  set(s) { try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} },
+  ver: 0,
+  get() { let s; try { s = JSON.parse(localStorage.getItem('msl') || '{"events":{}}'); } catch (e) { s = { events: {} }; }
+    if (!s.gf) { // once: every event's follows become the phone's app-wide follows (Neil, 2026-12-09: "following a wrestler is an app wide setting, not event specific"; teams too)
+      s.fw = s.fw || []; s.ft = s.ft || [];
+      for (const e of Object.values(s.events || {})) { for (const t of e.teams || []) if (!s.ft.includes(t)) s.ft.push(t); for (const w of e.wrestlers || []) if (!s.fw.some(x => x.key === w.key)) s.fw.push({ ...w, ...(w.pending ? { ev: Object.keys(s.events).find(k => s.events[k] === e) } : {}) }); }
+      s.gf = 1; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} }
+    s.fw = s.fw || []; s.ft = s.ft || []; return s; },
+  set(s) { this.ver++; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} },
   ev(id) { return this.get().events[id]; },
-  saveEv(id, patch) { const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
+  // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
+  saveEv(id, patch) { if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
+    const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
   remove(id) { const s = this.get(); delete s.events[id]; this.set(s); },
 };
 function prune() { // ended events leave the list 3 days after they end
@@ -341,7 +349,58 @@ function stopPolling() { if (pollId) { clearInterval(model(pollId).timer); FLO.u
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pollId) { const m = model(pollId); refreshSched(m).then(soft); } });
 
 // ---------------- Following ----------------
-function fol(id) { const f = Store.ev(id) || { teams: [], wrestlers: [] }; for (const w of f.wrestlers || []) if (w.color && !WCOLORS.some(x => x[1] === w.color)) w.color = ''; return f; } // retired colors (red, yellow, green) show as standard
+// App-wide following (Neil, 2026-12-09: "following a wrestler is an app wide setting, not event specific"; teams too: "yes"). The phone keeps one list of
+// followed wrestlers (s.fw: key, name, team, Flo personId, color) and teams (s.ft); fol(id) finds them in each event: wrestlers by personId, the same
+// name|team key, or the same name on a matching team; teams by name ("Glynn, GA" = "Glynn", "Davie County HS" = "Davie County"). A name typed before
+// Flo lists the wrestler stays with the event it was typed at (ev) until it matches.
+const tNorm = t => String(t || '').toLowerCase().replace(/,\s*[a-z]{2}$/, '').replace(/\b(high school|middle school|hs|ms|wrestling|club)\b/g, '').replace(/[^a-z0-9]/g, '');
+const teamEq = (a, b) => !!a && !!b && tNorm(a) === tNorm(b);
+const nameEq = (a, b) => { const x = nm(a), y = nm(b); return x.length > 0 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1]; };
+const FOLC = {};
+function fol(id) {
+  const st = Store.get(), e = st.events[id] || { teams: [], wrestlers: [] }, m = M[id];
+  const ents = m ? entrants(m) : [], tnames = m ? [...new Set([...m.teams.map(t => t.name), ...ents.map(x => x.team)].filter(Boolean))] : [];
+  const sig = Store.ver + '|' + ents.length + '|' + tnames.length; if (FOLC[id] && FOLC[id].sig === sig && FOLC[id].e === e.setupDone + '' + e.noTeam + e.noWrestler) return FOLC[id].f;
+  let teams, wrestlers;
+  if (!ents.length && !tnames.length) { // not loaded yet: the snapshot, less anything since unfollowed
+    teams = (e.teams || []).filter(t => st.ft.some(g => teamEq(g, t)));
+    wrestlers = (e.wrestlers || []).map(w => { const g = st.fw.find(g => g.key === (w.gk || w.key)); return g ? { ...w, color: g.color || '' } : null; }).filter(Boolean);
+  } else {
+    teams = []; for (const g of st.ft) for (const t of tnames) if (teamEq(g, t) && !teams.includes(t)) teams.push(t);
+    wrestlers = []; let pidNew = false;
+    for (const g of st.fw) {
+      if (g.pending) { if (g.ev === String(id)) wrestlers.push({ ...g, gk: g.key }); continue; }
+      const hit = ents.find(x => g.pid && x.person === g.pid) || ents.find(x => x.key === g.key) || ents.find(x => nameEq(x.name, g.name) && teamEq(x.team, g.team));
+      if (hit && !wrestlers.some(w => w.key === hit.key)) wrestlers.push({ key: hit.key, name: hit.name, team: hit.team, color: g.color || '', gk: g.key });
+      if (hit && hit.person && !g.pid) { g.pid = hit.person; pidNew = true; } // keep his Flo personId, so later events match him by ID
+    }
+    const snap = { teams, wrestlers: wrestlers.map(({ key, name, team, gk, pending }) => ({ key, name, team, gk, ...(pending ? { pending } : {}) })) };
+    if (pidNew || (st.events[id] && JSON.stringify([e.teams, e.wrestlers]) !== JSON.stringify([snap.teams, snap.wrestlers]))) { if (st.events[id]) st.events[id] = { ...e, ...snap }; try { localStorage.setItem('msl', JSON.stringify(st)); } catch (x) {} }
+  }
+  for (const w of wrestlers) if (w.color && !WCOLORS.some(x => x[1] === w.color)) w.color = ''; // retired colors (red, yellow, green) show as standard
+  const f = { ...e, teams, wrestlers };
+  FOLC[id] = { sig, e: e.setupDone + '' + e.noTeam + e.noWrestler, f }; return f;
+}
+// a change to one event's list, applied to the app-wide follows
+function gSave(id, patch) {
+  const cur = fol(id), st = Store.get(), m = M[id];
+  if (patch.wrestlers) {
+    const nw = patch.wrestlers;
+    for (const w of cur.wrestlers) if (!nw.some(x => x.key === w.key)) st.fw = st.fw.filter(g => g.key !== (w.gk || w.key));
+    for (const w of nw) {
+      const old = cur.wrestlers.find(x => x.key === w.key);
+      if (old) { const g = st.fw.find(g => g.key === (old.gk || old.key)); if (g) g.color = w.color || ''; continue; }
+      if (st.fw.some(g => g.key === w.key)) continue;
+      const pid = m && !w.pending ? (entrants(m).find(x => x.key === w.key) || {}).person : null;
+      st.fw.push({ key: w.key, name: w.name, team: w.team || '', ...(pid ? { pid } : {}), ...(w.color ? { color: w.color } : {}), ...(w.pending ? { pending: true, ev: String(id) } : {}) });
+    }
+  }
+  if (patch.teams) {
+    for (const t of cur.teams) if (!patch.teams.includes(t)) st.ft = st.ft.filter(g => !teamEq(g, t));
+    for (const t of patch.teams) if (!st.ft.some(g => teamEq(g, t))) st.ft.push(t);
+  }
+  Store.set(st);
+}
 // One wrestler can be entered in several age groups (HS and MS, 12U and 14U…), sometimes spelled differently: Flo's personId links them
 function pidOf(m, k) {
   if (!m.pidMap || m.pidN !== m.people.length) { m.pidMap = {}; m.pidN = m.people.length; for (const p of m.people) if (p.personId) m.pidMap[key(`${p.firstName} ${p.lastName}`.trim(), p.teamName)] = p.personId; }
@@ -971,7 +1030,7 @@ async function eventRoute(id, page, rest, isSoft) {
     return;
   }
   startPolling(id);
-  if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : isLiveDay(m) && m.sched.length ? 'bouts' : 'event'; history.replaceState(null, '', `#e/${id}/${page}`); }
+  if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : 'event'; /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
   const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
@@ -1685,13 +1744,13 @@ document.addEventListener('click', async e => {
     case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
     case 'pickteam': toggleT(id, v); return render();
     // Picking "No specific …" moves straight on to the next step (Neil, 2026-12-08: "Clicking no team to follow should progress the screen")
-    case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam, teams: f.noTeam ? f.teams : [] }); return f.noTeam ? render() : go(`e/${id}/wrestlers`); }
+    case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam }); return f.noTeam ? render() : go(`e/${id}/wrestlers`); }
     case 'finder': m.ui.finder = v; m.ui.finderWt = null; m.ui.q = ''; return render();
     case 'finderdiv': m.ui.finderDiv = v; m.ui.finderWt = null; return render();
     case 'finderwt': m.ui.finderWt = v || null; return render();
     case 'pickw': { const p = entrants(m).find(x => x.key === v) || fol(id).wrestlers.find(x => x.key === v); if (p) toggleW(id, p); return soft(); }
-    case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler, wrestlers: f.noWrestler ? f.wrestlers : [] }); if (f.noWrestler) return render(); Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`); }
-    case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/${isLiveDay(m) && m.sched.length ? 'bouts' : 'event'}`);
+    case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler }); if (f.noWrestler) return render(); Store.saveEv(id, { setupDone: true }); return go(`e/${id}/event`); }
+    case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/event`);
     case 'followteam': toggleT(id, v); return soft();
     case 'unfask': m.ui.unfAsk = v; return soft();
     case 'unfno': m.ui.unfAsk = null; return soft();

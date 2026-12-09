@@ -125,6 +125,9 @@ const ACC = (() => {
   function screen() {
     if (!on || S.st === 'ready') return null;
     const st = S.st;
+    // an approved phone checks quietly behind the black MatSide splash, the same one the page starts on, so nothing with a header flashes
+    // on the way to an alert's page (Neil, 2026-12-09: "still giving me a flash of the main menu before the black splash screen")
+    if (st === 'check' && ls.get('msl_in')) return '<div class="splash"><img src="img/wordmark.png" alt="MatSide Live"></div>';
     if (st === 'check') return page(`<div class="accc"><div class="spin"></div><div class="mut">Checking this phone…</div></div>`);
     if (st === 'pc') return page(`<div class="accc"><div class="acct">MatSide Live is for phones</div><div class="mut">Open matsidelive.github.io on your iPhone or Android phone.</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">Scan with your phone's camera.</div></div>`); // A4
     if (st === 'browser') {

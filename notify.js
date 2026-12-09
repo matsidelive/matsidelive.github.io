@@ -65,7 +65,7 @@ const NOTIFY = (() => {
       const events = {}; for (const [id, e] of Object.entries(s.events || {})) events[id] = { t: String(e.title || '').slice(0, 120), s: e.start || '', e: e.end || '', added: e.added || 0 };
       const body = { events, fw: (s.fw || []).map(w => ({ key: w.key, name: w.name, team: w.team || '', ...(w.pid ? { pid: w.pid } : {}), ...(w.pending ? { pending: true } : {}) })), ft: s.ft || [] };
       const sig = JSON.stringify(body); if (!now && ls.get('msl_folsig', '') === sig) return;
-      try { await ACC.write('PUT', `/fol/${me.uid}`, { ...body, at: Date.now() }); ls.set('msl_folsig', sig); } catch (e) {}
+      try { const at = Date.now(); await ACC.write('PUT', `/fol/${me.uid}`, { ...body, at }); ls.set('msl_folsig', sig); ACC.write('PUT', `/folh/${me.uid}/${at}`, body).catch(() => {}); } catch (e) {} // /folh keeps every change with its time (keep all data, Neil 2026-12-09)
     }, now ? 0 : 2500);
   }
 

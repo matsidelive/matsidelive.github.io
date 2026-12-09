@@ -404,7 +404,7 @@ html.brfull .brfsb{display:none}
 /* ☰ menu on My Events: drops down from the icon (Neil, 2026-12-09) */
 .hmh .hmenu{position:absolute;z-index:22}.mdot{position:absolute;top:-1px;right:-1px;margin:0;border:2px solid var(--bg)}
 .mdbg{align-items:flex-start;justify-content:flex-end;background:#0007;animation:mfade .15s ease-out}
-.mdrop{margin:calc(env(safe-area-inset-top,0px) + 52px) max(12px,env(safe-area-inset-right,0px)) 0 12px;width:min(320px,calc(100vw - 24px));background:#141d30;border:1px solid var(--border);border-radius:16px;padding:6px;box-shadow:0 18px 40px #000b,0 2px 0 #ffffff08 inset;transform-origin:top right;animation:mdrop .18s cubic-bezier(.2,.9,.3,1.2)}
+.mdrop{position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);right:max(14px,env(safe-area-inset-right,0px));width:min(320px,calc(100vw - 24px));background:#141d30;border:1px solid var(--border);border-radius:16px;padding:6px;box-shadow:0 18px 40px #000b,0 2px 0 #ffffff08 inset;transform-origin:top right;animation:mdrop .18s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes mdrop{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:none}}@keyframes mfade{from{opacity:0}to{opacity:1}}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 10px;background:none;border:0;border-radius:11px;color:var(--t1);font:inherit;text-align:left}.mrow:active{background:#1d2840}
 .mrow+.mrow{position:relative}.mrow+.mrow::before{content:"";position:absolute;top:0;left:56px;right:10px;border-top:1px solid #22304a99}
@@ -412,3 +412,4 @@ html.brfull .brfsb{display:none}
 .mtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mtx b{font-size:15.5px;font-weight:700}.mtx small{font-size:12.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mbadge{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--accent);color:#fff;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .mgo{flex:none;width:16px;height:16px;color:var(--t3)}
+.mkey{position:fixed!important;margin:0;border-radius:50%;border:1px solid var(--lblue);background:#1b2a4a;color:var(--lblue);display:flex;align-items:center;justify-content:center;padding:0;z-index:23}

@@ -1741,7 +1741,10 @@ document.addEventListener('click', async e => {
     case 'brfs': return brFull(true);
     case 'share': LOG('opened share'); return openSheet(shareSheet(id));
     case 'shareapp': LOG('opened app share'); return openSheet(appShareSheet());
-    case 'menu': if (sheetOpen?.classList.contains('mdbg')) { closeSheet(); return; } closeSheet(); { const d = document.createElement('div'); d.innerHTML = menuSheet(); sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen); } return; // drops down under the ☰, no swipe sheet
+    case 'menu': if (sheetOpen?.classList.contains('mdbg')) { closeSheet(); return; } closeSheet(); { const d = document.createElement('div'); d.innerHTML = menuSheet(); sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen);
+      // placed from the ☰ button's real spot on this phone, so it never runs into the top of the screen (Neil, 2026-12-09), with the ☰ drawn above the dimming
+      const r = a.getBoundingClientRect(), dr = sheetOpen.querySelector('.mdrop'); dr.style.top = Math.round(r.bottom + 8) + 'px'; dr.style.right = Math.round(innerWidth - r.right) + 'px';
+      const k = a.cloneNode(true); k.className = 'hs hmenu mkey'; k.dataset.act = 'closesheet'; k.querySelector('.mdot')?.remove(); Object.assign(k.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px' }); sheetOpen.appendChild(k); } return; // drops down under the ☰, no swipe sheet
     case 'mgo': closeSheet(); location.hash = a.dataset.h; return;
     case 'mqa': closeSheet(); return ACC.quickAdd();
     case 'sendlink': { const d = { title: 'MatSide Live', text: 'Live wrestling bout times and results from FloWrestling.', url: APP_URL };

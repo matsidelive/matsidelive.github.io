@@ -272,19 +272,22 @@ async function loadEvent(id, force) {
   const m = model(id);
   if (m.loaded && !force) return m;
   const step = k => { m.step = k; setTimeout(() => { if (route()[1] !== id || m.loaded) return; const el = document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); else render(); }, 0); }; // only the checklist redraws, so the header and logo never flicker // redraw after this call returns, never inside it // the loading screen ticks off each step (Neil, 2026-12-08)
+  // the checklist ticks one step every 0.75 s, so it shows for at least 3 s even when Flo answers faster (Neil, 2026-12-09: "make it visible for at least three seconds")
+  let last = Date.now(); const shown = !force && route()[1] === id, pace = async i => { const w = Math.max(m.loadT0 + i * 750, last + 500) - Date.now(); if (shown && w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }; // each tick shows at least 0.5 s too
   m.loadT0 = Date.now(); step('event'); setTimeout(() => { const el = !m.loaded && route()[1] === id && document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); }, 12500); // shows the "Flo is slow" line
   try {
     const [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]);
     m.info = info; m.divs = divs; m.teams = teams;
     for (const t of teams) if (t.abbreviation) m.codes[t.name] = t.abbreviation.toUpperCase();
     const list = divs.flatMap(d => d.brackets.map(b => ({ ...b, div: d.name })));
-    m.nWts = list.length; m.nTeams = teams.length; step('brackets');
+    m.nWts = list.length; m.nTeams = teams.length; await pace(1); step('brackets');
     const res = await FLO.brackets(id, list.map(b => b.id));
     list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
-    step('people'); m.people = await FLO.participants(id).catch(() => []);
+    await pace(2); step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
-    buildBouts(m); fixTeamNames(m, id); step('mats');
+    buildBouts(m); fixTeamNames(m, id); await pace(3); step('mats');
     await Promise.all([refreshSched(m), refreshScores(m)]);
+    await pace(4); step('done'); await pace(4); // all four ticked, held a moment before the screen
     m.loaded = true; m.loadedAt = Date.now(); m.err = '';
     if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
   } catch (e) { m.err = READ_FAIL(); }
@@ -1110,7 +1113,7 @@ async function confirmScreen(id) {
 // Loading an event (Neil, 2026-12-08: "This loading screen is poor"): the same tournament header as every event screen, from what the
 // phone saved, a checklist that ticks off each read from Flo, and placeholder bout cards where the screen will be
 function loadingCard(m) {
-  const order = ['event', 'brackets', 'people', 'mats'], at = Math.max(0, order.indexOf(m.step || 'event'));
+  const order = ['event', 'brackets', 'people', 'mats', 'done'], at = Math.max(0, order.indexOf(m.step || 'event'));
   const lines = [['Event details', m.info ? `${(m.nTeams ?? teamList(m).length) || 'no'} teams` : ''], ['Brackets', m.nWts != null ? `${m.nWts} brackets` : ''], ['Wrestlers', m.people?.length ? `${m.people.length} entered` : ''], ['Mats and scores', '']];
   const chk = lines.map(([l, d], i) => `<div class="lst${i < at ? ' ok' : i === at ? ' now' : ''}"><i>${i < at ? '✓' : ''}</i><b>${l}</b><span>${i < at ? E(d) : i === at ? 'reading…' : ''}</span></div>`).join('');
   const slow = Date.now() - (m.loadT0 || Date.now()) > 12000 ? `<div class="mut" style="margin-top:10px">${FLO.SRC === 'mac' ? 'The MatSide Mac is reading this event from FloWrestling…' : 'FloWrestling is slow right now. Still reading…'}</div>` : '';

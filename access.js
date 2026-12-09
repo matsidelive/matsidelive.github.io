@@ -6,7 +6,7 @@
 // Only the owner (Neil; /owner, set on the Mac, never from a phone) sees People: requests, Quick add, turn off.
 'use strict';
 const ACC = (() => {
-  const ACCESS_ON = false; // switch on only after Neil turns on Anonymous sign-in and the access rules are deployed (Event Tracker/CLAUDE.md)
+  const ACCESS_ON = true; // switch on only after Neil turns on Anonymous sign-in and the access rules are deployed (Event Tracker/CLAUDE.md)
   const KEY = 'AIzaSyBJMA-YWD8Z-26xBVsluAbWZ2h3bhj2RaA'; // Firebase Web API key (web app "MatSide", registered by Neil 2026-12-09); public by design, safe in the page
   const FB = 'https://mat-side-live-default-rtdb.firebaseio.com';
   const SITE = 'https://matsidelive.github.io/';

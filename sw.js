@@ -2,7 +2,8 @@
 // sent by the Mac (notify.js, tools/matside_alerts.py; Neil, 2026-12-09). Network only: nothing is cached, so phones always get the live site.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch', () => {});
+// the start page always comes fresh from the site, never the phone's 10-minute copy, so a change is there the next time the app opens (Neil's alert test, 2026-12-09)
+self.addEventListener('fetch', e => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(() => fetch(e.request))); });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   // each alert is also kept for the app's Alerts list (Neil, 2026-12-09); id = its tag, read = no longer in Notification Center

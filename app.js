@@ -1843,7 +1843,7 @@ document.addEventListener('click', async e => {
   e.preventDefault();
   switch (act) {
     case 'alertgo': { const u = a.dataset.v || './'; ALERTS.read([a.dataset.id]); const h = (u.split('#')[1] || 'home'); location.hash = h; return; }
-    case 'alertall': ALERTS.read(null).then(render); return;
+    case 'alertall': ALERTS.read(null).then(() => go('home')); return; // done with them: straight back to My Events (Neil, 2026-12-09)
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
     case 'when': SR.when = v; return draw(addScreen());
     case 'loc': return askLocation(true);

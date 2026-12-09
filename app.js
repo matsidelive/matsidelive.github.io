@@ -456,7 +456,7 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
     return `<header class="top evh">${lgI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
-  if (logo === 'home') return `<header class="top hmh"><button class="hs" data-act="shareapp" aria-label="Share MatSide Live">${SHARE_ICON}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
+  if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
@@ -549,8 +549,7 @@ function home() {
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;
-  body += ACC.homeButton(); // People, for the owner only, when Home Screen access is on
-  body += `<button class="skip shapp" data-act="shareapp">${SHARE_ICON} Share MatSide Live</button>`; // share the app itself, not one event (Neil, 2026-12-08: "I wanna share the generic app")
+  // Share MatSide Live, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });
 }
@@ -1617,9 +1616,21 @@ function teamPage(id, m, rest) {
 // Share sheet
 const SHARE_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M18.5 8v6M15.5 11h6"/></svg>'; // share = invite icon, person with + (Neil, 2026-12-08, option D)
 const APP_URL = 'https://matsidelive.github.io/';
+// ☰ on My Events (Neil, 2026-12-09: "i want all of these things put into a menu icon at the top right"; "just have it come down from the top since thats where the icon is")
+const MI = {
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.5v2.5M20.5 14v.01M14 20.5h.01M17.5 20.5h3v-3"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M3 19.5c.6-3.2 3-5.2 6-5.2s5.4 2 6 5.2"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.4c2.4.2 4 1.9 4.5 4.6"/></svg>',
+  go: '<svg class="mgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+};
+function menuSheet() {
+  const m = ACC.menu();
+  const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b><small>${sub}</small></span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
+  const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') + row('mqa', '', MI.qr, 'Quick add', 'Let someone in by QR · 10 min', '') : '';
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${own}</div></div>`;
+}
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
-    <div class="mut">Have them scan this with their phone camera, or send them the link. They start with an empty My Events and add their own tournaments.</div>
+    <div class="mut">Have them scan this with their phone camera, or send them the link. They add MatSide to their Home Screen and send a request, and Neil approves it.</div>
     <div class="qrc"><img src="img/qr-app.png" alt="QR code for ${APP_URL}"></div>
     <input class="inp" style="font-size:13px;text-align:center" readonly value="${APP_URL}" id="shareurl">
     <button class="btn" data-act="sendlink">Send link…</button><button class="btn sec" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;
@@ -1730,6 +1741,9 @@ document.addEventListener('click', async e => {
     case 'brfs': return brFull(true);
     case 'share': LOG('opened share'); return openSheet(shareSheet(id));
     case 'shareapp': LOG('opened app share'); return openSheet(appShareSheet());
+    case 'menu': if (sheetOpen?.classList.contains('mdbg')) { closeSheet(); return; } closeSheet(); { const d = document.createElement('div'); d.innerHTML = menuSheet(); sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen); } return; // drops down under the ☰, no swipe sheet
+    case 'mgo': closeSheet(); location.hash = a.dataset.h; return;
+    case 'mqa': closeSheet(); return ACC.quickAdd();
     case 'sendlink': { const d = { title: 'MatSide Live', text: 'Live wrestling bout times and results from FloWrestling.', url: APP_URL };
       if (navigator.share) { try { await navigator.share(d); LOG('sent app link'); } catch (err) {} return; }
       try { await navigator.clipboard.writeText(APP_URL); a.textContent = 'Link copied'; } catch (err) { document.getElementById('shareurl').select(); a.textContent = 'Press and hold to copy'; } return; }

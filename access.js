@@ -220,8 +220,7 @@ const ACC = (() => {
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));
     const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
     const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : '<span class="acctag on">Active</span>'}</div><div class="mut">${E(p.phone || 'Phone')}${p.u === T.uid ? ' · this phone' : ` · ${E(p.via || 'Approved')}, ${E(when(p.joined))}`}</div></a>`;
-    const body = `<button class="btn" data-acc="qastart">Quick add (QR)</button>
-      <h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
+    const body = `<h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
       <h3>Active</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
       <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;
     return shellP('People', `${active.length} active · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body);
@@ -256,6 +255,13 @@ const ACC = (() => {
   function shellP(title, meta, body, back = 'home') {
     return `<header class="top accph"><a class="hbk" href="#${back}" aria-label="Back">‹</a><b>${E(title.toUpperCase())}</b><span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
   }
+  // The ☰ menu on My Events (Neil, 2026-12-09: "i want all of these things put into a menu icon at the top right"): owner rows and the request count
+  function menu() {
+    if (!on || !S.owner) return { owner: false, n: 0, dot: false };
+    if (Date.now() - P.at > 30000) pull().then(() => { if ((location.hash || '#home') === '#home') rerender(); });
+    const n = waiting().length;
+    return { owner: true, n, dot: n > 0 };
+  }
   // My Events: a People button for the owner only, with a dot while requests wait
   function homeButton() {
     if (!on || !S.owner) return '';
@@ -271,5 +277,5 @@ const ACC = (() => {
     const out = {}; rows.forEach(r => { const k = Date.now().toString(36) + '-' + (logN++).toString(36) + Math.random().toString(36).slice(2, 5); out[k] = r; });
     await db('PATCH', `/log/${T.uid}`, out);
   }
-  return { on, init, screen, peopleRoute, homeButton, q, me, log, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
+  return { on, init, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
 })();

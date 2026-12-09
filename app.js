@@ -491,7 +491,7 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   bouts: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
   brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
-function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
+function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${l}</a>`).join('')}</div></nav>` : '';
@@ -505,6 +505,8 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
   if (inf && tabs && !dimTabs) {
     if (meta && !['Event', 'Mats', 'Bouts', 'Scores'].includes(title)) body = `<div class="pgsub">${meta}</div>` + body;
     meta = `<span class="evt" data-id="${E(id)}">${evTick(M[id])}</span>`;
+    // the screen-name box is one width on every screen (Neil, 2026-12-09); a page named for a person or team shows its kind there and the name on the page
+    if (label) { body = `<div class="pgname">${E(title)}</div>` + body; title = label; }
   }
   if (inf) {
     const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
@@ -513,10 +515,17 @@ function shell({ ev = 'MatSide Live', title, meta = '', back, share, tabs, id, a
     // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
     const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
     const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
-    const shI = share ? `<button class="hb r" data-act="share" aria-label="Share">${SHARE_ICON}</button>` : '';
-    return `<header class="top evh">${lgI}${shI}<div class="evn">${E(inf.title || ev)}</div><div class="evs">${E([when, where].filter(Boolean).join(' · '))}</div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : ''}</div></header><main class="body">${body}</main>${rp}${tb}`;
+    // the ☰ menu from My Events replaces the share button on every event screen; Share this event is in the menu (Neil, 2026-12-09: "the add people button should be changed to the menu button we added")
+    const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button>`;
+    // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
+    // condensed capitals (one line when it fits, fitTitle), date | venue; the status line and Share sit on the row below
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E([when, where].filter(Boolean).join('  |  '))}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div></header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
+  // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
+  if (logo === 'home') { const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button>`;
+    return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div></div></div><div class="evb"><b>Events</b><span>${E(meta || '')}</span>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
   if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
@@ -529,19 +538,19 @@ function evState(m) {
 // looks for the various other status' Upcoming, LIVE, Concluded"). The countdown is timed to the phone's real next read of Flo.
 function evTick(m) {
   const st = evState(m), now = Date.now();
-  if (st === 'final') return `<b class="tks">CONCLUDED</b> · final results`;
+  if (st === 'final') return `<b class="tks">FINAL</b> · results in`;
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
   const pushed = polling && FLO.streaming?.(m.id), pAt = pushed ? FLO.pushedAt(m.id) : 0;
   const last = m.schedAt || m.loadedAt || now, stale = polling && !pushed && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
   const ps = Math.max(0, Math.round((now - pAt) / 1000));
-  const upd0 = !polling ? '' : pushed ? (ps < 100 ? `updated ${String(ps).padStart(2, '\u2007')} s ago` : `updated ${Math.round(ps / 60)} min ago`) /* pushed: how fresh, counting up from the Mac's last change */ : m.reading ? 'updating…' : stale ? `updated ${ago(last)}` : left > 0 ? `updating in ${String(Math.min(left, POLL_LIVE / 1000)).padStart(2, '\u2007')} s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : 'updating…';
+  const upd0 = !polling ? '' : pushed ? (ps < 100 ? `${String(ps).padStart(2, '\u2007')}s ago` : `${Math.round(ps / 60)}m ago`) /* pushed: how fresh, counting up from the Mac's last change */ : m.reading ? '↻ …' : stale ? `${ago(last)}` : left > 0 ? `↻ ${String(Math.min(left, POLL_LIVE / 1000)).padStart(2, '\u2007')}s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : '↻ …'; // condensed (Neil, 2026-12-09): ↻ 8s = next read in 8 s; 29s ago = last change pushed from the Mac
   const upd = upd0 && `<span class="tupd">${upd0}</span>`; // one fixed-width slot for "updating in 10 s" and "updating…", so the line never shifts between reads (Neil, 2026-12-08: "The ticker is still moving the text")
   if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
   if (mins <= 0) return `<b class="tks">STARTING</b>${upd ? ' · ' + upd : ''}`;
-  const until = mins >= 24 * 60 ? `${fmtDate(m.info.start, m.info.tz, { weekday: 'short' })} ${fmtTime(m.info.start)}` : mins >= 60 ? `${Math.floor(mins / 60)} hr ${mins % 60} min` : `${mins} min`;
-  return `<b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : (upd ? 'in ' : 'starts in ') + until}${upd ? ' · ' + upd : ''}`;
+  const until = mins >= 24 * 60 ? `${fmtDate(m.info.start, m.info.tz, { weekday: 'short' })} ${fmtTime(m.info.start)}` : mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+  return `<b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : 'in ' + until}${upd ? ' · ' + upd : ''}`;
 }
 setInterval(() => document.querySelectorAll('.evt[data-id]').forEach(el => { const m = M[el.dataset.id]; if (m?.info) el.innerHTML = evTick(m); }), 1000);
 function replayBar(m) {
@@ -576,7 +585,20 @@ function render(isSoft) {
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
-function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitNames(); fitSets(); chipView(sx); after && after(); }
+// the band's tournament name: one line from 22 down to 17 px if that fits, else two lines at 20 px; remembered per name and width so redraws don't jump
+// The band is one height for every event; only the name's size changes (Neil, 2026-12-09: "the tournament name will be the only variable in size"):
+// one line from 22 down to 17 px if it fits, else two lines from 20 px down until both fit the same box. Remembered per name and width.
+const TFIT = {};
+function fitTitle() {
+  const t = $app.querySelector('.bnd .evn'), s = t?.firstElementChild; if (!s) return;
+  const k = s.textContent + '|' + t.clientWidth;
+  if (!TFIT[k]) { let f = 22; t.classList.add('one'); t.style.fontSize = f + 'px'; while (s.scrollWidth > t.clientWidth + 1 && f > 17) { f -= 0.5; t.style.fontSize = f + 'px'; }
+    if (s.scrollWidth <= t.clientWidth + 1) TFIT[k] = [f, true];
+    else { t.classList.remove('one'); f = 20; t.style.fontSize = f + 'px'; while ((s.offsetHeight > t.clientHeight + 1 || s.scrollWidth > t.clientWidth + 1) && f > 12) { f -= 0.5; t.style.fontSize = f + 'px'; } TFIT[k] = [f, false]; } }
+  const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
+}
+if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
+function draw(html, after) { const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1662,7 +1684,7 @@ function wrestlerPage(id, m, rest) {
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followw" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button>`;
   if (on) { const c = wColor(id, k); body += `<button class="skip" data-act="wcolor" data-v="${E(k)}"><i class="cdi" style="background:${c || 'var(--lblue)'}"></i> Color in lineups: ${c ? E(WCOLORS.find(x => x[1] === c)?.[0] || 'Custom') : 'Standard'} ›</button>`; }
   const status = nx ? 'still alive' : place || (bl.length ? 'done for the day' : '');
-  return shell({ ev: m.info.title, title: p.name, meta: `${E(p.team)} · ${E(p.wt || '')}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
+  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
 }
 
 // 17 · Team
@@ -1681,7 +1703,7 @@ function teamPage(id, m, rest) {
     body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} today</small>${nx ? s : ''}</span>${nx ? '' : `<span class="r">${s}</span>`}</a>`; // next bout under the name so it never squeezes it (audit 2026-12-08)
   }
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;
-  return shell({ ev: m.info.title, title: t, meta: `${E(teamCode(m, t))} · ${ppl.length} entries`, back: ['back', 'Back'], tabs: true, id, active: 'scores', body });
+  return shell({ ev: m.info.title, title: t, label: 'Team', meta: `${E(teamCode(m, t))} · ${ppl.length} entries`, back: ['back', 'Back'], tabs: true, id, active: 'scores', body });
 }
 
 // Share sheet
@@ -1698,7 +1720,8 @@ function menuSheet() {
   const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b><small>${sub}</small></span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Notifications', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
+  const r0 = route(), evI = r0[0] === 'e' && r0[1] && M[r0[1]]?.info; // on an event screen the menu also shares that event
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${evI ? row('share', '', SHARE_ICON, 'Share this event', E(String(evI.title || '').slice(0, 40)), '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Notifications', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>

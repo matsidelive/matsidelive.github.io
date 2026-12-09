@@ -426,3 +426,49 @@ html.brfull .brfsb{display:none}
 .ntg.on{background:#3b82f6}.ntg.on i{left:23px}.ntg:disabled{opacity:.45}
 .nwho{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.nch{border:1px solid #3b82f6;background:rgba(59,130,246,.14);color:#93c5fd;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700}
 .nch.x{border-color:var(--border);background:transparent;color:var(--t3);text-decoration:line-through}
+/* Broadcast band header on event screens (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name") */
+.top.evh.bnd{padding:calc(env(safe-area-inset-top,0px) + 4px) 0 0;text-align:left;background:linear-gradient(100deg,#0c1426 0%,#111c34 62%,#0c1426 100%)}
+@media (display-mode: standalone){.top.evh.bnd{padding-top:calc(env(safe-area-inset-top,0px) + 30px)}}
+.bnd .ebd{display:flex;align-items:center;height:76px;padding:4px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));overflow:hidden;box-sizing:content-box}
+.bnd .hlogo,.evh.bnd .hlogo{position:static;flex:none;width:80px;top:auto;left:auto}
+.bnd .eslash{flex:none;width:6px;align-self:stretch;margin:-40px 14px -12px 12px;background:linear-gradient(180deg,#f97316 0%,#f97316 40%,rgba(249,115,22,.55) 70%,rgba(249,115,22,0) 100%);transform:skewX(-16deg)} /* fades out toward the bottom (Neil, 2026-12-09) */
+.bnd .ett{flex:1;min-width:0}
+.bnd .evn{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;font-size:20px;line-height:1.02;letter-spacing:.005em;color:#f8fafc;text-align:left;text-wrap:balance}
+.bnd .evn.one{white-space:nowrap;display:block;-webkit-line-clamp:unset}
+.bnd .evs{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:600;text-transform:uppercase;font-size:13.5px;letter-spacing:.02em;color:#94a3b8;margin-top:5px;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.evh.bnd .evb{margin:0;padding:6px max(12px,env(safe-area-inset-right,0px)) 6px max(18px,env(safe-area-inset-left,0px));align-items:center;border-top:1px solid var(--line);background:var(--bg)}
+.evh.bnd .evb span{margin-left:auto}
+.evh.bnd .hb.r{position:static;flex:none;width:30px;height:30px;margin-left:4px}
+.bnd .evn{display:flex;align-items:center;height:42px;overflow:hidden;-webkit-line-clamp:unset}  /* fixed box: one or two lines, same height every event */
+.bnd .evn span{display:block;line-height:1.02}.bnd .evn.one span{white-space:nowrap}
+.bnd .evs{font-size:13.5px!important}
+.evh.bnd .hmenu.bmn{position:static;flex:none;align-self:flex-start;margin:2px 0 0 8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--t2);display:flex;align-items:center;justify-content:center;padding:0;position:relative}
+.bnd .evn.one{display:flex}
+/* ☰ on the status row; condensed ticker slot (Neil, 2026-12-09) */
+.evh.bnd .evb .hmenu.bmn{align-self:center;margin:0 0 0 10px;width:30px;height:30px}
+.evh.bnd .evb .evt .tupd,.evh.bnd .evt .tupd{min-width:3.3em}
+.evh.bnd .evb .hmenu.bmn{width:28px;height:28px;margin:-6px 0 -6px 10px}.evh.bnd .evb .hmenu.bmn svg{width:16px;height:16px}
+/* status row: thin dividers BOUTS | ticker | ☰, menu a flat square cell of the row (Neil, 2026-12-09: "a mild vertical break between bouts, the ticker and the menu icon … drop the circle around the menu icon … more a square that's part of that row") */
+.evh.bnd .evb{align-items:stretch;padding-top:0;padding-bottom:0;padding-right:0;min-height:38px}
+.evh.bnd .evb>b{display:flex;align-items:center;padding-right:14px;border-right:1px solid var(--line)}
+.evh.bnd .evb>span{display:flex;align-items:center;margin-left:0;flex:1;padding-left:2px}
+.evh.bnd .evb .hmenu.bmn{align-self:stretch;width:auto;height:auto;aspect-ratio:1;min-width:38px;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;color:var(--t2)}
+.evh.bnd .evb .hmenu.bmn .mdot{top:7px;right:7px;border-color:var(--bg)}
+.evh.bnd .evb .hmenu.bmn{position:relative!important}.evh.bnd .evb .hmenu.bmn .mdot{position:absolute!important;top:8px!important;right:8px!important;margin:0!important}.evh.bnd .evb>span{justify-content:center}
+.evh.bnd .evb>b{flex:none;width:112px;box-sizing:border-box;overflow:hidden;white-space:nowrap}.evh.bnd .evb>b>.hbk{flex:none}.evh.bnd .evb>b{text-overflow:ellipsis;display:block;line-height:38px} /* one width on every screen so the divider never moves (Neil, 2026-12-09) */
+.pgname{font-size:20px;font-weight:800;color:var(--hi);margin:2px 4px 2px;line-height:1.2}
+.evh.bnd .evb>b{width:106px;padding-right:10px}.evh.bnd .evb>span{padding:0 6px;font-size:11px}.evh.bnd .evb .tks,.evh.bnd .evb .lvt{letter-spacing:.02em!important}.evh.bnd .evb .evt .tupd{min-width:2.9em}
+/* page name centered in its own cell; band and status row trimmed (Neil, 2026-12-09: "center the page name in each box … make both the header row and the 2nd row not as tall") */
+.evh.bnd .evb{padding-left:max(0px,env(safe-area-inset-left,0px));min-height:32px}
+.evh.bnd .evb>b{width:118px;padding:0 6px;text-align:center;line-height:32px}
+.evh.bnd .evb .hmenu.bmn{min-width:32px}
+.bnd .ebd{height:60px;padding-top:2px;padding-bottom:6px}
+.bnd .hlogo,.evh.bnd .hlogo{width:72px}
+.bnd .eslash{margin-top:-30px;margin-bottom:-8px}
+.bnd .evs{margin-top:3px}
+.evh.bnd .evb .hmenu.bmn{min-width:36px}.evh.bnd .evb .hmenu.bmn .mdot{top:3px!important;right:3px!important}
+/* status row 30% shorter, 32 → 22 pt (Neil, 2026-12-09) */ .evh.bnd .evb{min-height:22px;height:22px}.evh.bnd .evb>b{line-height:22px}.evh.bnd .evb .hmenu.bmn{min-width:34px;aspect-ratio:auto}.evh.bnd .evb .hmenu.bmn svg{width:15px;height:15px}.evh.bnd .evb .hmenu.bmn .mdot{top:1px!important;right:4px!important}
+.evh.bnd .evb>b{display:flex!important;align-items:center;justify-content:center;line-height:1}.evh.bnd .evb>b .hbk{font-size:14px;line-height:1;margin-right:6px}
+/* name and date | venue centered in their space (Neil, 2026-12-09) */ .bnd .ett{text-align:center}.bnd .evn{justify-content:center;text-align:center}.bnd .evn span{text-align:center}.bnd .evs{text-align:center}
+.hmb .evn{font-size:24px!important}
+.hmb .evn{height:30px}

@@ -706,6 +706,8 @@ const back = ev => { warm(ev); setTimeout(() => alertGo().then(g => warm(ev + ' 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) back('visible'); else warm('hidden'); });
 window.addEventListener('pageshow', e => back('pageshow' + (e.persisted ? ' (restored)' : '')));
 window.addEventListener('focus', () => back('focus'));
+// and while it's on screen, a quick look every second: an alert tapped with MatSide in front leaves its page in msl-go too, in case iPhone doesn't pass the worker's message (Neil, 2026-12-09)
+setInterval(async () => { if (document.hidden) return; try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return; const d = await r.json(); await c.delete('/go'); const g = goTo(d, 'poll'); warm('poll', g + ' ' + d.url); } catch (e) {} }, 1000);
 // an alert tapped while the app is open: the background worker says which page to show
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (g) warm('message go', g); if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) { FROMALERT = true; location.hash = h; } } catch (x) {} });
 async function ntestScreen() {

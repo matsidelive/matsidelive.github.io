@@ -214,7 +214,7 @@ const ACC = (() => {
     if (!on || !S.owner) return null;
     clearTimeout(P.timer); P.timer = setTimeout(() => { if (/^#people/.test(location.hash)) pull().then(rerender); }, r[1] === 'qa' ? 2000 : 5000); // keep it live while open
     if (!P.at) { pull().then(rerender); return shellP('People', '', `<div class="accc"><div class="spin"></div></div>`); }
-    if (r[1] === 'qa') return qaScreen();
+    if (r[1] === 'qa') { location.hash = 'people'; return null; } // Quick add is off (Neil, 2026-12-09)
     if (r[1] === 'p') return personScreen(r[2]);
     const reqs = waiting();
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));

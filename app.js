@@ -1625,7 +1625,7 @@ const MI = {
 function menuSheet() {
   const m = ACC.menu();
   const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b><small>${sub}</small></span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
-  const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') + row('mqa', '', MI.qr, 'Quick add', 'Let someone in by QR · 10 min', '') : '';
+  const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${own}</div></div>`;
 }
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)

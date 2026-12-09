@@ -216,6 +216,7 @@ const ACC = (() => {
     if (!P.at) { pull().then(rerender); return shellP('People', '', `<div class="accc"><div class="spin"></div></div>`); }
     if (r[1] === 'qa') { location.hash = 'people'; return null; } // Quick add is off (Neil, 2026-12-09)
     if (r[1] === 'p') return personScreen(r[2]);
+    if (r[1] === 'r') return requestScreen(r[2]); // opened from the new-request alert (Neil, 2026-12-09: "have it open up the actual request")
     const reqs = waiting();
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));
     const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
@@ -238,6 +239,17 @@ const ACC = (() => {
     return shellP('Quick add', '', `<div class="accc"><div class="mut accp">Have them scan this with their phone's camera.</div><div class="accqr big"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div>
       <div class="accwait"><span class="accpulse"></span>Waiting for someone · <b id="qat">${mm}:${ss}</b> left</div>
       <div class="mut accp">The first person to send a request in the next 10 minutes gets in with no tap from you. One person only.</div><button class="skip" data-acc="qacancel">Cancel</button></div>`, 'people');
+  }
+  function requestScreen(u) { // one request: who, then Approve / Decline at the top, so the alert is two taps from the lock screen
+    const q = P.req[u], a = P.acc[u] || {};
+    if (!q) return shellP('Request', '', `<div class="mut">That request isn't here any more.</div><a class="btn sec" href="#people">All people</a>`, 'people');
+    const kv = (k, v) => `<div class="acckv"><span>${k}</span><b>${E(v)}</b></div>`;
+    const open = a.s !== 'approved' && !((a.at || 0) >= (q.at || 0));
+    const facts = `${kv('Mobile', q.contact || '—')}${q.how ? kv('Referred by', q.how) : ''}${kv('Device', phoneOf(q.ua))}${kv('Asked', ago(q.at))}`;
+    const top = open ? `<div class="accbtns" style="margin-bottom:14px"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div>`
+      : a.s === 'approved' ? `<div class="card accjoined"><div class="accok sm">✓</div><div><b>${E(q.first || 'They')} ${a.at && a.at >= (q.at || 0) ? 'is approved' : 'was already approved'}</b><div class="mut">Their phone opens by itself.</div></div></div><a class="btn sec" href="#people/p/${E(u)}" style="margin-bottom:14px">Their page</a>`
+      : `<div class="card accbox"><b>Declined.</b> If they ask again you'll get a new alert.</div>`;
+    return shellP('Request', open ? 'Waiting for you' : a.s === 'approved' ? 'Approved' : 'Declined', `<div class="acct" style="margin:4px 0 12px">${E(nm(q))}</div>${top}${facts}`, 'people');
   }
   function personScreen(u) {
     const p = P.people[u] || {}, a = P.acc[u] || {}, me = u === T.uid;

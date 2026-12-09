@@ -138,10 +138,9 @@ const ACC = (() => {
       return page(`<div class="acct" style="text-align:left">Request access</div><div class="mut accp" style="text-align:left">MatSide Live is invite only. Tell Neil who you are.</div>
         <form data-acc="send" class="accf"><label>First name</label><input class="inp" id="af" autocomplete="given-name" autocapitalize="words" value="${E(r.first || '')}">
         <label>Last name</label><input class="inp" id="al" autocomplete="family-name" autocapitalize="words" value="${E(r.last || '')}">
-        <label>Phone or email</label><input class="inp" id="ac" autocomplete="tel" inputmode="email" autocapitalize="off" value="${E(r.contact || '')}">
-        <label>How do you know Neil? <span>(optional)</span></label><input class="inp" id="ah" value="${E(r.how || '')}"></form>
-        <div id="accmsg" class="accerr">${E(S.err)}</div><button class="btn" data-acc="send"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : 'Request access'}</button>
-        <div class="accn">Your name can't be changed after you're approved. Neil can change it.</div>`);
+        <label>Mobile number</label><input class="inp" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">
+        <label>Who referred you to MatSide Live?</label><input class="inp" id="ah" value="${E(r.how || '')}"></form>
+        <div id="accmsg" class="accerr">${E(S.err)}</div><button class="btn" data-acc="send"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : 'Request access'}</button>`);
     }
     if (st === 'waiting') { const r = S.req || {}; // B2
       return page(`<div class="accc"><div class="accdot"></div><div class="acct">Request sent</div><div class="mut accp">Neil will see it right away. This screen opens by itself when he approves, even if you close MatSide and come back.</div><div class="card accbox" style="text-align:left"><b>${E(r.first)} ${E(r.last)}</b><div class="mut">${E(r.contact)}</div></div><button class="skip" data-acc="fix">Fix my request</button></div>`); }
@@ -155,7 +154,7 @@ const ACC = (() => {
     const r = { first: v('af'), last: v('al'), contact: v('ac'), how: v('ah') };
     const msg = t => { S.err = t; const m = document.getElementById('accmsg'); if (m) m.textContent = t; };
     if (!r.first || !r.last) return msg('Enter your first and last name.');
-    if (!/@.+\./.test(r.contact) && r.contact.replace(/\D/g, '').length < 10) return msg('Enter a phone number or an email address.');
+    { const d = r.contact.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length !== 10) return msg('Enter your 10-digit mobile number.'); if (r.how.length < 2) return msg('Tell Neil who referred you.'); r.contact = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; } // a mobile number only, so Neil can text the link (Neil, 2026-12-09)
     S.busy = true; S.err = ''; rerender();
     try { await db('PUT', `/req/${T.uid}`, { ...r, at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
     catch (e) { S.err = 'Couldn\'t send. Check your signal and try again.'; }
@@ -216,7 +215,7 @@ const ACC = (() => {
     const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
     const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : '<span class="acctag on">Active</span>'}</div><div class="mut">${E(p.phone || 'Phone')}${p.u === T.uid ? ' · this phone' : ` · ${E(p.via || 'Approved')}, ${E(when(p.joined))}`}</div></a>`;
     const body = `<button class="btn" data-acc="qastart">Quick add (QR)</button>
-      <h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · "${E(q.how)}"` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
+      <h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
       <h3>Active</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
       <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;
     return shellP('People', `${active.length} active · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body);
@@ -245,7 +244,7 @@ const ACC = (() => {
       : `<button class="btn red" data-acc="off" data-u="${E(u)}">Turn off access</button>`;
     if (P.logFor !== u) { P.logFor = u; P.log = null; db('GET', `/log/${u}`, undefined, '&orderBy="$key"&limitToLast=40').then(d => { if (P.logFor === u) { P.log = d || {}; rerender(); } }).catch(() => { P.log = {}; }); }
     const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E([r.action, r.title || r.event, r.detail].filter(Boolean).join(' · '))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
-    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${kv('Contact', p.contact || '—')}${kv('Phone', p.phone || '—')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('How they know you', p.how) : ''}
+    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${kv('Mobile', p.contact || '—')}${kv('Device', p.phone || '—')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('Referred by', p.how) : ''}
       ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div><h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home') {

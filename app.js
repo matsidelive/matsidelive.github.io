@@ -592,13 +592,20 @@ function fitSets() { // hide the picks that don't fit on the filters line and co
 function fitNames() { for (const el of $app.querySelectorAll('.bc .p .n[data-full]')) if (el.scrollWidth > el.clientWidth + 1) el.textContent = short(el.dataset.full); }
 
 // 0 · My events
+const HSTART = {}; // id -> {v: started?, at}
+function homeStarted(id) { const c = HSTART[id]; if (c?.v || (c && Date.now() - c.at < 30000)) return; HSTART[id] = { v: false, at: Date.now() };
+  FLO.started(id).then(v => { HSTART[id] = { v, at: Date.now() }; if (v && route()[0] === 'home') soft(); }).catch(() => {}); }
+setInterval(() => { if (route()[0] === 'home' && Object.keys(HSTART).length) home(); }, 30000); // keeps asking while My Events is open; home() only fires the checks
 function home() {
   stopPolling();
   SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
   const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
   const now = Date.now();
   const grp = { live: [], soon: [], ended: [] };
-  for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5; (now < s - 2 * 36e5 ? grp.soon : now <= en ? grp.live : grp.ended).push(e); }
+  // Live only once the event's first bout is on a mat or done (Neil, 2026-12-09: "Not live until first match starts"); until then it stays in Coming up
+  for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5, m = M[e.id], st = m?.info && m.bouts ? evState(m) : null;
+    if (st !== 'final' && now >= s - 2 * 36e5 && now <= en) homeStarted(e.id); // event day: ask the Mac whether a bout has started
+    (now > en || st === 'final' ? grp.ended : st === 'live' || HSTART[e.id]?.v ? grp.live : grp.soon).push(e); }
   grp.soon.sort((a, b) => new Date(a.start) - new Date(b.start));
   // Every event card is the same compact size: one line each for name, date and place, and who is followed (Neil, 2026-12-07)
   const card = (e, live) => `<div class="${live ? 'nb' : 'card'} evc"><button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>

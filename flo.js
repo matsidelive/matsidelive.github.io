@@ -257,5 +257,7 @@ const FLO = (() => {
     const m = String(text).match(/events\/(\d{5,})/) || String(text).trim().match(/^(\d{5,})$/);
     return m ? m[1] : null;
   }
-  return { SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  // has the event's first bout gone on a mat or finished? The Mac marks it in /status/<id>/started (Neil, 2026-12-09: "Not live until first match starts")
+  async function started(id) { return (await fbJSON(`/status/${id}/started`)) === true; }
+  return { started, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

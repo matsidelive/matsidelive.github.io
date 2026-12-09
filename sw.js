@@ -24,3 +24,5 @@ self.addEventListener('notificationclick', e => { // opens the event the alert i
 function syncBadge() { return self.registration.getNotifications().then(l => l.length ? self.navigator.setAppBadge?.(l.length) : self.navigator.clearAppBadge?.()).catch(() => {}); }
 self.addEventListener('notificationclose', e => e.waitUntil(syncBadge()));
 self.addEventListener('notificationclick', e => e.waitUntil(syncBadge()));
+// iPhone starts a closed app at its home page and drops the alert's page (Neil's test, 2026-12-09), so the page is left here for the app to pick up as it opens
+self.addEventListener('notificationclick', e => { const u = e.notification.data && e.notification.data.url; if (u) e.waitUntil(caches.open('msl-go').then(c => c.put('/go', new Response(JSON.stringify({ url: u, at: Date.now() })))).catch(() => {})); });

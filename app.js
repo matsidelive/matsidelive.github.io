@@ -671,6 +671,9 @@ function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.alerts) alertsChanged(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) alertsChanged(); });
 ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0])) render(); });
+// an alert tapped while the app was closed: open the page the worker left (only if tapped in the last minute)
+async function alertGo() { try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return; const d = await r.json(); await c.delete('/go'); if (Date.now() - d.at < 60000) { const h = String(d.url).split('#')[1]; if (h && '#' + h !== location.hash) location.hash = h; } } catch (e) {} }
+alertGo(); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(alertGo, 150); });
 // an alert tapped while the app is open: the background worker says which page to show
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) location.hash = h; } catch (x) {} });
 async function ntestScreen() {

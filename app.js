@@ -507,6 +507,8 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     meta = `<span class="evt" data-id="${E(id)}">${evTick(M[id])}</span>`;
     // the screen-name box is one width on every screen (Neil, 2026-12-09); a page named for a person or team shows its kind there and the name on the page
     if (label) { body = `<div class="pgname">${E(title)}</div>` + body; title = label; }
+    // the filter strip rides in the header, under the status row (Neil, 2026-12-09)
+    const fm = body.match(/<div class="fchips one">[\s\S]*?<\/div>/); if (fm) { body = body.replace(fm[0], ''); var fstrip = fm[0].replace('class="fchips one"', 'class="fchips one fstrip"'); }
   }
   if (inf) {
     const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
@@ -519,7 +521,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button>`;
     // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
     // condensed capitals (one line when it fits, fitTitle), date | venue; the status line and Share sit on the row below
-    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E([when, where].filter(Boolean).join('  |  '))}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div></header><main class="body">${body}</main>${rp}${tb}`;
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E([when, where].filter(Boolean).join('  |  '))}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}</header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
@@ -1225,9 +1227,10 @@ function fAny(u) { return u.nowMode === 'following' || !!u.fWr?.length || !!u.fT
 function filterBar(id, m, tab) {
   const u = m.ui; if (!u.nowMode) u.nowMode = 'all'; // every event opens with no filters set (Neil, 2026-12-09: "I do not want the filters automatically applied")
   const use = FUSE[tab] || '';
-  const ch = (l, on, act, k, v = '') => `<button class="fc${on ? ' on' : ''}${k && !use.includes(k) ? ' na' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
+  // the strip under the header's status row (Neil, 2026-12-09: "bring the filter bar up to the second row", "we going with blue"): condensed italic capitals, a count when a filter has more than one pick
+  const ch = (l, on, act, k, v = '', n = 0) => `<button class="fc${on ? ' on' : ''}${k && !use.includes(k) ? ' na' : ''}" data-act="${act}" data-v="${E(v)}"><i>${l}${n > 1 ? `<em>${n}</em>` : ''}</i></button>`;
   const multi = divsOf(m).length > 1;
-  const chips = `<div class="fchips one">${ch('All', !fAny(u), 'nowmode', '', 'all')}${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team')}${multi ? ch('Division', !!u.fDiv, 'nowfilter', 'div', 'div') : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt')}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat')}</div>`;
+  const chips = `<div class="fchips one">${ch('All', !fAny(u), 'nowmode', '', 'all')}${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team', u.fTeam?.length)}${multi ? ch('Div', !!u.fDiv, 'nowfilter', 'div', 'div', u.fDiv?.length) : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt', u.fWt?.length)}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat', u.fMat?.length)}</div>`;
   const set = [];
   if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } } // everyone followed: the lit ★ Following chip says it, no "All followed" chip (Neil, 2026-12-09: "still don't like the all followed button")
   for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k, 'wr']);
@@ -1236,7 +1239,7 @@ function filterBar(id, m, tab) {
   const note = !set.length ? '' : !use ? 'not used on this screen' : unused ? `${unused} not used here` : '';
   // filters line: each pick shown as a chip with ✕ until the row runs out, then +N ▾ opens the full list; Clear on the right (Neil, 2026-12-08: "showing the filters until the space runs out so you dont have to expand … expand is still available")
   const setBar = set.length ? `<div class="fset fin${u.fsOpen ? ' on' : ''}"><div class="finr"><span class="finl">Filters:</span><div class="finc">${set.map(([l, v, k]) => `<button class="fx${use.includes(k) ? '' : ' na'}" data-act="rmf" data-v="${E(v)}">${E(l)}<i>✕</i></button>`).join('')}</div><button class="finm" data-act="fsopen" hidden></button><button class="finx" data-act="clearfilters">Clear</button></div>${note ? `<div class="finn">${note}</div>` : ''}</div>` : '';
-  return chips + setBar;
+  return chips + (setBar || (!use ? '<div class="finn fnu">Filters not used here</div>' : ''));
 }
 function fPass(id, m, b, pos) { // a bout against the shared filter; Following and Wrestler picks add together, the rest narrow
   const u = m.ui, sides = [b.top, b.bot], fo = u.nowMode === 'following', wr = !!u.fWr?.length;

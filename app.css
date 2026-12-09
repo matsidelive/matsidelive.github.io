@@ -472,3 +472,14 @@ html.brfull .brfsb{display:none}
 /* name and date | venue centered in their space (Neil, 2026-12-09) */ .bnd .ett{text-align:center}.bnd .evn{justify-content:center;text-align:center}.bnd .evn span{text-align:center}.bnd .evs{text-align:center}
 .hmb .evn{font-size:24px!important}
 .hmb .evn{height:30px}
+/* Filter strip in the header, under the status row (Neil, 2026-12-09: "bring the filter bar up to the second row", smaller text, All the same selected look, "we going with blue"; board Mockups/Filter strip/Filter strip - attached to header) */
+.evh.bnd .fchips.one.fstrip{display:flex;flex-wrap:nowrap;gap:0;margin:0 -10px;height:28px;overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#0d1528;transform:skewX(-12deg)}
+.fstrip .fc,.fchips.one.fstrip .fc{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;height:100%;padding:0 3px;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;color:#cbd5e1;font-size:12px;letter-spacing:0}
+.fchips.one.fstrip .fc:first-child{border-left:0;flex:0 0 54px;padding-left:10px}.fchips.one.fstrip .fc:last-child{padding-right:10px}
+.fstrip .fc i{transform:skewX(12deg);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;font-size:12px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.fchips.one.fstrip .fc.on{background:rgba(59,130,246,.18);border:0;border-left:1px solid var(--line);box-shadow:inset 0 -2px 0 #3b82f6;color:#93c5fd}
+.fchips.one.fstrip .fc.on:first-child{border-left:0}
+.fchips.one.fstrip .fc.na{opacity:.38}
+.fstrip .fc em{font-style:italic;display:inline-block;min-width:13px;height:13px;line-height:13px;border-radius:7px;font-size:10px;margin-left:2px;text-align:center;background:#3b82f6;color:#fff}
+.fnu{margin:0 4px 8px;font-size:12px;color:var(--dim)}
+.evh.bnd:has(.fstrip)+.body{padding-top:8px}.evh.bnd:has(.fstrip)+.body>h3:first-child{margin-top:4px}

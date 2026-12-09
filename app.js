@@ -518,7 +518,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
     const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
     // the ☰ menu from My Events replaces the share button on every event screen; Share this event is in the menu (Neil, 2026-12-09: "the add people button should be changed to the menu button we added")
-    const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button>`;
+    const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
     // condensed capitals (one line when it fits, fitTitle), date | venue; the status line and Share sit on the row below
     return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E([when, where].filter(Boolean).join('  |  '))}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}</header><main class="body">${body}</main>${rp}${tb}`;
@@ -526,9 +526,9 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
   if (logo === 'home') { const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button>`;
+    const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div></div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
-  if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${ACC.menu().dot ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
+  if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
@@ -584,6 +584,7 @@ function render(isSoft) {
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
   if (r[0] === 'notif') return draw(NOTIFY.screen());
+  if (r[0] === 'alerts') return draw(alertsScreen()); // Alerts list (Neil, 2026-12-09)
   if (r[0] === 'ntest') return ntestScreen(); // hidden test: which alerts iOS still holds, which were closed or tapped, badge dot or number (Neil, 2026-12-09) // notifications (notify.js; Neil, 2026-12-09)
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
@@ -624,6 +625,49 @@ setInterval(() => { if (route()[0] === 'home' && Object.keys(HSTART).length) hom
 // icon badge: count of MatSide alerts still in Notification Center, re-checked when the app opens or comes back (catches alerts cleared while it was closed)
 function syncBadge() { if (!navigator.serviceWorker || !('setAppBadge' in navigator)) return; navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications ? r.getNotifications() : null).then(l => { if (!l) return; l.length ? navigator.setAppBadge(l.length) : navigator.clearAppBadge(); }).catch(() => {}); }
 syncBadge(); document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBadge(); });
+// ---------- Alerts list (Neil, 2026-12-09): every alert the phone got, newest first; unread = still in Notification Center ----------
+const ALERTS = (() => {
+  let list = [], unread = new Set(), ready = false;
+  const keep = 7 * 864e5;
+  async function load() {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration?.(); const held = reg?.getNotifications ? await reg.getNotifications() : [];
+      const c = await caches.open('msl-alerts'); const byId = {};
+      for (const q of await c.keys()) { try { const r = await (await c.match(q)).json(); if (r && r.id) byId[r.id] = r; } catch (e) {} }
+      unread = new Set();
+      for (const n of held) { // alerts that came before the worker kept them: take them from Notification Center
+        const d = n.data || {}, id = n.tag || d.id || ('a' + (n.timestamp || 0)); unread.add(id);
+        if (!byId[id]) { byId[id] = { id, body: n.body || '', url: d.url || './', ev: d.ev || '', typ: d.typ || '', at: d.at || n.timestamp || Date.now() }; c.put('/a/' + encodeURIComponent(id), new Response(JSON.stringify(byId[id]))).catch(() => {}); }
+      }
+      const now = Date.now(); list = Object.values(byId).filter(r => now - r.at < keep).sort((a, b) => b.at - a.at).slice(0, 80);
+      for (const r of Object.values(byId)) if (now - r.at >= keep) c.delete('/a/' + encodeURIComponent(r.id)).catch(() => {});
+    } catch (e) {}
+    ready = true; return list;
+  }
+  async function read(ids) { // closes them in Notification Center too, so the phone and the app agree
+    try { const reg = await navigator.serviceWorker?.getRegistration?.(); for (const n of (reg?.getNotifications ? await reg.getNotifications() : [])) if (!ids || ids.includes(n.tag)) n.close(); } catch (e) {}
+    ids ? ids.forEach(i => unread.delete(i)) : unread.clear(); syncBadge();
+  }
+  return { load, read, get list() { return list; }, isNew: id => unread.has(id), get n() { return list.filter(r => unread.has(r.id)).length; }, get ready() { return ready; } };
+})();
+const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], place: ['PLACE', 'rs'], brackets: ['BRKT', 'br'], team: ['TEAM', 'br'], start: ['START', 'br'], entered: ['ENTRY', 'br'], request: ['ACCESS', 'br'] };
+function alertTag(r) { const t = ATYPE[r.typ] || ['ALERT', 'br']; return r.typ === 'result' ? (/ won /.test(r.body) ? ['WON', 'rs'] : ['LOST', 'br']) : t; }
+function alertWhen(at) { const m = Math.round((Date.now() - at) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const d = new Date(at), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
+function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSide LIVE' : ''); }
+function alertsScreen() {
+  const L = ALERTS.list, nw = L.filter(r => ALERTS.isNew(r.id)), old = L.filter(r => !ALERTS.isNew(r.id));
+  const it = r => { const [lab, c] = alertTag(r), ev = alertEv(r); return `<button class="ai${ALERTS.isNew(r.id) ? '' : ' seen'}" data-act="alertgo" data-id="${E(r.id)}" data-v="${E(r.url)}"><span class="ic ${c}">${lab}</span><span class="tx"><b>${E(r.body).replace(/\n/g, '<br>')}</b><small>${E(ev)}${ev ? ' · ' : ''}${E(alertWhen(r.at))}</small></span><i class="ud"></i></button>`; };
+  let body = '';
+  if (!L.length) body = `<div class="card"><b>No alerts yet</b><div class="mut" style="margin-top:6px">Alerts for the wrestlers and teams you follow show up here, and stay for 7 days.</div></div>`;
+  if (nw.length) body += `<div class="alh"><h3>New</h3><button data-act="alertall">Mark all read</button></div><div class="al">${nw.map(it).join('')}</div>`;
+  if (old.length) body += `<div class="alh"><h3>${nw.length ? 'Earlier' : 'Read'}</h3></div><div class="al">${old.map(it).join('')}</div>`;
+  body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a><div class="mut" style="margin:12px 2px">Tap an alert to open its wrestler, bracket or team. Alerts you clear on your phone show as read here too.</div>`;
+  return `<header class="top accph"><a class="hbk" href="#home" aria-label="Back">‹</a><b>ALERTS</b><span>${nw.length ? nw.length + ' unread' : ''}</span></header><main class="body acc">${body}</main>`;
+}
+function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (r === 'alerts' || r === 'home') render(); }); }
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.alerts) alertsChanged(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) alertsChanged(); });
+ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0])) render(); });
 // an alert tapped while the app is open: the background worker says which page to show
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) location.hash = h; } catch (x) {} });
 async function ntestScreen() {
@@ -662,6 +706,7 @@ function home() {
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
   if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;
+  if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
   if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
@@ -1748,7 +1793,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
   const r0 = route(), evI = r0[0] === 'e' && r0[1] && M[r0[1]]?.info; // on an event screen the menu also shares that event
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${evI ? row('share', '', SHARE_ICON, 'Share this event', E(String(evI.title || '').slice(0, 40)), '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Notifications', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${evI ? row('share', '', SHARE_ICON, 'Share this event', E(String(evI.title || '').slice(0, 40)), '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
@@ -1794,6 +1839,8 @@ document.addEventListener('click', async e => {
   if (['search', 'paste', 'wq', 'tq', 'pendw'].includes(act)) return;
   e.preventDefault();
   switch (act) {
+    case 'alertgo': { const u = a.dataset.v || './'; ALERTS.read([a.dataset.id]); const h = (u.split('#')[1] || 'home'); location.hash = h; return; }
+    case 'alertall': ALERTS.read(null).then(render); return;
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
     case 'when': SR.when = v; return draw(addScreen());
     case 'loc': return askLocation(true);

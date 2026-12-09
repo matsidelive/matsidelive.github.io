@@ -5,7 +5,11 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {});
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'MatSide LIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: d.tag || undefined, data: { url: d.url || './' } }).then(syncBadge));
+  // each alert is also kept for the app's Alerts list (Neil, 2026-12-09); id = its tag, read = no longer in Notification Center
+  const at = d.at || Date.now(), id = d.tag || ('a' + at), rec = { id, body: d.body || '', url: d.url || './', ev: d.ev || '', typ: d.typ || '', at };
+  e.waitUntil(self.registration.showNotification(d.title || 'MatSide LIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: id, data: rec })
+    .then(() => caches.open('msl-alerts')).then(c => c.put('/a/' + encodeURIComponent(id), new Response(JSON.stringify(rec)))).catch(() => {})
+    .then(syncBadge).then(() => self.clients.matchAll({ type: 'window' })).then(l => l.forEach(c => c.postMessage({ alerts: 1 }))).catch(() => {}));
 });
 self.addEventListener('notificationclick', e => { // opens the event the alert is about
   e.notification.close();

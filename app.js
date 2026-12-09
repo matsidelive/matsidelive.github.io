@@ -1817,14 +1817,16 @@ function menuSheet() {
 // ---- Send this event to someone on MatSide (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
 // The Mac keeps /dir (approved people: first name, and which events each has); a send is /send/<to>/<k> {ev, t, from, at}, kept for good.
+function dname(d, u) { const p = (d || {})[u] || {}, f = p.f || 'Someone'; // first name; plus last initial when another person has the same first name (Neil, 2026-12-09)
+  return p.l && Object.values(d).filter(x => (x.f || '').toLowerCase() === f.toLowerCase()).length > 1 ? `${f} ${p.l}.` : f; }
 const SEND = { id: null, pick: new Set(), dir: null, busy: false, msg: '' };
 function sendSheet() {
   const id = SEND.id, me = ACC.me()?.uid, t = M[id]?.info?.title || Store.get().events[id]?.title || 'this event';
-  const ppl = Object.entries(SEND.dir || {}).filter(([u]) => u !== me).sort((a, b) => a[1].f.localeCompare(b[1].f));
+  const ppl = Object.entries(SEND.dir || {}).filter(([u]) => u !== me).sort((a, b) => dname(SEND.dir, a[0]).localeCompare(dname(SEND.dir, b[0])));
   const rows = SEND.dir == null ? '<div class="mut" style="padding:14px 4px">Loading…</div>' : !ppl.length ? '<div class="mut" style="padding:14px 4px">Nobody else is on MatSide yet.</div>'
     : ppl.map(([u, p]) => { const has = p.ev && p.ev[id], on = SEND.pick.has(u);
-      return `<button class="sndp${on ? ' on' : ''}${has ? ' has' : ''}" ${has ? 'disabled' : `data-act="sndp" data-v="${E(u)}"`}><span class="av">${E((p.f || '?')[0].toUpperCase())}</span><b>${E(p.f)}</b>${has ? '<small>Has it</small>' : '<i class="ck"></i>'}</button>`; }).join('');
-  const n = SEND.pick.size, one = n === 1 && SEND.dir[[...SEND.pick][0]]?.f;
+      return `<button class="sndp${on ? ' on' : ''}${has ? ' has' : ''}" ${has ? 'disabled' : `data-act="sndp" data-v="${E(u)}"`}><span class="av">${E((p.f || '?')[0].toUpperCase())}</span><b>${E(dname(SEND.dir, u))}</b>${has ? '<small>Has it</small>' : '<i class="ck"></i>'}</button>`; }).join('');
+  const n = SEND.pick.size, one = n === 1 && dname(SEND.dir, [...SEND.pick][0]);
   const btn = SEND.msg ? `<div class="sndok">${E(SEND.msg)}</div>` : `<button class="btn" data-act="sndgo"${n && !SEND.busy ? '' : ' disabled'}>${SEND.busy ? 'Sending…' : !n ? 'Pick who gets it' : one ? 'Send to ' + E(one) : `Send to ${n} people`}</button>`;
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Send this event</h2>
     <div class="mut">${E(t)}${M[id]?.info?.start ? ' · ' + E(fmtDate(M[id].info.start, M[id].info.tz)) : ''}. They pick their own wrestlers and teams.</div>
@@ -1836,7 +1838,7 @@ async function sendGo() {
   const id = SEND.id, t = String(M[id]?.info?.title || Store.get().events[id]?.title || '').slice(0, 120), to = [...SEND.pick];
   SEND.busy = true; sendRedraw();
   const ok = await Promise.all(to.map(u => ACC.write('POST', `/send/${u}`, { ev: String(id), t, from: me.uid, at: { '.sv': 'timestamp' } }).then(() => 1, () => 0)));
-  SEND.busy = false; const sent = to.filter((u, i) => ok[i]).map(u => SEND.dir[u]?.f);
+  SEND.busy = false; const sent = to.filter((u, i) => ok[i]).map(u => dname(SEND.dir, u));
   LOG('sent event', { event: id, detail: sent.join(', ') });
   SEND.msg = sent.length === to.length ? `Sent to ${sent.length === 1 ? sent[0] : sent.length + ' people'}` : `Couldn't send to ${to.length - sent.length}. Try again.`;
   if (sent.length === to.length) { sendRedraw(); setTimeout(() => { if (sheetOpen?.querySelector('.sndl')) closeSheet(); }, 1400); }
@@ -1853,7 +1855,7 @@ const INBOX = { list: [], dir: {}, at: 0,
   done(ev) { const me = ACC.me(); if (!me) return; const ks = []; for (const x of this.list) if (x.ev === ev) ks.push(x.k); this.list = this.list.filter(x => x.ev !== ev); this.at = Date.now();
     // every send of this event to me is closed, not just the newest
     ACC.write('GET', `/send/${me.uid}`).then(s => Object.entries(s || {}).forEach(([k, x]) => { if (x?.ev === ev && !x.done) ACC.write('PUT', `/send/${me.uid}/${k}/done`, { '.sv': 'timestamp' }).catch(() => {}); })).catch(() => {}); },
-  bar() { return this.list.map(x => { const has = Store.get().events[x.ev], who = this.dir[x.from]?.f || 'Someone';
+  bar() { return this.list.map(x => { const has = Store.get().events[x.ev], who = dname(this.dir, x.from);
     return `<div class="anew sndb"><a href="#sent/${E(x.ev)}"><span class="sndt">${E(who)} sent you ${E(x.t || 'an event')}${has ? '<small>It\'s in My Events</small>' : ''}</span><span class="g">${has ? 'Open' : 'Add'} ›</span></a><button class="sndx" data-act="inbx" data-v="${E(x.ev)}" aria-label="Dismiss">×</button></div>`; }).join(''); } };
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>

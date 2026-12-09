@@ -1740,7 +1740,7 @@ function weightPage(id, m, rest) {
   const view = m.ui.brView || 'draw', drawn = view === 'draw' ? bracketDrawn(id, m, rest[0]) : '';
   const sw = `<div class="seg brsw"><button class="${view === 'draw' ? 'on' : ''}" data-act="brview" data-v="draw">Bracket</button><button class="${view === 'list' ? 'on' : ''}" data-act="brview" data-v="list">Bout list</button></div>`;
   if (drawn) body = sw + drawn + body; else { body = sw + body;
-  for (const k of keys) body += `<div class="rd">${E(k)}</div>` + groups[k].sort((a, b) => a.num - b.num).map(b => boutCard(id, m, b, pos[b.id] ? `${E(ML(pos[b.id].mat))} · ${lineLabel(m, pos[b.id].mat, pos[b.id].i).toLowerCase()}` : '')).join('');
+  for (const k of keys) body += `<div class="rd">${E(k)}</div>` + `<div class="blist">${groups[k].sort((a, b) => a.num - b.num).map(b => bcard(id, m, b, pos)).join('')}</div>`; // the same card as Bouts (Neil, 2026-12-09: "Should the format of this bout list look like the other bout list screen?")
   }
   return shell({ ev: m.info.title, title: `${br.weight}${m.divs.length > 1 ? ' · ' + br.div : ''}`, meta: `${bl.length} bouts · ${bl.filter(b => !b.done).length} still to wrestle`, back: [`e/${id}/brackets`, 'Brackets'], tabs: true, id, active: 'brackets', body });
 }
@@ -1772,7 +1772,7 @@ function boutPage(id, m, rest) {
     <div class="vs">${nm(b.top)}<div class="x">VS</div>${nm(b.bot, true)}</div>
     <div class="stat"><div><b>${A.r ? A.r.w + '–' + A.r.l : '–'}</b><span>today</span></div><div><b>${B.r ? B.r.w + '–' + B.r.l : '–'}</b><span>today</span></div></div>
     ${b.done ? '' : `<div class="path"><b>Winner</b><span>${E(win)}</span></div><div class="path"><b>Loser</b><span>${E(lose)}</span></div>`}
-    <h3>Head to head today</h3>${h2h.length ? h2h.map(x => boutCard(id, m, x)).join('') : '<div class="mut">No earlier meeting today</div>'}
+    <h3>Head to head today</h3>${h2h.length ? `<div class="blist">${h2h.map(x => bcard(id, m, x, position(m))).join('')}</div>` : '<div class="mut">No earlier meeting today</div>'}
     <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
     <div id="flolinks" class="mut" style="margin-top:14px"></div>`;
   setTimeout(() => floLinks(id, b), 0);

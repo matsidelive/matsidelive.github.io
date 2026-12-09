@@ -508,4 +508,5 @@ html.brfull .brfsb{display:none}
 .aset{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border:1px solid var(--line);border-radius:14px;color:#e2e8f0;font-weight:600;text-decoration:none}
 .aset span{color:#64748b}
 /* plain splash: app opened from an alert, and the first instant of any start (Neil, 2026-12-09) */ .splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg,#0b1020);z-index:5}.splash img{width:56%;max-width:260px;height:auto}
-.splash img{width:132px;max-width:none;border-radius:30px}
+
+/* splash: black, with the large wordmark (Neil, 2026-12-09: "needs to have a black background … Go back to the larger app logo") */ .splash{background:#000}.splash img{width:56%;max-width:260px;border-radius:0}

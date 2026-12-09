@@ -674,7 +674,7 @@ ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0
 // an alert tapped while the app was closed: open the page the worker left (only if tapped in the last minute)
 // coming in from an alert, the page should look as if it was already there: a plain MatSide splash while the event loads, no checklist, no pacing (Neil, 2026-12-09)
 let FROMALERT = false;
-const SPLASH = '<div class="splash"><img src="img/icon-512.png" alt="MatSide Live"></div>';
+const SPLASH = '<div class="splash"><img src="img/wordmark.png" alt="MatSide Live"></div>';
 async function alertGo() { try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return false; const d = await r.json(); await c.delete('/go'); if (Date.now() - d.at < 60000) { const h = String(d.url).split('#')[1]; if (h) { FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; } } } catch (e) {} return false; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(alertGo, 150); });
 // an alert tapped while the app is open: the background worker says which page to show

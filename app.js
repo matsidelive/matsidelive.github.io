@@ -621,6 +621,9 @@ const HSTART = {}; // id -> {v: started?, at}
 function homeStarted(id) { const c = HSTART[id]; if (c?.v || (c && Date.now() - c.at < 30000)) return; HSTART[id] = { v: false, at: Date.now() };
   FLO.started(id).then(v => { HSTART[id] = { v, at: Date.now() }; if (v && route()[0] === 'home') soft(); }).catch(() => {}); }
 setInterval(() => { if (route()[0] === 'home' && Object.keys(HSTART).length) home(); }, 30000); // keeps asking while My Events is open; home() only fires the checks
+// icon badge: count of MatSide alerts still in Notification Center, re-checked when the app opens or comes back (catches alerts cleared while it was closed)
+function syncBadge() { if (!navigator.serviceWorker || !('setAppBadge' in navigator)) return; navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications ? r.getNotifications() : null).then(l => { if (!l) return; l.length ? navigator.setAppBadge(l.length) : navigator.clearAppBadge(); }).catch(() => {}); }
+syncBadge(); document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBadge(); });
 // an alert tapped while the app is open: the background worker says which page to show
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) location.hash = h; } catch (x) {} });
 async function ntestScreen() {
@@ -1745,7 +1748,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
   const r0 = route(), evI = r0[0] === 'e' && r0[1] && M[r0[1]]?.info; // on an event screen the menu also shares that event
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${evI ? row('share', '', SHARE_ICON, 'Share this event', E(String(evI.title || '').slice(0, 40)), '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Notifications', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}${m.owner ? row('mgo', ' data-h="ntest"', bell, 'Alert test', 'Temporary: what the phone noticed', '') : ''}</div></div>`; // Alert test row: owner only, remove after the test (Neil, 2026-12-09)
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${evI ? row('share', '', SHARE_ICON, 'Share this event', E(String(evI.title || '').slice(0, 40)), '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Notifications', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>

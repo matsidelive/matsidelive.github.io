@@ -5,7 +5,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {});
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'MatSide LIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: d.tag || undefined, data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'MatSide LIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: d.tag || undefined, data: { url: d.url || './' } }).then(syncBadge));
 });
 self.addEventListener('notificationclick', e => { // opens the event the alert is about
   e.notification.close();
@@ -16,7 +16,7 @@ self.addEventListener('notificationclick', e => { // opens the event the alert i
     return self.clients.openWindow(url);
   }));
 });
-// Test (Neil, 2026-12-09: can the app tell which alerts were seen?): note each alert closed or tapped, read by the #ntest screen
-const note = (k, n) => caches.open('msl-seen').then(c => c.put('/' + k + '/' + encodeURIComponent((n && n.tag) || '') + '/' + Date.now(), new Response('1'))).catch(() => {});
-self.addEventListener('notificationclose', e => e.waitUntil(note('closed', e.notification)));
-self.addEventListener('notificationclick', e => e.waitUntil(note('tapped', e.notification)));
+// Icon badge = MatSide alerts still in Notification Center (Neil, 2026-12-09: "Keep the number of unread notifications"); tapped or cleared ones drop off
+function syncBadge() { return self.registration.getNotifications().then(l => l.length ? self.navigator.setAppBadge?.(l.length) : self.navigator.clearAppBadge?.()).catch(() => {}); }
+self.addEventListener('notificationclose', e => e.waitUntil(syncBadge()));
+self.addEventListener('notificationclick', e => e.waitUntil(syncBadge()));

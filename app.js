@@ -1747,7 +1747,7 @@ document.addEventListener('click', async e => {
       const k = a.cloneNode(true); k.className = 'hs hmenu mkey'; k.dataset.act = 'closesheet'; k.querySelector('.mdot')?.remove(); Object.assign(k.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px' }); sheetOpen.appendChild(k); } return; // drops down under the ☰, no swipe sheet
     case 'mgo': closeSheet(); location.hash = a.dataset.h; return;
     case 'mqa': closeSheet(); return ACC.quickAdd();
-    case 'sendlink': { const d = { title: 'MatSide Live', text: 'Live wrestling bout times and results from FloWrestling.', url: APP_URL };
+    case 'sendlink': { const d = { url: APP_URL }; // the link only, no text (Neil, 2026-12-09)
       if (navigator.share) { try { await navigator.share(d); LOG('sent app link'); } catch (err) {} return; }
       try { await navigator.clipboard.writeText(APP_URL); a.textContent = 'Link copied'; } catch (err) { document.getElementById('shareurl').select(); a.textContent = 'Press and hold to copy'; } return; }
     case 'copy': { const inp = document.getElementById('shareurl'); try { await navigator.clipboard.writeText(inp.value); a.textContent = 'Copied'; LOG('copied share link', { detail: inp.value }); } catch (err) { inp.select(); a.textContent = 'Press and hold to copy'; } return; }

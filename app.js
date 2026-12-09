@@ -697,9 +697,17 @@ async function alertGo(boot) {
   if (goTo(await askWorker(boot ? 400 : 250), 'worker')) return true;
   if (boot) { await new Promise(r => setTimeout(r, 150)); try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (r) { const d = await r.json(); await c.delete('/go'); if (goTo(d, 'cache2')) return true; } } catch (e) {} } // a late note
   return false; }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(alertGo, 150); });
+// TEMPORARY trace of alert taps while the app is open (Neil, 2026-12-09: "every notification was taking me to" the page already open): what arrived, when, and where it went; sent to /push/<uid>/diag2
+const WARM = []; let warmT = null;
+function warm(ev, x) { WARM.push([new Date().toTimeString().slice(0, 8), ev, document.hidden ? 'hidden' : 'shown', location.hash.slice(0, 34), x == null ? '' : String(x).slice(0, 60)]); if (WARM.length > 40) WARM.shift();
+  clearTimeout(warmT); warmT = setTimeout(() => { try { if (ACC.me()) ACC.write('PUT', `/push/${ACC.me().uid}/diag2`, { at: Date.now(), v: BOOTLOG.v, rows: WARM }); } catch (e) {} }, 2500); }
+// iPhone may bring a Home Screen app back without a visibilitychange, so every sign of coming back looks for a tapped alert
+const back = ev => { warm(ev); setTimeout(() => alertGo().then(g => warm(ev + ' → alertGo', g + ' ' + (BOOTLOG.how || ''))), 150); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) back('visible'); else warm('hidden'); });
+window.addEventListener('pageshow', e => back('pageshow' + (e.persisted ? ' (restored)' : '')));
+window.addEventListener('focus', () => back('focus'));
 // an alert tapped while the app is open: the background worker says which page to show
-if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) { FROMALERT = true; location.hash = h; } } catch (x) {} });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (g) warm('message go', g); if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) { FROMALERT = true; location.hash = h; } } catch (x) {} });
 async function ntestScreen() {
   const out = [], reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
   let held = 'not supported';

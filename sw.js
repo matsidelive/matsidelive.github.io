@@ -12,18 +12,26 @@ self.addEventListener('push', e => {
     .then(() => caches.open('msl-alerts')).then(c => c.put('/a/' + encodeURIComponent(id), new Response(JSON.stringify(rec)))).catch(() => {})
     .then(syncBadge).then(() => self.clients.matchAll({ type: 'window' })).then(l => l.forEach(c => c.postMessage({ alerts: 1 }))).catch(() => {}));
 });
-self.addEventListener('notificationclick', e => { // opens the event the alert is about
-  e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    // iPhone ignores navigate() on an open app (Neil's test, 2026-12-09: the alert opened My Events), so the open app is told where to go as well
-    for (const c of list) if ('focus' in c) { try { c.postMessage({ go: url }); } catch (x) {} c.navigate ? c.navigate(url).catch(() => {}) : 0; return c.focus(); }
-    return self.clients.openWindow(url);
-  }));
-});
 // Icon badge = MatSide alerts still in Notification Center (Neil, 2026-12-09: "Keep the number of unread notifications"); tapped or cleared ones drop off
 function syncBadge() { return self.registration.getNotifications().then(l => l.length ? self.navigator.setAppBadge?.(l.length) : self.navigator.clearAppBadge?.()).catch(() => {}); }
 self.addEventListener('notificationclose', e => e.waitUntil(syncBadge()));
-self.addEventListener('notificationclick', e => e.waitUntil(syncBadge()));
-// iPhone starts a closed app at its home page and drops the alert's page (Neil's test, 2026-12-09), so the page is left here for the app to pick up as it opens
-self.addEventListener('notificationclick', e => { const u = e.notification.data && e.notification.data.url; if (u) e.waitUntil(caches.open('msl-go').then(c => c.put('/go', new Response(JSON.stringify({ url: u, at: Date.now() })))).catch(() => {})); });
+
+// Tapping an alert opens its page. iPhone starts a closed app at its home page and drops the alert's page (Neil's test, 2026-12-09), so the
+// page is left in cache msl-go and in this worker's memory FIRST, and only then is the app opened or focused; before 2026-12-09 5 PM these ran
+// side by side and a fast app start found nothing and showed My Events (Neil: "Clicking that link on iOS notification took me to the main menu").
+let LASTGO = null;
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const raw = e.notification.data && e.notification.data.url, url = new URL(raw || './', self.registration.scope).href;
+  if (raw) LASTGO = { url: raw, at: Date.now() };
+  e.waitUntil((raw ? caches.open('msl-go').then(c => c.put('/go', new Response(JSON.stringify(LASTGO)))).catch(() => {}) : Promise.resolve())
+    .then(syncBadge)
+    .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .then(list => {
+      // iPhone ignores navigate() on an open app, so the open app is told where to go as well
+      for (const c of list) if ('focus' in c) { try { c.postMessage({ go: url }); } catch (x) {} c.navigate ? c.navigate(url).catch(() => {}) : 0; return c.focus(); }
+      return self.clients.openWindow(url);
+    }));
+});
+// the app asks as it starts, in case the cache note isn't readable yet
+self.addEventListener('message', e => { if (e.data && e.data.q === 'go' && e.source) { e.source.postMessage({ lastgo: LASTGO }); if (LASTGO && Date.now() - LASTGO.at > 5000) LASTGO = null; } });

@@ -682,7 +682,16 @@ ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0
 // coming in from an alert, the page should look as if it was already there: a plain MatSide splash while the event loads, no checklist, no pacing (Neil, 2026-12-09)
 let FROMALERT = false;
 const SPLASH = '<div class="splash"><img src="img/wordmark.png" alt="MatSide Live"></div>';
-async function alertGo() { try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return false; const d = await r.json(); await c.delete('/go'); if (Date.now() - d.at < 60000) { const h = String(d.url).split('#')[1]; if (h) { FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; } } } catch (e) {} return false; }
+let GOUSED = 0; // the time of the alert tap already followed, so one tap isn't followed twice
+function goTo(d, how) { if (!d || !d.url || d.at === GOUSED || Date.now() - d.at > 60000) return false; const h = String(d.url).split('#')[1]; if (!h) return false; GOUSED = d.at; BOOTLOG.how = how; FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; }
+function askWorker(ms) { // the background worker keeps the last tapped alert in memory too
+  return new Promise(res => { const sw = navigator.serviceWorker; if (!sw?.controller) return res(null); const t = setTimeout(() => { sw.removeEventListener('message', f); res(null); }, ms);
+    const f = e => { if (e.data && 'lastgo' in e.data) { clearTimeout(t); sw.removeEventListener('message', f); res(e.data.lastgo); } }; sw.addEventListener('message', f); try { sw.controller.postMessage({ q: 'go' }); } catch (x) { res(null); } }); }
+async function alertGo(boot) {
+  try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (r) { const d = await r.json(); await c.delete('/go'); if (goTo(d, 'cache')) return true; } } catch (e) {}
+  if (goTo(await askWorker(boot ? 400 : 250), 'worker')) return true;
+  if (boot) { await new Promise(r => setTimeout(r, 150)); try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (r) { const d = await r.json(); await c.delete('/go'); if (goTo(d, 'cache2')) return true; } } catch (e) {} } // a late note
+  return false; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(alertGo, 150); });
 // an alert tapped while the app is open: the background worker says which page to show
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) { FROMALERT = true; location.hash = h; } } catch (x) {} });
@@ -2049,7 +2058,7 @@ async function freshCheck() {
   NOTIFY.onRender(() => { if (route()[0] === 'notif') render(); });
   let booting = true; // an alert that opened the app goes first, so My Events never flashes on the way to it
   ACC.init(() => { if (!booting) render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
-  alertGo().then(go => { BOOTLOG.go = go; BOOTLOG.goAt = Math.round(performance.now()); booting = false; BOOTING = false; render(); });
+  alertGo(true).then(go => { BOOTLOG.go = go; BOOTLOG.goAt = Math.round(performance.now()); booting = false; BOOTING = false; render(); });
   setTimeout(() => { try { if (ACC.me()) ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { ...BOOTLOG, at: Date.now() }); } catch (e) {} }, 6000);
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();

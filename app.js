@@ -1126,7 +1126,7 @@ function eventTab(id, m) {
       const wt = entrantOf(m, w.key)?.wt, href = `#e/${id}/w/${encodeURIComponent(w.key)}`;
       const head = `<div class="fwh"><span class="fwn">${ustar(w)}${w.pending ? `<span class="k">${E(w.name)}${w.team ? ' · ' + E(schoolName(w.team)) : ''}</span>` : `<a class="k" href="${href}"${w.color ? ` style="color:${w.color}"` : ''}>${E(w.name)}${wt ? ' · ' + E(wt) : ''}</a>`}</span>${w.pending ? '' : `<button class="cdot" data-act="wcolor" data-v="${E(w.key)}" aria-label="Color"><i style="background:${w.color || 'var(--lblue)'}"></i>Color</button>`}</div>`;
       let body;
-      if (nx) body = bcard(id, m, nx, pos);
+      if (nx) body = bcard(id, m, nx, pos, undefined, w.color || '');
       else if (bl.length) { const pl = placeOf(m, w.key); body = `<a class="fwb" href="${href}"><b>${pl ? E(pl) : 'Done for the day'}</b><span>${rec.w}–${rec.l} today</span></a>`; }
       else body = `<${w.pending ? 'div' : `a href="${href}"`} class="fwb"><span>${w.pending ? 'Not entered on Flo yet. Followed automatically once Flo lists them.' : 'No bouts on Flo yet'}</span></${w.pending ? 'div' : 'a'}>`;
       return `<div class="fwc">${uask(w)}${head}<div class="blist">${body}</div></div>`;
@@ -1337,7 +1337,7 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   const head = me ? (me.winner ? 'WON' : 'LOST') : 'FINAL';
   return sbox('done', whereLbl(m, b, null), t && t.html ? t.html : E(t), head, u);
 }
-function bcard(id, m, b, pos, mode) {
+function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's name (Event tab), the stripe is his color or none, never the other wrestler's (Neil, 2026-12-09)
   const sides = [b.top || feedLabel(m, b, true), b.bot || feedLabel(m, b, false)]; // Flo's bracket order, never re-ordered (Neil, 2026-12-08: "Keep the cards in the order that Flo has them")
   const row = s => { if (!s) return `<span class="p tbd"><span class="d"></span><span class="sd"></span><span class="n">To be decided</span><span class="c"></span></span>`;
     const me = !s.tbd && mineSide(id, s), res = b.done && !s.tbd ? (s.winner ? ' w' : ' l') : '';
@@ -1359,7 +1359,7 @@ function bcard(id, m, b, pos, mode) {
     else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }
     else box = sbox('', mt, 'Later', 'No mat', '');
     b._rank = e.cls === 'live' ? -2 : e.cls === 'held' ? -0.5 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
-  const stripe = wColor(id, b.top?.key) || wColor(id, b.bot?.key);
+  const stripe = own !== undefined ? own : wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
 }
 function divShort(d) { // the age group or class as it reads on Flo, short enough for the weight box: 13-14, 1-2 B, K G, HS B, Bantam G, JV

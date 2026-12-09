@@ -277,5 +277,6 @@ const ACC = (() => {
     const out = {}; rows.forEach(r => { const k = Date.now().toString(36) + '-' + (logN++).toString(36) + Math.random().toString(36).slice(2, 5); out[k] = r; });
     await db('PATCH', `/log/${T.uid}`, out);
   }
-  return { on, init, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
+  const write = (method, path, body) => me() ? db(method, path, body) : Promise.reject(new Error('not in')); // notify.js: this phone's own /push and /fol
+  return { on, init, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
 })();

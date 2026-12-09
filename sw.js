@@ -1,5 +1,17 @@
-// Minimal service worker: lets Chrome on Android offer "Install" for MatSide (Home Screen access, access.js).
-// Network only: nothing is cached, so phones always get the live site.
+// Service worker: lets Chrome on Android offer "Install" for MatSide (Home Screen access, access.js), and shows MatSide LIVE alerts
+// sent by the Mac (notify.js, tools/matside_alerts.py; Neil, 2026-12-09). Network only: nothing is cached, so phones always get the live site.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {});
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'MatSide LIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: d.tag || undefined, data: { url: d.url || './' } }));
+});
+self.addEventListener('notificationclick', e => { // opens the event the alert is about
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) if ('focus' in c) { c.navigate ? c.navigate(url).catch(() => {}) : 0; return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});

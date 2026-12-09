@@ -16,7 +16,7 @@ const Store = {
       for (const e of Object.values(s.events || {})) { for (const t of e.teams || []) if (!s.ft.includes(t)) s.ft.push(t); for (const w of e.wrestlers || []) if (!s.fw.some(x => x.key === w.key)) s.fw.push({ ...w, ...(w.pending ? { ev: Object.keys(s.events).find(k => s.events[k] === e) } : {}) }); }
       s.gf = 1; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} }
     s.fw = s.fw || []; s.ft = s.ft || []; return s; },
-  set(s) { this.ver++; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} },
+  set(s) { this.ver++; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} try { NOTIFY.sync(); } catch (e) {} }, // the Mac keeps each phone's events and follows (notify.js)
   ev(id) { return this.get().events[id]; },
   // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
   saveEv(id, patch) { if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
@@ -572,6 +572,7 @@ function render(isSoft) {
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
+  if (r[0] === 'notif') return draw(NOTIFY.screen()); // notifications (notify.js; Neil, 2026-12-09)
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
@@ -1687,7 +1688,8 @@ function menuSheet() {
   const m = ACC.menu();
   const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b><small>${sub}</small></span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${own}</div></div>`;
+  const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Notifications', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
@@ -1871,7 +1873,8 @@ async function freshCheck() {
     else SHARED = { id: String(id), teams: t, wrestlers: w };
     history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + (Store.ev(id) ? `#e/${id}/auto` : `#add/${id}`));
   }
-  ACC.init(() => render());
+  NOTIFY.onRender(() => { if (route()[0] === 'notif') render(); });
+  ACC.init(() => { render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
   render();
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();

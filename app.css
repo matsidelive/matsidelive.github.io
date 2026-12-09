@@ -416,3 +416,13 @@ html.brfull .brfsb{display:none}
 .btn.accopen{display:block;text-align:center;text-decoration:none;color:#fff}
 /* waiting requests: red dot on ☰ (Neil, 2026-12-09: "Put a red dot at the top"), the menu's count badge red too */
 .mdot{width:10px!important;height:10px!important;background:#ef4444!important;top:-2px!important;right:-2px!important}.mbadge{background:#ef4444}
+/* Notifications (notify.js; Neil, 2026-12-09; board: Mockups/Notifications) */
+.ntc{text-align:center;padding:22px 16px}.ntb{color:var(--lblue);display:flex;justify-content:center}.ntt{font-size:19px;font-weight:800;margin:8px 0 6px;color:var(--hi)}
+.ntc .btn{margin:14px 0 8px}.ntm{font-size:12px}.ntm b{color:var(--hi)}.ntw{margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;color:var(--hi);font-size:13.5px;text-align:left}
+.nset{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.nit{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--border)}.nit:first-child{border-top:0}
+.nit .ntx{flex:1;min-width:0}.nit .ntx b{display:block;font-size:15px;color:var(--hi)}.nit .ntx small{display:block;font-size:12.5px;color:var(--t2);margin-top:2px}.nit.off .ntx b{color:var(--t2)}
+.ntg{flex:none;width:50px;height:30px;border-radius:15px;border:0;padding:0;background:#2a3550;position:relative;transition:background .15s}.ntg i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#e5e7eb;transition:left .15s}
+.ntg.on{background:#3b82f6}.ntg.on i{left:23px}.ntg:disabled{opacity:.45}
+.nwho{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.nch{border:1px solid #3b82f6;background:rgba(59,130,246,.14);color:#93c5fd;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700}
+.nch.x{border-color:var(--border);background:transparent;color:var(--t3);text-decoration:line-through}

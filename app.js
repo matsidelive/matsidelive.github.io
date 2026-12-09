@@ -273,7 +273,7 @@ async function loadEvent(id, force) {
   if (m.loaded && !force) return m;
   const step = k => { m.step = k; setTimeout(() => { if (route()[1] !== id || m.loaded) return; const el = document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); else render(); }, 0); }; // only the checklist redraws, so the header and logo never flicker // redraw after this call returns, never inside it // the loading screen ticks off each step (Neil, 2026-12-08)
   // the checklist ticks one step every 0.75 s, so it shows for at least 3 s even when Flo answers faster (Neil, 2026-12-09: "make it visible for at least three seconds")
-  let last = Date.now(); const shown = !force && route()[1] === id, pace = async i => { const w = Math.max(m.loadT0 + i * 750, last + 500) - Date.now(); if (shown && w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }; // each tick shows at least 0.5 s too
+  let last = Date.now(); const shown = !force && route()[1] === id && !FROMALERT, pace = async i => { const w = Math.max(m.loadT0 + i * 750, last + 500) - Date.now(); if (shown && w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }; // each tick shows at least 0.5 s too
   m.loadT0 = Date.now(); step('event'); setTimeout(() => { const el = !m.loaded && route()[1] === id && document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); }, 12500); // shows the "Flo is slow" line
   try {
     const [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]);
@@ -672,10 +672,13 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
 document.addEventListener('visibilitychange', () => { if (!document.hidden) alertsChanged(); });
 ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0])) render(); });
 // an alert tapped while the app was closed: open the page the worker left (only if tapped in the last minute)
-async function alertGo() { try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return; const d = await r.json(); await c.delete('/go'); if (Date.now() - d.at < 60000) { const h = String(d.url).split('#')[1]; if (h && '#' + h !== location.hash) location.hash = h; } } catch (e) {} }
-alertGo(); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(alertGo, 150); });
+// coming in from an alert, the page should look as if it was already there: a plain MatSide splash while the event loads, no checklist, no pacing (Neil, 2026-12-09)
+let FROMALERT = false;
+const SPLASH = '<div class="splash"><img src="img/icon-512.png" alt="MatSide Live"></div>';
+async function alertGo() { try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return false; const d = await r.json(); await c.delete('/go'); if (Date.now() - d.at < 60000) { const h = String(d.url).split('#')[1]; if (h) { FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; } } } catch (e) {} return false; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(alertGo, 150); });
 // an alert tapped while the app is open: the background worker says which page to show
-if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) location.hash = h; } catch (x) {} });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) { FROMALERT = true; location.hash = h; } } catch (x) {} });
 async function ntestScreen() {
   const out = [], reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
   let held = 'not supported';
@@ -1134,11 +1137,11 @@ async function eventRoute(id, page, rest, isSoft) {
   const m = model(id);
   if (m.err && !m.loading && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My Events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   if (!m.loaded) {
-    if (!isSoft) draw(loadingScreen(id, m, page));
+    if (!isSoft) draw(FROMALERT ? SPLASH : loadingScreen(id, m, page));
     if (!m.loading) { m.loading = loadEvent(id).then(() => { m.loading = null; if (route()[1] === id) render(); }); }
     return;
   }
-  startPolling(id);
+  FROMALERT = false; startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : 'event'; /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
   const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
@@ -1986,8 +1989,9 @@ async function freshCheck() {
     history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + (Store.ev(id) ? `#e/${id}/auto` : `#add/${id}`));
   }
   NOTIFY.onRender(() => { if (route()[0] === 'notif') render(); });
-  ACC.init(() => { render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
-  render();
+  let booting = true; // an alert that opened the app goes first, so My Events never flashes on the way to it
+  ACC.init(() => { if (!booting) render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
+  alertGo().then(() => { booting = false; render(); });
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();
 window.addEventListener('resize', () => fitSets());

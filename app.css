@@ -507,3 +507,5 @@ html.brfull .brfsb{display:none}
 .ai .ic.rs{background:rgba(59,130,246,.16);color:#93c5fd}.ai .ic.br{background:rgba(148,163,184,.14);color:#cbd5e1}
 .aset{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border:1px solid var(--line);border-radius:14px;color:#e2e8f0;font-weight:600;text-decoration:none}
 .aset span{color:#64748b}
+/* plain splash: app opened from an alert, and the first instant of any start (Neil, 2026-12-09) */ .splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg,#0b1020);z-index:5}.splash img{width:56%;max-width:260px;height:auto}
+.splash img{width:132px;max-width:none;border-radius:30px}

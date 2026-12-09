@@ -549,19 +549,24 @@ function evState(m) {
 // looks for the various other status' Upcoming, LIVE, Concluded"). The countdown is timed to the phone's real next read of Flo.
 function evTick(m) {
   const st = evState(m), now = Date.now();
-  if (st === 'final') return `<b class="tks">FINAL</b> · results in`;
+  if (st === 'final') return `<span class="tmid"><b class="tks">FINAL</b> · results in</span>`;
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
   const pushed = polling && FLO.streaming?.(m.id), pAt = pushed ? FLO.pushedAt(m.id) : 0;
   const last = m.schedAt || m.loadedAt || now, stale = polling && !pushed && now - last > 2 * POLL_LIVE + 5000; // reads failing: say how old the data is
   const ps = Math.max(0, Math.round((now - pAt) / 1000));
-  const upd0 = !polling ? '' : pushed ? (ps < 100 ? `${String(ps).padStart(2, '\u2007')}s ago` : `${Math.round(ps / 60)}m ago`) /* pushed: how fresh, counting up from the Mac's last change */ : m.reading ? '↻ …' : stale ? `${ago(last)}` : left > 0 ? `↻ ${String(Math.min(left, POLL_LIVE / 1000)).padStart(2, '\u2007')}s` /* fixed 2-digit slot: 10 → 1 never shifts the line (Neil, 2026-12-08) */ : '↻ …'; // condensed (Neil, 2026-12-09): ↻ 8s = next read in 8 s; 29s ago = last change pushed from the Mac
-  const upd = upd0 && `<span class="tupd">${upd0}</span>`; // one fixed-width slot for "updating in 10 s" and "updating…", so the line never shifts between reads (Neil, 2026-12-08: "The ticker is still moving the text")
-  if (st === 'live') return `<span class="ldot"></span><b class="lvt">LIVE</b>${upd ? ' · ' + upd : ''}`;
+  // The state word sits in the middle of the screen and the freshness on the right, "updated 29s ago" with "updated" and "ago" fixed and the
+  // number in a two-digit slot, so nothing moves as it counts (Neil, 2026-12-09: "Put live in the center of that bar … make it say updated 29s ago"); up to 99 s, then minutes
+  const num = n => `<i class="tn">${n}</i>`;
+  const upd0 = !polling ? '' : pushed ? `Updated:${num(ps < 100 ? ps + 's' : Math.min(99, Math.round(ps / 60)) + 'm')} ago` /* pushed: counting up from the Mac's last change */
+    : m.reading ? 'updating…' : stale ? `Updated: ${ago(last)}` : left > 0 ? `update in${num(Math.min(left, POLL_LIVE / 1000) + 's')}` : 'updating…';
+  const upd = upd0 && `<span class="tup">${upd0}</span>`;
+  const mid = t => `<span class="tmid">${t}</span>${upd || ''}`;
+  if (st === 'live') return mid(`<span class="ldot"></span><b class="lvt">LIVE</b>`);
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
-  if (mins <= 0) return `<b class="tks">STARTING</b>${upd ? ' · ' + upd : ''}`;
+  if (mins <= 0) return mid(`<b class="tks">STARTING</b>`);
   const until = mins >= 24 * 60 ? `${fmtDate(m.info.start, m.info.tz, { weekday: 'short' })} ${fmtTime(m.info.start)}` : mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
-  return `<b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : 'in ' + until}${upd ? ' · ' + upd : ''}`;
+  return mid(`<b class="tks">UPCOMING</b> · ${mins >= 24 * 60 ? until : 'in ' + until}`);
 }
 setInterval(() => document.querySelectorAll('.evt[data-id]').forEach(el => { const m = M[el.dataset.id]; if (m?.info) el.innerHTML = evTick(m); }), 1000);
 function replayBar(m) {

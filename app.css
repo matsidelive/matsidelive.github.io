@@ -520,3 +520,9 @@ html.brfull .brfsb{display:none}
 .sndb{padding:0;overflow:hidden}.sndb a{flex:1;display:flex;align-items:center;gap:10px;padding:11px 4px 11px 14px;color:inherit;text-decoration:none}
 .sndt{flex:1;min-width:0}.sndt small{display:block;color:#93c5fd;font-size:12px;font-weight:600;margin-top:2px}
 .sndx{border:0;background:none;color:#93c5fd;font-size:20px;padding:0 14px;align-self:stretch}
+/* status row: the state in the middle of the screen, "updated 29s ago" on the right, nothing moves as it counts (Neil, 2026-12-09) */
+.evh.bnd .evb{position:relative}.evh.bnd .evb>span:has(.evt){position:static;justify-content:flex-end}
+.evh.bnd .evb .evt{display:flex;align-items:center;justify-content:flex-end;width:100%}
+.evh.bnd .evb .tmid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;white-space:nowrap;pointer-events:none}
+.evh.bnd .evb .tup{color:var(--t2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.evh.bnd .evb .tup .tn{font-style:normal;display:inline-block;width:2.7ch;margin:0 .1em 0 .2em;text-align:right}

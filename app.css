@@ -484,3 +484,4 @@ html.brfull .brfsb{display:none}
 .fnu{margin:0 4px 8px;font-size:12px;color:var(--dim)}
 .evh.bnd:has(.fstrip)+.body{padding-top:8px}.evh.bnd:has(.fstrip)+.body>h3:first-child{margin-top:4px}
 /* the whole screen-name cell is the back button where there is one (Neil, 2026-12-09: "The whole matchup box should be clickable") */ .evh.bnd .evb>b{position:relative}.evh.bnd .evb>b .hbk::after{content:"";position:absolute;inset:0}.evh.bnd .evb>b:has(.hbk):active{background:rgba(59,130,246,.12)}
+@media (display-mode: standalone){.top.evh.bnd{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}} /* less space over the band on Home Screen phones (Neil, 2026-12-09: "Lots of space left over"); the logo sits ~12 pt into the band, so it still starts 26 pt below the status bar, where it was clear */

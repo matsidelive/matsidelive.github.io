@@ -59,9 +59,9 @@ const ACC = (() => {
   async function fresh() { if (!T?.id || Date.now() > T.exp - 5 * 6e4) await signIn(); return T.id; }
   setInterval(() => { if (on && T?.rt && Date.now() > T.exp - 10 * 6e4) signIn().catch(() => {}); }, 6e4); // tokens last an hour; renew ahead
   const q = () => (on && T?.id ? '?auth=' + encodeURIComponent(T.id) : '');
-  async function db(method, path, body) {
+  async function db(method, path, body, extra = '') {
     await fresh();
-    const r = await fetch(`${FB}${path}.json${q()}`, { method, cache: 'no-store', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const r = await fetch(`${FB}${path}.json${q()}${extra ? (q() ? '' : '?') + extra.replace(/^&/, q() ? '&' : '') : ''}`, { method, cache: 'no-store', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     if (!r.ok) throw new Error(r.status + ' ' + path);
     return r.json();
   }
@@ -243,8 +243,10 @@ const ACC = (() => {
     const offb = me ? '' : a.s === 'off' ? `<button class="btn" data-acc="onagain" data-u="${E(u)}">Turn access back on</button>`
       : P.confirm === u ? `<div class="card accbox"><b>Turn off ${E(p.first || 'this person')}'s access?</b> Their phone stops working at once.</div><button class="btn red" data-acc="off" data-u="${E(u)}">Turn off</button><button class="btn sec" data-acc="offno">Cancel</button>`
       : `<button class="btn red" data-acc="off" data-u="${E(u)}">Turn off access</button>`;
+    if (P.logFor !== u) { P.logFor = u; P.log = null; db('GET', `/log/${u}`, undefined, '&orderBy="$key"&limitToLast=40').then(d => { if (P.logFor === u) { P.log = d || {}; rerender(); } }).catch(() => { P.log = {}; }); }
+    const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E([r.action, r.title || r.event, r.detail].filter(Boolean).join(' · '))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
     return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${kv('Contact', p.contact || '—')}${kv('Phone', p.phone || '—')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('How they know you', p.how) : ''}
-      ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div>`, 'people');
+      ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div><h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home') {
     return `<header class="top accph"><a class="hbk" href="#${back}" aria-label="Back">‹</a><b>${E(title.toUpperCase())}</b><span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
@@ -256,5 +258,13 @@ const ACC = (() => {
     return `<a class="skip accpb" href="#people">People${waiting().length ? '<i class="accd"></i>' : ''}</a>`;
   }
 
-  return { on, init, screen, peopleRoute, homeButton, q, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
+  // Usage log in MatSide (Neil, 2026-12-09: "move the usage log into Matside"): the rows that went to the Google Sheet go to /log/<uid>, read only by the owner
+  const me = () => (S.st === 'ready' || S.st === 'welcome') && T?.uid ? { uid: T.uid, name: nm(S.req || {}) } : null;
+  let logN = 0;
+  async function log(rows) {
+    if (!me()) throw new Error('not in');
+    const out = {}; rows.forEach(r => { const k = Date.now().toString(36) + '-' + (logN++).toString(36) + Math.random().toString(36).slice(2, 5); out[k] = r; });
+    await db('PATCH', `/log/${T.uid}`, out);
+  }
+  return { on, init, screen, peopleRoute, homeButton, q, me, log, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
 })();

@@ -503,8 +503,9 @@ function boutCard(id, m, b, note = '') {
 function render(isSoft) {
   prune();
   if (ACC.on) { const g = ACC.screen(); if (g) return draw(g); } // Home Screen access (access.js): off unless switched on
-  if (BLOCKED && User.get()?.name) { gateShown = true; return draw(blockedScreen()); }
-  if (needGate()) { gateShown = true; return draw(gateScreen()); }
+  if (ACC.on) accIn(); // access on: no welcome or location screen; the approved request gives the name (Neil, 2026-12-09)
+  else { if (BLOCKED && User.get()?.name) { gateShown = true; return draw(blockedScreen()); }
+  if (needGate()) { gateShown = true; return draw(gateScreen()); } }
   gateShown = false;
   const r = route();
   if (r[0] === 'home') return draw(home());
@@ -621,6 +622,7 @@ function LOG(action, x = {}) {
 let flushing = false;
 async function flushLog() {
   if (flushing || !logQ.length) return;
+  if (ACC.on) { if (!ACC.me()) return; flushing = true; const batch = logQ.slice(0, 40); try { await ACC.log(batch); logQ = logQ.slice(batch.length); saveQ(); } catch (e) { flushing = false; return; } flushing = false; if (logQ.length) flushLog(); return; } // rows go to MatSide (/log), not the Sheet
   if (!LOG_URL) { logQ.forEach(r => console.log('[MatSide log]', JSON.stringify(r))); logQ = []; return saveQ(); }
   flushing = true; const batch = logQ.slice(0, 40);
   try { await fetch(LOG_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(batch), keepalive: true }); logQ = logQ.slice(batch.length); saveQ(); } catch (e) { flushing = false; return; } // no signal: rows wait on the phone
@@ -628,8 +630,9 @@ async function flushLog() {
 }
 // The owner can turn a person off: "off" in the Access column of the Sheet's People tab (by phone, or by name for every phone with that name).
 let BLOCKED = false; try { BLOCKED = localStorage.getItem('msl_off') === '1'; } catch (e) {}
+function accIn() { const m = ACC.me(); if (!m) return; const u = User.get(); if (!u || u.id !== m.uid || u.name !== m.name) { if (!u || u.id !== m.uid) joined = true; User.set({ name: m.name, id: m.uid, since: u?.since || new Date().toISOString() }); } logVisit(); }
 async function checkAccess() {
-  const u = User.get(); if (!LOG_URL || !u?.id) return;
+  const u = User.get(); if (ACC.on || !LOG_URL || !u?.id) return; // access on: People on Neil's phone replaces the Sheet's off column
   try {
     const d = await (await fetch(`${LOG_URL}?phone=${encodeURIComponent(u.id)}`, { cache: 'no-store' })).json();
     const was = BLOCKED; BLOCKED = !!d.blocked;
@@ -1781,7 +1784,7 @@ async function freshCheck() {
   Promise.race([freshCheck(), new Promise(r => setTimeout(() => r(false), 3000))]).then(reloading => {
     if (reloading) return;
     READY = true;
-    if (User.get()?.name && NB.status === 'want' && (!ACC.on || ACC.state === 'ready')) askLocation(false);
+    if (!ACC.on && User.get()?.name && NB.status === 'want') askLocation(false); // access on: no location (Neil, 2026-12-09: "Bypass location requirements")
   });
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');

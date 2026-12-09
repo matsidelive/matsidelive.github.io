@@ -1,4 +1,6 @@
-var BOOTING = true; // nothing draws until the start-up alert check is done, so an alert's page never shows My Events first (Neil, 2026-12-09: "It shows the my events page briefly … kind of clunky")
+var BOOTING = true;
+// start-up trace for the alert-flash test (Neil, 2026-12-09): what drew first and when, saved to /push/<uid>/diag; remove once settled
+var BOOTLOG = { v: (document.querySelector('script[src^="app.js"]')?.getAttribute('src') || '').split('v=')[1] || '', hash0: location.hash, t0: Math.round(performance.now()), nav: (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]?.type) || '', sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), draws: [] }; // nothing draws until the start-up alert check is done, so an alert's page never shows My Events first (Neil, 2026-12-09: "It shows the my events page briefly … kind of clunky")
 // app.js: MatSide Live screens. Reads Flo through flo.js; keeps only the phone's own picks in localStorage.
 'use strict';
 const $app = document.getElementById('app');
@@ -606,7 +608,7 @@ function fitTitle() {
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
-function draw(html, after) { if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); after && after(); }
+function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1992,7 +1994,8 @@ async function freshCheck() {
   NOTIFY.onRender(() => { if (route()[0] === 'notif') render(); });
   let booting = true; // an alert that opened the app goes first, so My Events never flashes on the way to it
   ACC.init(() => { if (!booting) render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
-  alertGo().then(() => { booting = false; BOOTING = false; render(); });
+  alertGo().then(go => { BOOTLOG.go = go; BOOTLOG.goAt = Math.round(performance.now()); booting = false; BOOTING = false; render(); });
+  setTimeout(() => { try { if (ACC.me()) ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { ...BOOTLOG, at: Date.now() }); } catch (e) {} }, 6000);
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();
 window.addEventListener('resize', () => fitSets());

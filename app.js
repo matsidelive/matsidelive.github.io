@@ -583,7 +583,8 @@ function render(isSoft) {
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
-  if (r[0] === 'notif') return draw(NOTIFY.screen()); // notifications (notify.js; Neil, 2026-12-09)
+  if (r[0] === 'notif') return draw(NOTIFY.screen());
+  if (r[0] === 'ntest') return ntestScreen(); // hidden test: which alerts iOS still holds, which were closed or tapped, badge dot or number (Neil, 2026-12-09) // notifications (notify.js; Neil, 2026-12-09)
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
@@ -620,6 +621,24 @@ const HSTART = {}; // id -> {v: started?, at}
 function homeStarted(id) { const c = HSTART[id]; if (c?.v || (c && Date.now() - c.at < 30000)) return; HSTART[id] = { v: false, at: Date.now() };
   FLO.started(id).then(v => { HSTART[id] = { v, at: Date.now() }; if (v && route()[0] === 'home') soft(); }).catch(() => {}); }
 setInterval(() => { if (route()[0] === 'home' && Object.keys(HSTART).length) home(); }, 30000); // keeps asking while My Events is open; home() only fires the checks
+async function ntestScreen() {
+  const out = [], reg = await navigator.serviceWorker?.getRegistration?.().catch(() => null);
+  let held = 'not supported';
+  try { if (reg?.getNotifications) { const l = await reg.getNotifications(); held = l.length ? l.map(n => n.tag || '(no tag)').join(', ') : 'none'; } } catch (e) { held = 'error: ' + e.message; }
+  let log = 'none';
+  try { const c = await caches.open('msl-seen'); const k = await c.keys(); if (k.length) log = k.map(q => decodeURIComponent(new URL(q.url).pathname.split('/').slice(1, 3).join(' '))).join('<br>'); } catch (e) { log = 'error: ' + e.message; }
+  const badge = 'setAppBadge' in navigator ? 'supported' : 'not supported';
+  draw(`<header class="top hmh"><div class="hmr"><b>ALERT TEST</b></div></header><main class="body">
+    <div class="card"><b>Still in Notification Center</b><div class="mut" style="margin-top:6px">${held}</div></div>
+    <div class="card"><b>Closed or tapped</b><div class="mut" style="margin-top:6px">${log}</div></div>
+    <div class="card"><b>Icon badge: ${badge}</b><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="bdot">Badge, no number</button><button class="btn" id="b3">Badge 3</button><button class="btn" id="bclr">Clear</button></div><div class="mut" id="bres" style="margin-top:8px"></div></div>
+    <button class="btn" id="nref" style="margin-top:6px">Check again</button></main>`);
+  const say = t => { const e = document.getElementById('bres'); if (e) e.textContent = t; };
+  document.getElementById('bdot').onclick = () => navigator.setAppBadge?.().then(() => say('Set, no number: go look at the icon')).catch(e => say('Failed: ' + e.message));
+  document.getElementById('b3').onclick = () => navigator.setAppBadge?.(3).then(() => say('Set to 3')).catch(e => say('Failed: ' + e.message));
+  document.getElementById('bclr').onclick = () => navigator.clearAppBadge?.().then(() => say('Cleared')).catch(e => say('Failed: ' + e.message));
+  document.getElementById('nref').onclick = () => ntestScreen();
+}
 function home() {
   stopPolling();
   SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)

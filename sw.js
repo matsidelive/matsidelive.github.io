@@ -15,3 +15,7 @@ self.addEventListener('notificationclick', e => { // opens the event the alert i
     return self.clients.openWindow(url);
   }));
 });
+// Test (Neil, 2026-12-09: can the app tell which alerts were seen?): note each alert closed or tapped, read by the #ntest screen
+const note = (k, n) => caches.open('msl-seen').then(c => c.put('/' + k + '/' + encodeURIComponent((n && n.tag) || '') + '/' + Date.now(), new Response('1'))).catch(() => {});
+self.addEventListener('notificationclose', e => e.waitUntil(note('closed', e.notification)));
+self.addEventListener('notificationclick', e => e.waitUntil(note('tapped', e.notification)));

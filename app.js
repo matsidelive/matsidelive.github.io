@@ -258,7 +258,10 @@ function etaFor(m, b, pos) {
     return { mat: p.mat, time: '~' + clockT(m, Math.round((now + mins * 6e4) / step) * step), sub: `${n} AHEAD`, n, pc, mins };
   }
   // No mat yet: bouts still to go before it (lower bout numbers in its division), spread over the mats in use
-  const mats = Math.max(1, Object.keys(queue(m)).length), ahead = m.bouts.filter(x => !x.done && !x.bye && x.div === b.div && x.num < b.num).length;
+  // events without bout numbers (Five Star, 2026-12-09: every bout showed the same ~4:16): order by round, then weight, as mats usually run them
+  const rk = x => { const r = String(x.round || ''); return /^prelim/i.test(r) ? 0 : /64/.test(r) ? 1 : /32/.test(r) ? 2 : /16/.test(r) ? 3 : /^quarter/i.test(r) ? 4 : /^cons.*semi/i.test(r) ? 7 : /^cons/i.test(r) ? 5 : /^semi/i.test(r) ? 6 : /place/i.test(r) && !/^1st/i.test(r) ? 8 : /final/i.test(r) ? 9 : 5; };
+  const before = b.num ? (x => x.num < b.num) : (x => rk(x) < rk(b) || (rk(x) === rk(b) && (parseFloat(x.wt) || 0) < (parseFloat(b.wt) || 0)));
+  const mats = Math.max(1, Object.keys(queue(m)).length), ahead = m.bouts.filter(x => !x.done && !x.bye && x.div === b.div && before(x)).length;
   const pc = Object.keys(queue(m)).map(k => matPace(m, k).min), pace = pc.length ? med(pc) : DEF_PACE;
   const Q = Object.values(queue(m)).map(q => q.length), wait = Q.length ? Math.min(...Q) : 0; // it joins a mat only after that mat's lined-up bouts
   const mid = now + (wait + ahead / mats) * pace * 6e4; if (mid - now > 3 * 36e5) return { mat: '', time: 'Later today', sub: 'NO MAT YET', n: ahead };
@@ -1419,6 +1422,7 @@ function feedLabel(m, b, top) { // an empty side: "#402 winner", with both teams
   const f = (m.feed[b.id] || []).find(x => !!x.top === !!top); if (!f) return null;
   const a = f.b.top, c = f.b.bot;
   if (a && c && !f.b.done) return { tbd: true, name: `${last(a.name)} or ${last(c.name)}`, code: '' }; // who it will be, before the bout is set
+  if (f.b.n == null || f.b.n === '') return { tbd: true, name: `${f.b.round || 'Bout'} ${f.how}`, code: '' }; // no bout numbers at this event (Five Star, 2026-12-09: showed "#null winner")
   return { tbd: true, name: `#${f.b.n} ${f.how}`, code: '' };
 }
 function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; return `P${ls.periodNumber || 1}${ls.clocks?.main?.tick ? ' · ' + ls.clocks.main.tick : ''}`; }

@@ -11,7 +11,8 @@ self.addEventListener('notificationclick', e => { // opens the event the alert i
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    for (const c of list) if ('focus' in c) { c.navigate ? c.navigate(url).catch(() => {}) : 0; return c.focus(); }
+    // iPhone ignores navigate() on an open app (Neil's test, 2026-12-09: the alert opened My Events), so the open app is told where to go as well
+    for (const c of list) if ('focus' in c) { try { c.postMessage({ go: url }); } catch (x) {} c.navigate ? c.navigate(url).catch(() => {}) : 0; return c.focus(); }
     return self.clients.openWindow(url);
   }));
 });

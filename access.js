@@ -72,7 +72,7 @@ const ACC = (() => {
   let rerender = () => {}, es = null;
   function decide() {
     const a = S.acc, r = S.req;
-    if (a?.s === 'approved') { S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); return; }
+    if (a?.s === 'approved') { S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); ownerCheck(); return; }
     if (S.fix) { S.st = 'ask'; return; } // fixing a request, or asking again after a No
     if ((a?.s === 'declined' || a?.s === 'off') && !(r && r.at > (a.at || 0))) { S.st = 'no'; return; }
     S.st = r && !S.fix ? 'waiting' : 'ask';
@@ -94,6 +94,12 @@ const ACC = (() => {
     es.addEventListener('auth_revoked', () => listen());
   }
   tokenFns.push(() => { if (es) listen(); });
+  let ownAt = 0;
+  function ownerCheck() { // the owner can be set after this phone opened (Neil's first approval, 2026-12-09): look again on approval and at most once a minute
+    if (S.owner || !T?.uid || Date.now() - ownAt < 6e4) return; ownAt = Date.now();
+    db('GET', '/owner').then(o => { if (o && o === T.uid && !S.owner) { S.owner = true; rerender(); } }).catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') ownerCheck(); });
   let seenAt = 0;
   function seen() { if (Date.now() - seenAt < 5 * 6e4 || !T?.uid) return; seenAt = Date.now(); db('PUT', `/people/${T.uid}/seen`, { '.sv': 'timestamp' }).catch(() => {}); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') seen(); });

@@ -1,0 +1,260 @@
+// access.js: "Home Screen only, by request" (Neil, 2026-12-09; boards: Mockups/Home Screen invite v4).
+// OFF until ACCESS_ON is true (or a phone opens the site once with ?gate=1 for testing; ?gate=0 turns that off).
+// Off, nothing here runs and flo.js reads Firebase exactly as before.
+// On: 1) a phone? (else "for phones")  2) opened from the Home Screen? (else how to add it, from Safari on iPhone or Chrome on Android)
+//     3) this icon approved? Each icon signs in to Firebase anonymously (its own private ID); the database answers only approved IDs.
+// Only the owner (Neil; /owner, set on the Mac, never from a phone) sees People: requests, Quick add, turn off.
+'use strict';
+const ACC = (() => {
+  const ACCESS_ON = false; // switch on only after Neil turns on Anonymous sign-in and the access rules are deployed (Event Tracker/CLAUDE.md)
+  const KEY = 'AIzaSyBJMA-YWD8Z-26xBVsluAbWZ2h3bhj2RaA'; // Firebase Web API key (web app "MatSide", registered by Neil 2026-12-09); public by design, safe in the page
+  const FB = 'https://mat-side-live-default-rtdb.firebaseio.com';
+  const SITE = 'https://matsidelive.github.io/';
+  const HOWTO = { ios: 'https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios', android: 'https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid' };
+  const QA_MS = 10 * 6e4; // a Quick add window lasts 10 minutes and lets in one person
+  const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+  const on = (() => {
+    try { const q = new URLSearchParams(location.search).get('gate'); if (q === '1') localStorage.setItem('msl_gate', '1'); if (q === '0') localStorage.removeItem('msl_gate'); return ACCESS_ON || localStorage.getItem('msl_gate') === '1'; } catch (e) { return ACCESS_ON; }
+  })();
+
+  const API_KEY = KEY || (!ACCESS_ON && on ? (() => { try { return localStorage.getItem('msl_gate_key') || ''; } catch (e) { return ''; } })() : ''); // testing only, before the key is set
+
+  // ---------- Which phone and browser ----------
+  const ua = navigator.userAgent || '';
+  const iPadOS = /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1; // iPads say "Mac" but have a touch screen
+  const iphone = /iPhone|iPod/.test(ua) && !/iPad/.test(ua);
+  const android = /Android/i.test(ua);
+  const phone = iphone || (android && /Mobile/.test(ua)); // Android tablets leave "Mobile" out
+  const os = iphone ? 'ios' : android ? 'android' : 'other';
+  const INAPP = [[/FBAN|FBAV|FB_IAB|FBIOS/, 'Facebook'], [/Instagram/, 'Instagram'], [/GSA\//, 'the Google app'], [/\bLine\//, 'LINE'], [/Snapchat/, 'Snapchat'], [/Twitter|TwitterAndroid/, 'X'], [/LinkedInApp/, 'LinkedIn'], [/GoogleGmail|Gmail/, 'Gmail'], [/Outlook/, 'Outlook'], [/Pinterest/, 'Pinterest'], [/musical_ly|TikTok|BytedanceWebview/, 'TikTok'], [/MicroMessenger/, 'WeChat']];
+  const BROWSERS = [[/CriOS/, 'Chrome'], [/FxiOS/, 'Firefox'], [/EdgiOS|EdgA/, 'Edge'], [/OPiOS|OPT\/|OPR\//, 'Opera'], [/DuckDuckGo|Ddg\//, 'DuckDuckGo'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox/, 'Firefox'], [/YaBrowser/, 'Yandex'], [/UCBrowser/, 'UC Browser'], [/MiuiBrowser/, 'Mi Browser'], [/Vivaldi/, 'Vivaldi']];
+  const browser = (() => {
+    for (const [re, n] of INAPP) if (re.test(ua)) return { name: n, inapp: true };
+    if (navigator.brave) return { name: 'Brave' };
+    for (const [re, n] of BROWSERS) if (re.test(ua)) return { name: n };
+    if (iphone) return /Safari\//.test(ua) && /Version\//.test(ua) ? { name: 'Safari', ok: true } : { name: '', inapp: true }; // in-app views leave out "Safari/"
+    if (android) return /; wv\)/.test(ua) ? { name: '', inapp: true } : /Chrome\/\d/.test(ua) ? { name: 'Chrome', ok: true } : { name: '' };
+    return { name: '' };
+  })();
+  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+
+  // ---------- Signing in (anonymous; one private ID per Home Screen icon) ----------
+  let T = ls.get('msl_auth'); // {uid, id, rt, exp}
+  const tokenFns = [];
+  const keep = (uid, id, rt, secs) => { T = { uid, id, rt, exp: Date.now() + (+secs || 3600) * 1000 }; ls.set('msl_auth', T); tokenFns.forEach(f => { try { f(); } catch (e) {} }); };
+  async function signIn() {
+    if (!API_KEY) throw Object.assign(new Error('nokey'), { code: 'nokey' });
+    if (T?.rt) {
+      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(T.rt) });
+      if (r.ok) { const d = await r.json(); keep(d.user_id, d.id_token, d.refresh_token, d.expires_in); return; }
+      if (r.status >= 500) throw new Error('signin ' + r.status); // keep the same ID; try again later
+    }
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error('signin'), { code: /CONFIGURATION_NOT_FOUND|OPERATION_NOT_ALLOWED|ADMIN_ONLY|API_KEY/.test(JSON.stringify(d)) ? 'nokey' : 'net' });
+    keep(d.localId, d.idToken, d.refreshToken, d.expiresIn);
+  }
+  async function fresh() { if (!T?.id || Date.now() > T.exp - 5 * 6e4) await signIn(); return T.id; }
+  setInterval(() => { if (on && T?.rt && Date.now() > T.exp - 10 * 6e4) signIn().catch(() => {}); }, 6e4); // tokens last an hour; renew ahead
+  const q = () => (on && T?.id ? '?auth=' + encodeURIComponent(T.id) : '');
+  async function db(method, path, body) {
+    await fresh();
+    const r = await fetch(`${FB}${path}.json${q()}`, { method, cache: 'no-store', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    if (!r.ok) throw new Error(r.status + ' ' + path);
+    return r.json();
+  }
+
+  // ---------- State ----------
+  // st: check | pc | browser | nokey | neterr | ask | waiting | welcome | no | ready
+  const S = { st: on ? 'check' : 'ready', acc: null, req: null, owner: false, err: '', fix: false, busy: false };
+  let rerender = () => {}, es = null;
+  function decide() {
+    const a = S.acc, r = S.req;
+    if (a?.s === 'approved') { S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); return; }
+    if (S.fix) { S.st = 'ask'; return; } // fixing a request, or asking again after a No
+    if ((a?.s === 'declined' || a?.s === 'off') && !(r && r.at > (a.at || 0))) { S.st = 'no'; return; }
+    S.st = r && !S.fix ? 'waiting' : 'ask';
+  }
+  async function load() {
+    try { await fresh(); } catch (e) { S.st = e.code === 'nokey' ? 'nokey' : 'neterr'; return rerender(); }
+    try {
+      const [a, r, o] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null)]);
+      S.acc = a; S.req = r; S.owner = !!o && o === T.uid;
+    } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
+    decide(); listen(); rerender();
+  }
+  function listen() { // the answer arrives by itself: Approve on Neil's phone opens this one within a second or two
+    if (es) es.close();
+    if (typeof EventSource === 'undefined') return;
+    es = new EventSource(`${FB}/acc/${T.uid}.json${q()}`);
+    es.addEventListener('put', ev => { try { const d = JSON.parse(ev.data); if (d.path === '/') S.acc = d.data; else { S.acc = { ...(S.acc || {}) }; S.acc[d.path.replace(/^\//, '')] = d.data; } } catch (e) { return; } const was = S.st; decide(); if (S.st !== was) rerender(); });
+    es.addEventListener('patch', ev => { try { const d = JSON.parse(ev.data); S.acc = { ...(S.acc || {}), ...(d.data || {}) }; } catch (e) { return; } const was = S.st; decide(); if (S.st !== was) rerender(); });
+    es.addEventListener('auth_revoked', () => listen());
+  }
+  tokenFns.push(() => { if (es) listen(); });
+  let seenAt = 0;
+  function seen() { if (Date.now() - seenAt < 5 * 6e4 || !T?.uid) return; seenAt = Date.now(); db('PUT', `/people/${T.uid}/seen`, { '.sv': 'timestamp' }).catch(() => {}); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') seen(); });
+
+  // Android Chrome: our own Install button (Chrome hands the page its install prompt once it has a manifest and a service worker)
+  let installEv = null;
+  window.addEventListener('beforeinstallprompt', e => { if (!on) return; e.preventDefault(); installEv = e; if (on && S.st === 'browser') rerender(); });
+  window.addEventListener('appinstalled', () => { installEv = null; if (on) rerender(); });
+
+  function init(fn) {
+    rerender = fn;
+    if (!on) return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (!phone) { S.st = 'pc'; return; }
+    if (!standalone()) { S.st = 'browser'; return; }
+    load();
+  }
+
+  // ---------- Screens ----------
+  const page = (body, url) => `<header class="top hmh acch"><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"></header><main class="body acc">${body}</main>`;
+  const howBtn = `<a class="btn sec accl" href="${os === 'android' ? HOWTO.android : HOWTO.ios}" target="_blank" rel="noopener">How to add a website to your Home Screen ›</a>`;
+  const copyBtn = (big) => big ? `<button class="btn" data-acc="copy">Copy link</button>` : `<button class="acclk" data-acc="copy">Copy link</button>`;
+  function screen() {
+    if (!on || S.st === 'ready') return null;
+    const st = S.st;
+    if (st === 'check') return page(`<div class="accc"><div class="spin"></div><div class="mut">Checking this phone…</div></div>`);
+    if (st === 'pc') return page(`<div class="accc"><div class="acct">MatSide Live is for phones</div><div class="mut">Open matsidelive.github.io on your iPhone or Android phone.</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">Scan with your phone's camera.</div></div>`); // A4
+    if (st === 'browser') {
+      const app = os === 'android' ? 'Chrome' : 'Safari';
+      if (!browser.ok) { // A3: any other browser or app
+        const where = browser.name ? `You're in ${E(browser.name)}` : browser.inapp ? `You're inside another app` : `You're in another browser`;
+        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSide can only be added from ${app}. ${where}. You can keep using it for everything else.</div>${copyBtn(true)}<div class="mut accp">Then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSide opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
+      }
+      if (os === 'android') // A2
+        return page(`<div class="accc"><div class="acct">Install MatSide</div><div class="mut accp">On Android, MatSide is installed from <b>Chrome</b>.</div>${installEv ? `<button class="btn" data-acc="install">Install MatSide</button>` : ''}${howBtn}<div class="card accbox"><b>Pick Install, not Create shortcut.</b> Then open MatSide from your Home Screen.</div><div class="accn">Once installed you don't need Chrome: MatSide opens on its own.</div></div>`);
+      return page(`<div class="accc"><div class="acct">Add MatSide to your Home Screen</div><div class="mut accp">On iPhone, MatSide is added from <b>Safari</b>. Takes about 30 seconds.</div>${howBtn}<div class="card accbox"><b>When adding, leave "Open as Web App" on.</b> Then open MatSide from your Home Screen.</div><div class="accn">Once it's added you don't need Safari: MatSide opens on its own.</div><div class="accn">Not in Safari? ${copyBtn(false)} and open it in Safari.</div><div id="accmsg" class="accn"></div></div>`); // A1
+    }
+    if (st === 'nokey') return page(`<div class="accc"><div class="acct">MatSide access isn't switched on yet</div><div class="mut accp">Sign-in for MatSide hasn't been finished yet. Ask Neil.</div><button class="btn sec" data-acc="retry">Try again</button></div>`);
+    if (st === 'neterr') return page(`<div class="accc"><div class="acct">Can't reach MatSide</div><div class="mut accp">Check your signal, then try again.</div><button class="btn" data-acc="retry">Try again</button></div>`);
+    if (st === 'ask') { // B1
+      const r = S.req || {};
+      return page(`<div class="acct" style="text-align:left">Request access</div><div class="mut accp" style="text-align:left">MatSide Live is invite only. Tell Neil who you are.</div>
+        <form data-acc="send" class="accf"><label>First name</label><input class="inp" id="af" autocomplete="given-name" autocapitalize="words" value="${E(r.first || '')}">
+        <label>Last name</label><input class="inp" id="al" autocomplete="family-name" autocapitalize="words" value="${E(r.last || '')}">
+        <label>Phone or email</label><input class="inp" id="ac" autocomplete="tel" inputmode="email" autocapitalize="off" value="${E(r.contact || '')}">
+        <label>How do you know Neil? <span>(optional)</span></label><input class="inp" id="ah" value="${E(r.how || '')}"></form>
+        <div id="accmsg" class="accerr">${E(S.err)}</div><button class="btn" data-acc="send"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : 'Request access'}</button>
+        <div class="accn">Your name can't be changed after you're approved. Neil can change it.</div>`);
+    }
+    if (st === 'waiting') { const r = S.req || {}; // B2
+      return page(`<div class="accc"><div class="accdot"></div><div class="acct">Request sent</div><div class="mut accp">Neil will see it right away. This screen opens by itself when he approves, even if you close MatSide and come back.</div><div class="card accbox" style="text-align:left"><b>${E(r.first)} ${E(r.last)}</b><div class="mut">${E(r.contact)}</div></div><button class="skip" data-acc="fix">Fix my request</button></div>`); }
+    if (st === 'welcome') return page(`<div class="accc"><div class="accok">✓</div><div class="acct">You're in, ${E(S.req?.first || '')}</div><div class="mut accp">Neil approved you. Add an event to get started.</div><button class="btn" data-acc="start">Add an event</button></div>`); // B3
+    if (st === 'no') return page(`<div class="accc"><div class="acclock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div class="acct">No access</div><div class="mut accp">Neil hasn't given this phone access, or turned it off. Ask Neil if you think this is a mistake.</div><button class="btn sec" data-acc="again">Request again</button></div>`); // B4
+    return null;
+  }
+
+  async function send() {
+    const v = id => (document.getElementById(id)?.value || '').trim().replace(/\s+/g, ' ');
+    const r = { first: v('af'), last: v('al'), contact: v('ac'), how: v('ah') };
+    const msg = t => { S.err = t; const m = document.getElementById('accmsg'); if (m) m.textContent = t; };
+    if (!r.first || !r.last) return msg('Enter your first and last name.');
+    if (!/@.+\./.test(r.contact) && r.contact.replace(/\D/g, '').length < 10) return msg('Enter a phone number or an email address.');
+    S.busy = true; S.err = ''; rerender();
+    try { await db('PUT', `/req/${T.uid}`, { ...r, at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
+    catch (e) { S.err = 'Couldn\'t send. Check your signal and try again.'; }
+    S.busy = false; rerender();
+  }
+  document.addEventListener('submit', e => { if (e.target.closest('[data-acc="send"]')) { e.preventDefault(); send(); } });
+  document.addEventListener('click', async e => {
+    const a = e.target.closest('[data-acc]'); if (!a || a.tagName === 'FORM') return;
+    e.preventDefault(); e.stopPropagation();
+    const k = a.dataset.acc;
+    if (k === 'copy') {
+      let ok = false; try { await navigator.clipboard.writeText(SITE); ok = true; } catch (x) {}
+      const m = document.getElementById('accmsg'); if (m) m.textContent = ok ? 'Copied: ' + SITE : SITE;
+      if (a.classList.contains('btn')) { a.textContent = ok ? 'Copied ✓' : 'Copy link'; }
+    }
+    if (k === 'install' && installEv) { installEv.prompt(); installEv.userChoice.finally(() => { installEv = null; rerender(); }); }
+    if (k === 'retry') { S.st = 'check'; rerender(); load(); }
+    if (k === 'send') send();
+    if (k === 'fix' || k === 'again') { S.fix = true; S.st = 'ask'; rerender(); }
+    if (k === 'start') { ls.set('msl_in', 1); S.st = 'ready'; location.hash = 'add'; rerender(); }
+    if (k in OWN) OWN[k](a);
+  }, true);
+
+  // ---------- Neil only: People, requests, Quick add ----------
+  const P = { req: {}, acc: {}, people: {}, qa: null, at: 0, edit: false, confirm: null, timer: null };
+  async function pull() {
+    if (!S.owner) return;
+    const [req, acc, people, qa] = await Promise.all(['/req', '/acc', '/people', '/qa'].map(p => db('GET', p).catch(() => null)));
+    Object.assign(P, { req: req || {}, acc: acc || {}, people: people || {}, qa, at: Date.now() });
+  }
+  const waiting = () => Object.entries(P.req).filter(([u, r]) => { const a = P.acc[u]; return a?.s !== 'approved' && !(a && (a.at || 0) >= (r.at || 0)); }).sort((x, y) => (x[1].at || 0) - (y[1].at || 0));
+  const phoneOf = s => /iPhone/.test(s || '') ? 'iPhone' : /Android/.test(s || '') ? 'Android' : 'Phone';
+  const nm = p => `${p.first || ''} ${p.last || ''}`.trim() || 'Someone';
+  const ago = t => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+  const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  async function act(patch) { await db('PATCH', '/', patch); await pull(); rerender(); }
+  const OWN = {
+    approve: a => { const u = a.dataset.u, r = P.req[u] || {}; return act({ [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' } }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: phoneOf(r.ua), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
+    decline: a => act({ [`acc/${a.dataset.u}`]: { s: 'declined', at: { '.sv': 'timestamp' } } }),
+    off: a => { if (P.confirm !== a.dataset.u) { P.confirm = a.dataset.u; return rerender(); } P.confirm = null; return act({ [`acc/${a.dataset.u}`]: { s: 'off', at: { '.sv': 'timestamp' } } }); },
+    offno: () => { P.confirm = null; rerender(); },
+    onagain: a => act({ [`acc/${a.dataset.u}`]: { s: 'approved', at: { '.sv': 'timestamp' } } }),
+    undo: a => act({ [`acc/${a.dataset.u}`]: { s: 'off', at: { '.sv': 'timestamp' } }, qa: null }).then(() => { location.hash = 'people'; }),
+    qastart: async () => { await db('PUT', '/qa', { at: { '.sv': 'timestamp' }, by: T.uid }); await pull(); location.hash = 'people/qa'; rerender(); },
+    qacancel: async () => { await db('DELETE', '/qa'); await pull(); location.hash = 'people'; rerender(); },
+    qadone: async () => { await db('DELETE', '/qa').catch(() => {}); await pull(); location.hash = 'people'; rerender(); },
+    edit: () => { P.edit = true; rerender(); },
+    save: a => { const v = id => (document.getElementById(id)?.value || '').trim().replace(/\s+/g, ' '); const f = v('pf'), l = v('pl'); if (!f || !l) return; P.edit = false; return act({ [`people/${a.dataset.u}/first`]: f, [`people/${a.dataset.u}/last`]: l }); },
+  };
+  function peopleRoute(r) { // #people, #people/qa, #people/p/<uid>
+    if (!on || !S.owner) return null;
+    clearTimeout(P.timer); P.timer = setTimeout(() => { if (/^#people/.test(location.hash)) pull().then(rerender); }, r[1] === 'qa' ? 2000 : 5000); // keep it live while open
+    if (!P.at) { pull().then(rerender); return shellP('People', '', `<div class="accc"><div class="spin"></div></div>`); }
+    if (r[1] === 'qa') return qaScreen();
+    if (r[1] === 'p') return personScreen(r[2]);
+    const reqs = waiting();
+    const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));
+    const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
+    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : '<span class="acctag on">Active</span>'}</div><div class="mut">${E(p.phone || 'Phone')}${p.u === T.uid ? ' · this phone' : ` · ${E(p.via || 'Approved')}, ${E(when(p.joined))}`}</div></a>`;
+    const body = `<button class="btn" data-acc="qastart">Quick add (QR)</button>
+      <h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · "${E(q.how)}"` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
+      <h3>Active</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
+      <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;
+    return shellP('People', `${active.length} active · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body);
+  }
+  function qaScreen() {
+    const qa = P.qa;
+    if (qa?.used) { const u = qa.used, p = P.people[u] || P.req[u] || {}; // C3
+      return shellP('Quick add', '', `<div class="card accjoined"><div class="accok sm">✓</div><div><b>${E(nm(p))} joined</b><div class="mut">${E(p.contact || '')} · ${E(p.phone || phoneOf(P.req[u]?.ua))} · ${E(when(p.joined))}</div></div></div>
+        <div class="mut accp" style="text-align:left">Not who you expected? Undo turns that phone off right away.</div><button class="btn sec" data-acc="undo" data-u="${E(u)}">Undo</button><button class="btn" data-acc="qastart">Add another person</button><button class="skip" data-acc="qadone">Done</button>`, 'people');
+    }
+    const left = qa?.at ? qa.at + QA_MS - Date.now() : 0;
+    if (!qa || left <= 0) return shellP('Quick add', '', `<div class="accc"><div class="acct">${qa ? 'Quick add ended' : 'Quick add'}</div><div class="mut accp">${qa ? 'Nobody joined in the 10 minutes.' : ''}</div><button class="btn" data-acc="qastart">Start Quick add</button><button class="skip" data-acc="qadone">Back to People</button></div>`, 'people');
+    const mm = Math.floor(left / 6e4), ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
+    setTimeout(() => { const el = document.getElementById('qat'); if (!el) return; const l = qa.at + QA_MS - Date.now(); el.textContent = l > 0 ? `${Math.floor(l / 6e4)}:${String(Math.floor(l / 1000) % 60).padStart(2, '0')}` : '0:00'; }, 1000 - (Date.now() % 1000));
+    return shellP('Quick add', '', `<div class="accc"><div class="mut accp">Have them scan this with their phone's camera.</div><div class="accqr big"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div>
+      <div class="accwait"><span class="accpulse"></span>Waiting for someone · <b id="qat">${mm}:${ss}</b> left</div>
+      <div class="mut accp">The first person to send a request in the next 10 minutes gets in with no tap from you. One person only.</div><button class="skip" data-acc="qacancel">Cancel</button></div>`, 'people');
+  }
+  function personScreen(u) {
+    const p = P.people[u] || {}, a = P.acc[u] || {}, me = u === T.uid;
+    const name = P.edit ? `<div class="accf"><label>First name</label><input class="inp" id="pf" value="${E(p.first)}"><label>Last name</label><input class="inp" id="pl" value="${E(p.last)}"></div><button class="btn" data-acc="save" data-u="${E(u)}">Save name</button>`
+      : `<div class="accrn"><span class="acct" style="margin:0">${E(nm(p))}</span><button class="acclk" data-acc="edit">Edit name</button></div>`;
+    const kv = (k, v) => `<div class="acckv"><span>${k}</span><b>${E(v)}</b></div>`;
+    const offb = me ? '' : a.s === 'off' ? `<button class="btn" data-acc="onagain" data-u="${E(u)}">Turn access back on</button>`
+      : P.confirm === u ? `<div class="card accbox"><b>Turn off ${E(p.first || 'this person')}'s access?</b> Their phone stops working at once.</div><button class="btn red" data-acc="off" data-u="${E(u)}">Turn off</button><button class="btn sec" data-acc="offno">Cancel</button>`
+      : `<button class="btn red" data-acc="off" data-u="${E(u)}">Turn off access</button>`;
+    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${kv('Contact', p.contact || '—')}${kv('Phone', p.phone || '—')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('How they know you', p.how) : ''}
+      ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div>`, 'people');
+  }
+  function shellP(title, meta, body, back = 'home') {
+    return `<header class="top accph"><a class="hbk" href="#${back}" aria-label="Back">‹</a><b>${E(title.toUpperCase())}</b><span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
+  }
+  // My Events: a People button for the owner only, with a dot while requests wait
+  function homeButton() {
+    if (!on || !S.owner) return '';
+    if (Date.now() - P.at > 30000) pull().then(() => { if ((location.hash || '#home') === '#home') rerender(); });
+    return `<a class="skip accpb" href="#people">People${waiting().length ? '<i class="accd"></i>' : ''}</a>`;
+  }
+
+  return { on, init, screen, peopleRoute, homeButton, q, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
+})();

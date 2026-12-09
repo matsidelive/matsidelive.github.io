@@ -371,3 +371,32 @@ html.brfull .brfsb{display:none}
 .wrr .wst.ask{width:auto;padding:5px 9px;margin:-4px 4px -4px -4px;font-size:12px;font-weight:800;border:1px solid var(--accent);border-radius:8px;color:var(--lblue)!important;background:rgba(59,130,246,.12)}
 
 .fwb{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 16px;color:inherit;text-decoration:none}.fwb b{font-size:15px;font-weight:800;color:var(--t1)}.fwb span{font-size:13px;color:var(--t2)} /* followed wrestler with no bout to come: same frame as the bout card (2026-12-08) */
+/* Home Screen access (access.js; off unless switched on). Boards: Mockups/Home Screen invite v4 */
+.acc{padding-top:8px}
+.accc{text-align:center;padding-top:6px}
+.acct{font-size:21px;font-weight:800;color:var(--hi);line-height:1.25;margin:10px 0 6px;text-wrap:balance}
+.accp{line-height:1.5;margin:6px 0 4px}.accp b{color:var(--hi)}
+.accn{font-size:12px;color:var(--dim);text-align:center;margin-top:12px;line-height:1.45}
+.accbox{text-align:left;font-size:13px;color:var(--mut);line-height:1.45;margin-top:14px}.accbox b{color:var(--hi)}
+.btn.sec.accl{text-decoration:none;color:var(--lblue);border-color:#1e3a8a}
+.acclk{color:var(--lblue);font-weight:700;font-size:inherit;padding:0;background:none;border:0;text-decoration:none}
+.accqr{width:170px;height:170px;margin:14px auto;background:#fff;border-radius:14px;padding:10px}.accqr.big{width:230px;height:230px}.accqr img{width:100%;display:block}
+.accf label{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 0 6px}.accf label span{text-transform:none;letter-spacing:0;font-weight:500}
+.accerr{font-size:12.5px;color:#fcd34d;margin-top:8px;min-height:1px}
+.accdot,.acclock,.accok{width:48px;height:48px;border-radius:50%;margin:10px auto 0;display:flex;align-items:center;justify-content:center}
+.accdot{background:var(--card);border:1px solid var(--line)}.accdot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--lblue);box-shadow:0 0 0 5px #1e3a8a;animation:accp 1.6s ease-in-out infinite}
+.acclock{background:var(--card);border:1px solid var(--line);color:var(--mut)}
+.accok{background:#1d4ed8;color:#fff;font-weight:800;font-size:22px}.accok.sm{width:30px;height:30px;font-size:15px;margin:0;flex:none}
+@keyframes accp{50%{box-shadow:0 0 0 9px rgba(30,58,138,.35)}}
+.spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--lblue);margin:30px auto 12px;animation:accs .9s linear infinite}@keyframes accs{to{transform:rotate(360deg)}}
+.accph{display:flex;align-items:center;gap:10px}.accph b{color:var(--lblue);font-size:13px;letter-spacing:.08em}.accph span{margin-left:auto;font-size:12px;color:var(--mut)}.accph .hbk{font-size:24px;color:var(--lblue);text-decoration:none;line-height:1}
+.accrow{display:block;text-decoration:none;color:inherit}
+.accrn{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}.accrn b{color:var(--hi);font-size:14.5px}
+.acctag{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--hi)}.acctag.on{border-color:#1e3a8a;color:var(--lblue);background:var(--nb)}
+.accbtns{display:flex;gap:8px}.accbtns .btn{margin-top:10px;padding:9px}
+.btn.red{background:#7f1d1d;color:#fecaca}
+.acckv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}.acckv span{color:var(--mut)}.acckv b{color:var(--hi);font-weight:600;text-align:right}
+.accwait{display:flex;justify-content:center;align-items:center;gap:8px;font-size:13px;color:var(--mut)}.accwait b{color:var(--hi);font-variant-numeric:tabular-nums}
+.accpulse{width:8px;height:8px;border-radius:50%;background:var(--lblue);box-shadow:0 0 0 4px #1e3a8a}
+.accjoined{display:flex;gap:12px;align-items:center;border-color:#1e3a8a;background:var(--nb)}.accjoined b{color:var(--hi)}
+.accpb{position:relative;color:var(--lblue);font-weight:700;text-decoration:none}.accd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lblue);margin-left:6px;vertical-align:1px}

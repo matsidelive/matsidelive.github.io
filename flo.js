@@ -10,6 +10,8 @@ const FLO = (() => {
   const FB = 'https://mat-side-live-default-rtdb.firebaseio.com';
   const SRC = (() => { try { const q = new URLSearchParams(location.search).get('src'); if (q === 'mac' || q === 'flo') localStorage.setItem('msl_src', q); return localStorage.getItem('msl_src') || 'mac'; } catch (e) { return 'mac'; } })(); // the Mac is the default since 2026-12-08 (Neil: "Yes")
   const viaMac = SRC === 'mac';
+  // Home Screen access (access.js): when it's on, every Firebase read and write carries this icon's sign-in; off, AQ() is empty and nothing changes
+  const AQ = () => (typeof ACC !== 'undefined' && ACC.on ? ACC.q() : '');
 
   async function getJSON(url, opts = {}) {
     const r = await fetch(url, { headers: { Accept: 'application/json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }, method: opts.body ? 'POST' : 'GET', body: opts.body ? JSON.stringify(opts.body) : undefined, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
@@ -28,11 +30,11 @@ const FLO = (() => {
 
   // ---------- Through the Mac (Firebase) ----------
   // /ev/<id>/v holds a short hash per value; a phone re-reads only values whose hash changed (a whole event is ~450 KB, the list ~2 KB).
-  const fbJSON = async path => { const r = await fetch(`${FB}${path}.json`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSide server'); return r.json(); };
+  const fbJSON = async path => { const r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSide server'); return r.json(); };
   const wantAt = {}, verP = {}, cache = {};
   function want(id) { // tells the Mac this event is open (it reads events opened in the last 30 min); at most once a minute
     if (Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
-    fetch(`${FB}/want/${id}.json`, { method: 'PUT', body: '{".sv":"timestamp"}' }).catch(() => {});
+    fetch(`${FB}/want/${id}.json${AQ()}`, { method: 'PUT', body: '{".sv":"timestamp"}' }).catch(() => {});
   }
   // Live push (Neil, 2026-12-08: option A): the phone holds one open connection to /ev/<id>/v and Firebase sends each change the moment
   // the Mac writes it, instead of the phone asking every 10 s. If the connection drops, the app falls back to asking every 10 s.
@@ -40,7 +42,7 @@ const FLO = (() => {
   function watch(id, onChange) {
     unwatch(id);
     if (typeof EventSource === 'undefined') return false;
-    const L = live[id] = { map: null, ok: false, at: 0, es: new EventSource(`${FB}/ev/${id}/v.json`) };
+    const L = live[id] = { map: null, ok: false, at: 0, fn: onChange, es: new EventSource(`${FB}/ev/${id}/v.json${AQ()}`) };
     const got = (ev, isPatch) => {
       let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
       const path = (d.path || '/').replace(/^\//, ''), data = d.data;
@@ -57,6 +59,7 @@ const FLO = (() => {
     L.es.addEventListener('cancel', () => { L.ok = false; L.es.close(); });
     return true;
   }
+  if (typeof ACC !== 'undefined' && ACC.on) ACC.onToken(() => Object.keys(live).forEach(id => watch(id, live[id].fn))); // a renewed sign-in reopens the live connections with it
   function unwatch(id) { const L = live[id]; if (L) { L.es.close(); delete live[id]; } }
   const streaming = id => !!(live[id]?.ok && live[id].map?.event); // connected and the Mac has this event
   const pushedAt = id => live[id]?.at || 0;

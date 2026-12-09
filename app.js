@@ -502,12 +502,14 @@ function boutCard(id, m, b, note = '') {
 // ---------------- Screens ----------------
 function render(isSoft) {
   prune();
+  if (ACC.on) { const g = ACC.screen(); if (g) return draw(g); } // Home Screen access (access.js): off unless switched on
   if (BLOCKED && User.get()?.name) { gateShown = true; return draw(blockedScreen()); }
   if (needGate()) { gateShown = true; return draw(gateScreen()); }
   gateShown = false;
   const r = route();
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
+  if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
 }
@@ -546,6 +548,7 @@ function home() {
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;
+  body += ACC.homeButton(); // People, for the owner only, when Home Screen access is on
   body += `<button class="skip shapp" data-act="shareapp">${SHARE_ICON} Share MatSide Live</button>`; // share the app itself, not one event (Neil, 2026-12-08: "I wanna share the generic app")
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });
@@ -1778,7 +1781,7 @@ async function freshCheck() {
   Promise.race([freshCheck(), new Promise(r => setTimeout(() => r(false), 3000))]).then(reloading => {
     if (reloading) return;
     READY = true;
-    if (User.get()?.name && NB.status === 'want') askLocation(false);
+    if (User.get()?.name && NB.status === 'want' && (!ACC.on || ACC.state === 'ready')) askLocation(false);
   });
   if (Q.get('e')) { // opened from a shared link
     const id = FLO.parseId(Q.get('e')) || Q.get('e');
@@ -1787,6 +1790,7 @@ async function freshCheck() {
     else SHARED = { id: String(id), teams: t, wrestlers: w };
     history.replaceState(null, '', location.pathname + (REPLAY ? '?replay=' + REPLAY.cut : '') + (Store.ev(id) ? `#e/${id}/auto` : `#add/${id}`));
   }
+  ACC.init(() => render());
   render();
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();

@@ -377,7 +377,7 @@ function fol(id) {
     const snap = { teams, wrestlers: wrestlers.map(({ key, name, team, gk, pending }) => ({ key, name, team, gk, ...(pending ? { pending } : {}) })) };
     if (pidNew || (st.events[id] && JSON.stringify([e.teams, e.wrestlers]) !== JSON.stringify([snap.teams, snap.wrestlers]))) { if (st.events[id]) st.events[id] = { ...e, ...snap }; try { localStorage.setItem('msl', JSON.stringify(st)); } catch (x) {} }
   }
-  for (const w of wrestlers) if (w.color && !WCOLORS.some(x => x[1] === w.color)) w.color = ''; // retired colors (red, yellow, green) show as standard
+  for (const w of wrestlers) if (w.color && !WCOLORS.some(x => x[1] === w.color)) w.color = OLDC[w.color] || ''; // an earlier color moves to its fluorescent match; retired ones (red, yellow, green, white) show as standard
   const f = { ...e, teams, wrestlers };
   FOLC[id] = { sig, e: e.setupDone + '' + e.noTeam + e.noWrestler, f }; return f;
 }
@@ -412,7 +412,9 @@ function followsW(id, k) {
 }
 // Wrestler colors (Neil, 2026-12-08): each followed wrestler can have his own color in the lineups; '' = the app's standard blue
 // no red, green or yellow (Neil, 2026-12-08): red and green are mat colors, yellow is live; nothing near the standard blue
-const WCOLORS = [['Orange', '#fb923c'], ['Peach', '#fed7aa'], ['Tan', '#d6a77a'], ['Pink', '#f472b6'], ['Fuchsia', '#e879f9'], ['Purple', '#c084fc'], ['Lavender', '#ddd6fe'], ['Indigo', '#818cf8'], ['Cyan', '#22d3ee'], ['White', '#f8fafc']];
+// all fluorescent (Neil, 2026-12-09: "Give me more colors. All fluorescent"), with super-fluorescent greens allowed ("I'm OK with some super fluorescent versions of green"); still no red or yellow, nothing near the standard blue
+const WCOLORS = [['Blaze', '#ff5f1f'], ['Neon Orange', '#ff9e1b'], ['Hot Pink', '#ff1f8f'], ['Neon Pink', '#ff5ce1'], ['Magenta', '#ff00ff'], ['Neon Purple', '#c03cff'], ['Electric Violet', '#a100ff'], ['Ultraviolet', '#8b5cff'], ['Neon Lavender', '#d8a6ff'], ['Electric Cyan', '#00eaff'], ['Aqua', '#19ffd9'], ['Neon Green', '#39ff14'], ['Lime', '#b0ff1a']];
+const OLDC = { '#fb923c': '#ff9e1b', '#fed7aa': '#ff9e1b', '#d6a77a': '#ff9e1b', '#f472b6': '#ff1f8f', '#e879f9': '#ff00ff', '#c084fc': '#c03cff', '#ddd6fe': '#d8a6ff', '#818cf8': '#8b5cff', '#22d3ee': '#00eaff' }; // the Dec 8 colors move to their nearest fluorescent one (White → Standard)
 function folW(id, k) { const ws = fol(id).wrestlers, x = ws.find(w => w.key === k); if (x) return x; const m = M[id], pid = m && pidOf(m, k); return pid ? ws.find(w => pidOf(m, w.key) === pid) : null; }
 function wColor(id, k) { const c = (k && folW(id, k)?.color) || ''; return WCOLORS.some(x => x[1] === c) ? c : ''; } // a color no longer offered (red, yellow, green) falls back to standard
 const cst = (id, k) => { const c = wColor(id, k); return c ? ` style="color:${c}"` : ''; };

@@ -221,7 +221,15 @@ function matPace(m, mat) { // minutes a bout on this mat, and whether it was mea
 }
 const clockT = (m, t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: m.info?.tz || undefined });
 function etaFor(m, b, pos) {
-  pos = pos || position(m); const p = pos[b.id], now = Date.now();
+  pos = pos || position(m); const p = pos[b.id]; let now = Date.now();
+  // Before the event starts, times count from its start, not from the phone's clock; on another day just the day shows
+  // (Neil's screenshot, 2026-12-09: Tri County, two days out, showed ~7:44 PM tonight on every bout)
+  const t0 = Date.parse(m.info?.start) || 0;
+  if (!REPLAY && t0 > now && evState(m) === 'pre') {
+    const day = t => fmtDate(new Date(t).toISOString(), m.info.tz, { year: 'numeric', month: 'numeric', day: 'numeric' });
+    if (day(t0) !== day(now)) return { mat: p?.mat || '', time: fmtDate(m.info.start, m.info.tz, { weekday: 'short' }), sub: 'NOT STARTED', cls: 'pre', n: p?.i || 0 };
+    now = t0;
+  }
   if (p) {
     if (p.act.activityStatus === 'live') return { mat: p.mat, time: 'Wrestling now', sub: 'ON THE MAT', cls: 'live', n: 0 };
     if (p.act.activityStatus === 'held') return { mat: p.mat, time: 'Not live', sub: 'NOT LIVE', cls: 'held', n: p.i };
@@ -1117,13 +1125,13 @@ function placeOf(m, k) {
 const FUSE = { now: 'fol wr team wt mat div', bouts: 'fol wr team wt mat div', brackets: 'fol wr team wt div', event: '', scores: '' };
 function fAny(u) { return u.nowMode === 'following' || !!u.fWr?.length || !!u.fTeam || !!u.fWt || !!u.fMat || !!u.fDiv; }
 function filterBar(id, m, tab) {
-  const u = m.ui, f = fol(id); if (!u.nowMode) u.nowMode = f.teams.length || f.wrestlers.length ? 'following' : 'all';
+  const u = m.ui; if (!u.nowMode) u.nowMode = 'all'; // every event opens with no filters set (Neil, 2026-12-09: "I do not want the filters automatically applied")
   const use = FUSE[tab] || '';
   const ch = (l, on, act, k, v = '') => `<button class="fc${on ? ' on' : ''}${k && !use.includes(k) ? ' na' : ''}" data-act="${act}" data-v="${E(v)}">${l}</button>`;
   const multi = divsOf(m).length > 1;
   const chips = `<div class="fchips one">${ch('All', !fAny(u), 'nowmode', '', 'all')}${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team')}${multi ? ch('Division', !!u.fDiv, 'nowfilter', 'div', 'div') : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt')}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat')}</div>`;
   const set = [];
-  if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } else set.push(['★ All followed', 'fol:*', 'fol']); }
+  if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } } // everyone followed: the lit ★ Following chip says it, no "All followed" chip (Neil, 2026-12-09: "still don't like the all followed button")
   for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k, 'wr']);
   if (u.fTeam) set.push([schoolName(u.fTeam), 'team', 'team']); if (u.fDiv) set.push([u.fDiv, 'div', 'div']); if (u.fWt) set.push([String(u.fWt), 'wt', 'wt']); if (u.fMat) set.push([ML(u.fMat), 'mat', 'mat']);
   const unused = set.filter(x => !use.includes(x[2])).length;
@@ -1276,6 +1284,7 @@ function bcard(id, m, b, pos, mode) {
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
     else if (e.cls === 'held') box = sbox('', mt, lsc || '–', 'Not live', '');
     else if (e.time === 'Up next') box = sbox('deck', mt, 'Next', 'On deck', '');
+    else if (e.cls === 'pre') box = sbox('', mt, E(e.time), e.mat ? `${e.n} ahead` : 'No mat', '');
     else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '', 1);
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
     else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }

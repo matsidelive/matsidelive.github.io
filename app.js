@@ -1853,7 +1853,7 @@ function sendSheet() {
   const n = SEND.pick.size, one = n === 1 && dname(SEND.dir, [...SEND.pick][0]);
   const btn = SEND.msg ? `<div class="sndok">${E(SEND.msg)}</div>` : `<button class="btn" data-act="sndgo"${n && !SEND.busy ? '' : ' disabled'}>${SEND.busy ? 'Sending…' : !n ? 'Pick who gets it' : one ? 'Send to ' + E(one) : `Send to ${n} people`}</button>`;
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Send this event</h2>
-    <div class="mut">${E(t)}${M[id]?.info?.start ? ' · ' + E(fmtDate(M[id].info.start, M[id].info.tz)) : ''}. They pick their own wrestlers and teams.</div>
+    <div class="mut">${E(t)}${M[id]?.info?.start ? ' · ' + E(fmtDate(M[id].info.start, M[id].info.tz)) : ''}</div>
     <div class="sndl">${rows}</div>${btn}</div></div>`;
 }
 function sendRedraw() { if (sheetOpen?.querySelector('.sndl')) { const d = document.createElement('div'); d.innerHTML = sendSheet(); sheetOpen.querySelector('.sheet').innerHTML = d.firstElementChild.querySelector('.sheet').innerHTML; } }

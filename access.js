@@ -24,7 +24,7 @@ const ACC = (() => {
   // ---------- Which phone and browser ----------
   const ua = navigator.userAgent || '';
   const iPadOS = /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1; // iPads say "Mac" but have a touch screen
-  const iphone = /iPhone|iPod/.test(ua) && !/iPad/.test(ua);
+  const iphone = (/iPhone|iPod/.test(ua) && !/iPad/.test(ua)) || (iPadOS && Math.min(window.screen.width, window.screen.height) < 600); // an iPhone with Safari's Request Desktop Website on says "Mac" too (Logan, 2026-12-10, got the computer page); iPads are 744+ wide
   const android = /Android/i.test(ua);
   const phone = iphone || (android && /Mobile/.test(ua)); // Android tablets leave "Mobile" out
   const os = iphone ? 'ios' : android ? 'android' : 'other';

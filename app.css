@@ -3,6 +3,7 @@
 html,body{background:var(--bg);color:var(--fg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
 body{min-height:100vh}
 html,body{overscroll-behavior:none} /* no rubber-band: the header stays put when the page is pulled (Neil, 2026-12-09) */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none;width:0;height:0} /* no scroll bars anywhere: thumb scrolling (Neil, 2026-12-09) */
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:var(--hi)}
 a{color:var(--lblue);text-decoration:none;font-weight:600}

@@ -101,8 +101,9 @@ const ACC = (() => {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') ownerCheck(); });
   let seenAt = 0;
-  function seen() { if (Date.now() - seenAt < 5 * 6e4 || !T?.uid) return; seenAt = Date.now(); db('PUT', `/people/${T.uid}/seen`, { '.sv': 'timestamp' }).catch(() => {}); }
+  function seen() { if (Date.now() - seenAt < 55e3 || !T?.uid) return; seenAt = Date.now(); db('PUT', `/people/${T.uid}/seen`, { '.sv': 'timestamp' }).catch(() => {}); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') seen(); });
+  setInterval(() => { if (!document.hidden && on && S.st === 'ready') seen(); }, 6e4); // once a minute while open, so People can say Active (Neil, 2026-12-10)
 
   // Android Chrome: our own Install button (Chrome hands the page its install prompt once it has a manifest and a service worker)
   let installEv = null;
@@ -235,11 +236,12 @@ const ACC = (() => {
     const reqs = waiting();
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));
     const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
-    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : '<span class="acctag on">Active</span>'}</div><div class="mut">${E(p.phone || 'Phone')}${p.u === T.uid ? ' · this phone' : ` · ${E(p.via || 'Approved')}, ${E(when(p.joined))}`}</div><div class="mut">Last visit: ${E(visit(p.seen))}</div></a>`;
+    // tag: Approved, or Active while they're in the app (checked in within 2.5 min) (Neil, 2026-12-10)
+    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : p.seen && Date.now() - p.seen < 150e3 ? '<span class="acctag act">Active</span>' : '<span class="acctag">Approved</span>'}</div><div class="mut">${E(p.phone || 'Phone')} · ${p.u === T.uid ? 'this phone' : `Last visit ${E(visit(p.seen))}`}</div></a>`;
     const body = `<h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
-      <h3>Active</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
+      <h3>Approved</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
       <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;
-    return shellP('People', `${active.length} active · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body);
+    return shellP('People', `${active.length} approved · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body);
   }
   function qaScreen() {
     const qa = P.qa;

@@ -209,6 +209,7 @@ const ACC = (() => {
   const phoneOf = s => /iPhone/.test(s || '') ? 'iPhone' : /Android/.test(s || '') ? 'Android' : 'Phone';
   const nm = p => `${p.first || ''} ${p.last || ''}`.trim() || 'Someone';
   const ago = t => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+  const visit = t => { if (!t) return '—'; const d = new Date(t), n = new Date(), y = new Date(n - 864e5), tm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === n.toDateString() ? `Today ${tm}` : d.toDateString() === y.toDateString() ? `Yesterday ${tm}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${tm}`; }; // People cards (Neil, 2026-12-10)
   const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   async function act(patch) { await db('PATCH', '/', patch); await pull(); swAt = 0; sweepReq(); rerender(); }
   const OWN = {
@@ -234,7 +235,7 @@ const ACC = (() => {
     const reqs = waiting();
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));
     const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
-    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : '<span class="acctag on">Active</span>'}</div><div class="mut">${E(p.phone || 'Phone')}${p.u === T.uid ? ' · this phone' : ` · ${E(p.via || 'Approved')}, ${E(when(p.joined))}`}</div></a>`;
+    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : '<span class="acctag on">Active</span>'}</div><div class="mut">${E(p.phone || 'Phone')}${p.u === T.uid ? ' · this phone' : ` · ${E(p.via || 'Approved')}, ${E(when(p.joined))}`}</div><div class="mut">Last visit: ${E(visit(p.seen))}</div></a>`;
     const body = `<h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">New</span></div><div class="mut">${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
       <h3>Active</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
       <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;

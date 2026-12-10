@@ -77,24 +77,32 @@ const NOTIFY = (() => {
   function screen() {
     const F = followed(), w1 = (F.w[0]?.name || 'Harris').split(' ')[0], t1 = F.t[0] || 'South Davie';
     const head = st => `<header class="top accph"><a class="hbk" href="#home" aria-label="Back">‹</a><b>NOTIFICATIONS</b><span>${E(st)}</span></header>`;
-    if (!can() || !standalone()) return head('Off') + `<main class="body acc"><div class="card ntc"><div class="ntb">${BELL.replace('18', '40').replace('18', '40')}</div><div class="ntt">Alerts need the Home Screen app</div><div class="mut">Open MatSide from its icon on your Home Screen to turn on alerts${/iPhone/.test(navigator.userAgent) ? ' (iPhone with iOS 16.4 or later)' : ''}.</div></div></main>`;
+    const IC = { // line icons, one per alert type (slicker screen, Neil, 2026-12-09)
+      entered: '<path d="M9 4h6v3H9z"/><path d="M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="m9 14 2 2 4-4"/>',
+      deck: '<path d="M7 3h10M7 21h10"/><path d="M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l2.4-2.3A4 4 0 0 0 16 6.5V3M8 21v-3.5a4 4 0 0 1 1.6-3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21"/>',
+      mat: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="4.5"/>',
+      result: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+      place: '<circle cx="12" cy="9" r="5"/><path d="m9 13.5-1.5 7L12 18l4.5 2.5-1.5-7"/>',
+      brackets: '<path d="M4 5h5v5H4M4 14h5v5H4M9 7.5h3v9H9M12 12h4M16 9h4v6h-4z"/>',
+      start: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
+      team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/>' };
+    const ico = k => `<span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg></span>`;
+    if (!can() || !standalone()) return head('Off') + `<main class="body acc"><div class="card ntc"><div class="ntb">${BELL.replace('18', '40').replace('18', '40')}</div><div class="ntt">Open MatSide from its Home Screen icon</div>${/iPhone/.test(navigator.userAgent) ? '<div class="mut">iOS 16.4 or later</div>' : ''}</div></main>`;
     if (!P.on || perm() !== 'granted') {
       const denied = perm() === 'denied' || msg === 'denied';
-      const list = TYPES.map(([k, n, sub]) => `<div class="nit off"><div class="ntx"><b>${E(n)}</b><small>${E(sub)}</small></div>${sw(false, 'x', '', true)}</div>`).join('');
-      return head('Off') + `<main class="body acc"><div class="card ntc"><div class="ntb">${BELL.replace('width="18" height="18"', 'width="44" height="44"')}</div><div class="ntt">Know when they’re up</div>
-        <div class="mut">Get an alert when a wrestler you follow is on deck, gets a mat, or finishes a bout. Even with MatSide closed.</div>
-        ${denied ? `<div class="ntw">Notifications are blocked for MatSide on this phone. Turn them on in Settings › Notifications › MatSide, then come back here.</div>` : `<button class="btn" data-nt="on"${busy ? ' disabled' : ''}>${busy ? 'Turning on…' : 'Turn on notifications'}</button><div class="mut ntm">Your phone will ask once. Tap <b>Allow</b>.</div>`}
-        ${msg === 'fail' ? '<div class="ntw">That didn’t work. Check your connection and try again.</div>' : ''}</div>
-        <h3>What you can get</h3><div class="nset">${list}</div></main>`;
+      const list = TYPES.map(([k, n]) => `<div class="nit dim">${ico(k)}<div class="ntx"><b>${E(n)}</b></div>${sw(false, 'x', '', true)}</div>`).join('');
+      return head('Off') + `<main class="body acc nslk"><div class="nhero"><span class="nbell">${BELL.replace('width="18" height="18"', 'width="26" height="26"')}</span><div class="ntx"><b>Alerts</b></div>${denied ? '' : `<button class="btn nonb" data-nt="on"${busy ? ' disabled' : ''}>${busy ? 'Turning on…' : 'Turn on'}</button>`}</div>
+        ${denied ? `<div class="ntw">Blocked. Settings › Notifications › MatSide</div>` : `<div class="mut ntm">Tap Allow when asked</div>`}
+        ${msg === 'fail' ? '<div class="ntw">Didn’t turn on. Check your connection.</div>' : ''}
+        <div class="nset" style="margin-top:14px">${list}</div></main>`;
     }
-    const chips = (k, items, kind) => items.length ? `<div class="nwho">${items.map(([key, label]) => { const out = (P.skip[k] || []).includes(key); return `<button class="nch${out ? ' x' : ''}" data-nt="skip" data-k="${E(k)}" data-v="${E(key)}">${E(label)}</button>`; }).join('')}</div>` : '';
-    const wItems = F.w.map(w => [w.key, w.name.split(' ')[0]]), tItems = F.t.map(t => [t, t]);
-    const row = ([k, n, , ex, grp]) => `<div class="nit"><div class="ntx"><b>${E(n)}</b><small>${E(ex.replace('{w}', w1).replace('{t}', t1))}</small>${P.types[k] ? (grp === 'w' ? chips(k, wItems) : grp === 't' ? chips(k, tItems) : '') : ''}</div>${sw(P.types[k], 'type', k)}</div>`;
-    const none = !F.w.length && !F.t.length ? `<div class="mut" style="margin:4px 2px 10px">You don’t follow anyone yet. Follow a wrestler or team at any event and alerts cover them everywhere.</div>` : '';
-    return head('On · this phone') + `<main class="body acc"><div class="nset"><div class="nit"><div class="ntx"><b>Notifications</b><small>Alerts on this phone</small></div>${sw(true, 'master')}</div></div>${none}
-      <h3>Your wrestlers</h3><div class="nset">${TYPES.filter(t => t[4] === 'w').map(row).join('')}</div>
-      <h3>Events and teams</h3><div class="nset">${TYPES.filter(t => t[4] !== 'w').map(row).join('')}</div>
-      <div class="mut" style="margin:12px 2px">Following is app-wide: follow someone once and alerts come from every event on My Events they’re entered in. Tap a name to leave them out of one alert.</div>
+    const chips = (k, items) => items.length ? `<div class="nwho">${items.map(([key, label, col]) => { const out = (P.skip[k] || []).includes(key); return `<button class="nch${out ? ' x' : ''}" data-nt="skip" data-k="${E(k)}" data-v="${E(key)}"${col && !out ? ` style="--c:${E(col)}"` : ''}>${E(label)}</button>`; }).join('')}</div>` : '';
+    const wItems = F.w.map(w => [w.key, w.name.split(' ')[0], w.color || '']), tItems = F.t.map(t => [t, t, '']);
+    const row = ([k, n, , , grp]) => `<div class="nit${P.types[k] ? '' : ' dim'}">${ico(k)}<div class="ntx"><b>${E(n)}</b>${P.types[k] ? (grp === 'w' ? chips(k, wItems) : grp === 't' ? chips(k, tItems) : '') : ''}</div>${sw(P.types[k], 'type', k)}</div>`;
+    const none = !F.w.length && !F.t.length ? `<div class="mut" style="margin:4px 2px 10px">Not following anyone yet</div>` : '';
+    return head('On') + `<main class="body acc nslk"><div class="nhero"><span class="nbell">${BELL.replace('width="18" height="18"', 'width="26" height="26"')}</span><div class="ntx"><b>Alerts</b></div>${sw(true, 'master')}</div>${none}
+      <h3 class="nh">Your wrestlers</h3><div class="nset">${TYPES.filter(t => t[4] === 'w').map(row).join('')}</div>
+      <h3 class="nh">Events and teams</h3><div class="nset">${TYPES.filter(t => t[4] !== 'w').map(row).join('')}</div>
       ${msg === 'fail' ? '<div class="ntw">Couldn’t save that. Check your connection.</div>' : ''}</main>`;
   }
   document.addEventListener('click', e => {

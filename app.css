@@ -529,3 +529,15 @@ html.brfull .brfsb{display:none}
 .evh.bnd .evb .tup{color:var(--t2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .evh.bnd .evb .tup .tn{font-style:normal;display:inline-block;width:2.7ch;margin:0 .1em 0 .2em;text-align:right}
 /* selected tab: blue underline like the filter strip (Neil, 2026-12-09) */ .tabs .tab{position:relative;padding-bottom:6px}.tabs .tab.on::after{content:"";position:absolute;left:14%;right:14%;bottom:0;height:2px;border-radius:1px;background:#3b82f6}
+/* Notifications, slicker draft (Neil, 2026-12-09: "Render an option to make this screen look a bit slicker") */
+.nslk .nhero{display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;border:1px solid #2b4170;background:linear-gradient(135deg,#132447 0%,#0f1a33 60%,#0d1528 100%);box-shadow:0 10px 24px #0006}
+.nslk .nbell{flex:none;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(59,130,246,.18);color:#93c5fd}
+.nslk .nhero .ntx{flex:1}.nslk .nhero .ntx b{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;text-transform:uppercase;font-size:22px;letter-spacing:.02em;color:#fff;display:block;line-height:1}.nslk .nhero .ntx small{font-size:12px;color:var(--t2)}
+.nslk h3.nh{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;font-size:14px;letter-spacing:.06em;color:var(--t2);margin:22px 4px 8px}
+.nslk .nset{border-radius:16px}
+.nslk .nit{padding:11px 14px;gap:12px;align-items:center}.nslk .nit .ntx b{font-size:15px}
+.nslk .nic{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#16213a;border:1px solid var(--border);color:#93c5fd}.nslk .nic svg{width:19px;height:19px}
+.nslk .nit.dim .nic{color:var(--t3)}.nslk .nit.dim .ntx b{color:var(--t2)}
+.nslk .nwho{margin-top:6px;gap:5px}.nslk .nch{--c:#93c5fd;padding:2px 9px;font-size:12px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.nslk .nch.x{--c:#64748b;text-decoration:line-through;opacity:.7}
+.nslk .nonb{flex:none;width:auto;margin:0;padding:9px 16px;font-size:14px}.nslk .ntm{margin:8px 4px 0;font-size:12.5px}

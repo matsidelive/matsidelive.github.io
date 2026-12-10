@@ -279,7 +279,7 @@ const ACC = (() => {
       ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div><h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home') {
-    return `<header class="top accph"><a class="hbk" href="#${back}" aria-label="Back">‹</a><b>${E(title.toUpperCase())}</b><span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
+    return `<header class="top accph"><a class="hbk hbt" href="#${back}"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>${E(title.toUpperCase())}</b></a><span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
   }
   // The ☰ menu on My Events (Neil, 2026-12-09: "i want all of these things put into a menu icon at the top right"): owner rows and the request count
   function menu() {

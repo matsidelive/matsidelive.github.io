@@ -541,3 +541,5 @@ html.brfull .brfsb{display:none}
 .nslk .nwho{margin-top:6px;gap:5px}.nslk .nch{--c:#93c5fd;padding:2px 9px;font-size:12px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
 .nslk .nch.x{--c:#64748b;text-decoration:line-through;opacity:.7}
 .nslk .nonb{flex:none;width:auto;margin:0;padding:9px 16px;font-size:14px}.nslk .ntm{margin:8px 4px 0;font-size:12.5px}
+
+/* back arrow and title one tap target, centered on one line (Neil, 2026-12-10) */ .accph .hbt{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--lblue);padding:8px 12px 8px 0;margin:-8px 0}.accph .hbt b{line-height:1}.accph .hbt .hbc{width:9px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.accph .hbt:active{opacity:.6}

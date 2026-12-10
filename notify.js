@@ -76,7 +76,7 @@ const NOTIFY = (() => {
   function followed() { try { const s = Store.get(); return { w: (s.fw || []).filter(w => !w.pending || true), t: s.ft || [] }; } catch (e) { return { w: [], t: [] }; } }
   function screen() {
     const F = followed(), w1 = (F.w[0]?.name || 'Harris').split(' ')[0], t1 = F.t[0] || 'South Davie';
-    const head = st => `<header class="top accph"><a class="hbk" href="#home" aria-label="Back">‹</a><b>NOTIFICATIONS</b><span>${E(st)}</span></header>`;
+    const head = st => `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>NOTIFICATIONS</b></a><span>${E(st)}</span></header>`;
     const IC = { // line icons, one per alert type (slicker screen, Neil, 2026-12-09)
       entered: '<path d="M9 4h6v3H9z"/><path d="M8 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="m9 14 2 2 4-4"/>',
       deck: '<path d="M7 3h10M7 21h10"/><path d="M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l2.4-2.3A4 4 0 0 0 16 6.5V3M8 21v-3.5a4 4 0 0 1 1.6-3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21"/>',

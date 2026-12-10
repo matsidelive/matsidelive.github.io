@@ -678,7 +678,7 @@ function alertsScreen() {
   if (nw.length) body += `<div class="alh"><h3>New</h3><button data-act="alertall">Mark all read</button></div><div class="al">${nw.map(it).join('')}</div>`;
   if (old.length) body += `<div class="alh"><h3>${nw.length ? 'Earlier' : 'Read'}</h3></div><div class="al">${old.map(it).join('')}</div>`;
   body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a><div class="mut" style="margin:12px 2px">Tap an alert to open its wrestler, bracket or team. Alerts you clear on your phone show as read here too.</div>`;
-  return `<header class="top accph"><a class="hbk" href="#home" aria-label="Back">‹</a><b>ALERTS</b><span>${nw.length ? nw.length + ' unread' : ''}</span></header><main class="body acc">${body}</main>`;
+  return `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' unread' : ''}</span></header><main class="body acc">${body}</main>`;
 }
 function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (r === 'alerts' || r === 'home') render(); }); }
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.alerts) alertsChanged(); });

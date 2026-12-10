@@ -194,12 +194,23 @@ const ACC = (() => {
     const [req, acc, people, qa] = await Promise.all(['/req', '/acc', '/people', '/qa'].map(p => db('GET', p).catch(() => null)));
     Object.assign(P, { req: req || {}, acc: acc || {}, people: people || {}, qa, at: Date.now() });
   }
+  // A request's alert leaves Notification Center once it's decided anywhere (Neil, 2026-12-09: Sam's alert still showed after approving him from People)
+  async function sweepReq() {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration?.(); if (!reg?.getNotifications) return;
+      for (const n of await reg.getNotifications()) { const m = /#people\/r\/([^/?#]+)/.exec(n.data?.url || ''); if (!m) continue; const u = decodeURIComponent(m[1]), a = P.acc[u], r = P.req[u];
+        if (a && (a.s === 'approved' || (a.at || 0) >= (r?.at || 0))) n.close(); }
+      window.syncBadge?.();
+    } catch (e) {}
+  }
+  let swAt = 0;
+  async function sweep() { if (!S.owner || Date.now() - swAt < 2e4) return; swAt = Date.now(); if (Date.now() - (P.at || 0) > 2e4) await pull().catch(() => {}); await sweepReq(); }
   const waiting = () => Object.entries(P.req).filter(([u, r]) => { const a = P.acc[u]; return a?.s !== 'approved' && !(a && (a.at || 0) >= (r.at || 0)); }).sort((x, y) => (x[1].at || 0) - (y[1].at || 0));
   const phoneOf = s => /iPhone/.test(s || '') ? 'iPhone' : /Android/.test(s || '') ? 'Android' : 'Phone';
   const nm = p => `${p.first || ''} ${p.last || ''}`.trim() || 'Someone';
   const ago = t => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
   const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
-  async function act(patch) { await db('PATCH', '/', patch); await pull(); rerender(); }
+  async function act(patch) { await db('PATCH', '/', patch); await pull(); swAt = 0; sweepReq(); rerender(); }
   const OWN = {
     approve: a => { const u = a.dataset.u, r = P.req[u] || {}; return act({ [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' } }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: phoneOf(r.ua), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
     decline: a => act({ [`acc/${a.dataset.u}`]: { s: 'declined', at: { '.sv': 'timestamp' } } }),
@@ -293,5 +304,5 @@ const ACC = (() => {
     await db('PATCH', `/log/${T.uid}`, out);
   }
   const write = (method, path, body) => me() ? db(method, path, body) : Promise.reject(new Error('not in')); // notify.js: this phone's own /push and /fol
-  return { on, init, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
+  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
 })();

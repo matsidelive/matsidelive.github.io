@@ -646,6 +646,7 @@ const ALERTS = (() => {
   const keep = 7 * 864e5;
   async function load() {
     try {
+      if (typeof ACC !== 'undefined' && ACC.owner) await ACC.sweep();
       const reg = await navigator.serviceWorker?.getRegistration?.(); const held = reg?.getNotifications ? await reg.getNotifications() : [];
       const c = await caches.open('msl-alerts'); const byId = {};
       for (const q of await c.keys()) { try { const r = await (await c.match(q)).json(); if (r && r.id) byId[r.id] = r; } catch (e) {} }

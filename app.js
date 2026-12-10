@@ -2081,22 +2081,39 @@ async function freshCheck() {
 window.addEventListener('resize', () => fitSets());
 
 // Swipe left or right on an event tab moves to the next or previous tab (Neil, 2026-12-09: "is there an opportunity to swipe left and right to change pages?").
-// Sideways scrollers (brackets, chip rows), sheets, two fingers and mostly-vertical drags are left alone.
+// The page under the header follows the finger (Neil, 2026-12-09: "you want to be able to see the screen move as you slide it"): past a quarter of the screen, or a quick flick, it slides off and the next tab slides in; otherwise it springs back.
+// Sideways scrollers (brackets, chip rows), sheets, two fingers and up-and-down drags are left alone.
 (() => {
-  let x0 = null, y0 = 0, t0 = 0;
-  const sideScroll = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const o = getComputedStyle(e).overflowX; if (o === 'auto' || o === 'scroll') return true; } } return false; };
+  let x0 = null, y0 = 0, t0 = 0, lock = null, el = null, dx = 0, j = -1;
+  const sideScroll = e0 => { for (let e = e0; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const o = getComputedStyle(e).overflowX; if (o === 'auto' || o === 'scroll') return true; } } return false; };
+  const W = () => window.innerWidth || 390;
+  const set = (x, ms) => { if (!el) return; el.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : 'none'; el.style.transform = x ? `translateX(${x}px)` : ''; el.style.opacity = x ? String(Math.max(0.55, 1 - Math.abs(x) / W() * 0.6)) : ''; };
   document.addEventListener('touchstart', e => {
-    x0 = null; if (e.touches.length !== 1 || sheetOpen || document.documentElement.classList.contains('brfull')) return;
+    x0 = null; lock = null; dx = 0; if (e.touches.length !== 1 || sheetOpen || document.documentElement.classList.contains('brfull')) return;
     const r = route(); if (r[0] !== 'e' || r.length !== 3 || !TABS.some(t => t[0] === r[2])) return;
-    if (e.target.closest?.('.brsc,.tabs,input,textarea,select') || sideScroll(e.target)) return;
+    if (e.target.closest?.('.brsc,.tabs,.top,input,textarea,select') || sideScroll(e.target)) return;
+    el = document.querySelector('.body'); if (!el) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
   }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - t0 > 700) return;
-    const r = route(), i = TABS.findIndex(k => k[0] === r[2]), j = i + (dx < 0 ? 1 : -1);
-    if (j < 0 || j >= TABS.length) return;
-    location.hash = `#e/${encodeURIComponent(r[1])}/${TABS[j][0]}`;
-  }, { passive: true });
-  document.addEventListener('touchcancel', () => { x0 = null; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (x0 == null || e.touches.length !== 1) return;
+    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+    if (!lock) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; lock = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y'; if (lock === 'y') { x0 = null; return; } }
+    if (e.cancelable) e.preventDefault();
+    const r = route(), i = TABS.findIndex(k => k[0] === r[2]); j = i + (mx < 0 ? 1 : -1);
+    dx = j < 0 || j >= TABS.length ? mx * 0.25 : mx; set(dx, 0);
+  }, { passive: false });
+  const end = () => {
+    if (x0 == null) return; x0 = null; if (lock !== 'x') return;
+    const v = Math.abs(dx) / Math.max(1, Date.now() - t0), go = j >= 0 && j < TABS.length && (Math.abs(dx) > W() * 0.25 || (Math.abs(dx) > 50 && v > 0.45));
+    if (!go) { set(0, 180); return; }
+    const dir = dx < 0 ? 1 : -1, r = route(); set(-dir * W(), 160);
+    setTimeout(() => {
+      location.hash = `#e/${encodeURIComponent(r[1])}/${TABS[j][0]}`;
+      requestAnimationFrame(() => { const n = document.querySelector('.body'); if (!n) return; el = n; set(dir * W() * 0.35, 0); n.style.opacity = '0.4'; requestAnimationFrame(() => requestAnimationFrame(() => set(0, 200))); });
+      setTimeout(() => document.querySelectorAll('.body').forEach(b => { b.style.transform = ''; b.style.opacity = ''; b.style.transition = ''; }), 600);
+    }, 150);
+  };
+  document.addEventListener('touchend', end, { passive: true });
+  document.addEventListener('touchcancel', () => { if (x0 != null && lock === 'x') set(0, 180); x0 = null; }, { passive: true });
 })();

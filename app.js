@@ -1,6 +1,15 @@
 var BOOTING = true;
 // start-up trace for the alert-flash test (Neil, 2026-12-09): what drew first and when, saved to /push/<uid>/diag; remove once settled
 var BOOTLOG = { v: (document.querySelector('script[src^="app.js"]')?.getAttribute('src') || '').split('v=')[1] || '', hash0: location.hash, t0: Math.round(performance.now()), nav: (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]?.type) || '', sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), draws: [] }; // nothing draws until the start-up alert check is done, so an alert's page never shows My Events first (Neil, 2026-12-09: "It shows the my events page briefly … kind of clunky")
+// Phone storage has a fixed limit; when full, saves fail silently and follows don't stick (Neil's iPhone, 2026-12-10: "Teams not allowing followed
+// selection to stay"). Drop caches of the retired nearby list and pace notes for events no longer in My Events, and retry a failed save once.
+function lsFree() { try {
+  for (const k of ['msl_days', 'msl_meta', 'msl_meta2']) localStorage.removeItem(k);
+  let ev = {}; try { ev = JSON.parse(localStorage.getItem('msl') || '{}').events || {}; } catch (e) {}
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_pace_') && !(k.slice(9) in ev)) localStorage.removeItem(k); }
+} catch (e) {} }
+try { let n = 0; const big = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), l = (localStorage.getItem(k) || '').length; n += l; if (l > 20000) big.push(k + ':' + l); } BOOTLOG.ls = n + ' ' + big.join(' '); } catch (e) {}
+lsFree();
 // app.js: MatSide Live screens. Reads Flo through flo.js; keeps only the phone's own picks in localStorage.
 'use strict';
 const $app = document.getElementById('app');
@@ -19,7 +28,7 @@ const Store = {
       for (const e of Object.values(s.events || {})) { for (const t of e.teams || []) if (!s.ft.includes(t)) s.ft.push(t); for (const w of e.wrestlers || []) if (!s.fw.some(x => x.key === w.key)) s.fw.push({ ...w, ...(w.pending ? { ev: Object.keys(s.events).find(k => s.events[k] === e) } : {}) }); }
       s.gf = 1; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} }
     s.fw = s.fw || []; s.ft = s.ft || []; return s; },
-  set(s) { this.ver++; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} try { NOTIFY.sync(); } catch (e) {} }, // the Mac keeps each phone's events and follows (notify.js)
+  set(s) { this.ver++; const j = JSON.stringify(s); try { localStorage.setItem('msl', j); } catch (e) { lsFree(); try { localStorage.setItem('msl', j); } catch (e2) { BOOTLOG.saveErr = String(e2).slice(0, 80); try { ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { saveErr: BOOTLOG.saveErr, ls: BOOTLOG.ls, errAt: Date.now() }); } catch (e3) {} } } try { NOTIFY.sync(); } catch (e) {} }, // the Mac keeps each phone's events and follows (notify.js)
   ev(id) { return this.get().events[id]; },
   // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
   saveEv(id, patch) { if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }

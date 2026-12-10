@@ -2078,3 +2078,24 @@ async function freshCheck() {
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();
 window.addEventListener('resize', () => fitSets());
+
+// Swipe left or right on an event tab moves to the next or previous tab (Neil, 2026-12-09: "is there an opportunity to swipe left and right to change pages?").
+// Sideways scrollers (brackets, chip rows), sheets, two fingers and mostly-vertical drags are left alone.
+(() => {
+  let x0 = null, y0 = 0, t0 = 0;
+  const sideScroll = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.scrollWidth > e.clientWidth + 2) { const o = getComputedStyle(e).overflowX; if (o === 'auto' || o === 'scroll') return true; } } return false; };
+  document.addEventListener('touchstart', e => {
+    x0 = null; if (e.touches.length !== 1 || sheetOpen || document.documentElement.classList.contains('brfull')) return;
+    const r = route(); if (r[0] !== 'e' || r.length !== 3 || !TABS.some(t => t[0] === r[2])) return;
+    if (e.target.closest?.('.brsc,.tabs,input,textarea,select') || sideScroll(e.target)) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - t0 > 700) return;
+    const r = route(), i = TABS.findIndex(k => k[0] === r[2]), j = i + (dx < 0 ? 1 : -1);
+    if (j < 0 || j >= TABS.length) return;
+    location.hash = `#e/${encodeURIComponent(r[1])}/${TABS[j][0]}`;
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { x0 = null; }, { passive: true });
+})();

@@ -144,7 +144,7 @@ const ACC = (() => {
     if (st === 'neterr') return page(`<div class="accc"><div class="acct">Can't reach MatSide</div><div class="mut accp">Check your signal, then try again.</div><button class="btn" data-acc="retry">Try again</button></div>`);
     if (st === 'ask') { // B1
       const r = S.req || {};
-      return page(`<div class="acct" style="text-align:left">Request access</div><div class="mut accp" style="text-align:left">MatSide Live is invite only. Tell Neil who you are.</div>
+      return page(`<div class="acct" style="text-align:left">Request access</div><div class="mut accp" style="text-align:left">MatSide Live is invite only.</div>
         <form data-acc="send" class="accf"><label>First name</label><input class="inp" id="af" autocomplete="given-name" autocapitalize="words" value="${E(r.first || '')}">
         <label>Last name</label><input class="inp" id="al" autocomplete="family-name" autocapitalize="words" value="${E(r.last || '')}">
         <label>Mobile number</label><input class="inp" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">

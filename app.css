@@ -678,3 +678,25 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 @media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 18px)}}
 /* title and date line 6 px lower inside the band, clear of iOS's status-bar blur (Neil's 12:27 screenshot, 2026-12-11: "the top of the title is blurring just a tad. Do not change the size of the box, just move the text down slightly"); band, logo and status row unchanged */
 @media (display-mode: standalone){.bnd .ett{transform:translateY(6px)}}
+
+/* Event tab, before the start: facts card (Neil, 2026-12-11) */
+.evf .evft{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.evf .evft b{font-size:16px;line-height:20px;color:var(--hi)}.evf .evft span{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evf .evfg{display:grid;grid-template-columns:repeat(3,1fr);margin:3px 0 3px}.evf .evfg div{display:flex;flex-direction:column;align-items:flex-start;padding-left:12px;border-left:1px solid var(--bd,#1f2a3d)}.evf .evfg div:first-child{padding-left:0;border-left:0}
+.evf .evfg b{font-size:24px;line-height:26px;font-weight:800;color:var(--hi)}.evf .evfg b.sm{font-size:17px}.evf .evfg span{font-size:11px;line-height:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.evf .evfa{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evf .evcl{display:flex;align-items:baseline;gap:8px}.evf .evcl i{font-style:normal;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.evf .evcd{font-size:17px;line-height:20px;font-weight:800;color:var(--hi);font-variant-numeric:tabular-nums}.evf .evcd small{font-size:13px;font-weight:700;color:var(--mut)}
+.evf .evft{height:20px;overflow:hidden}
+
+/* look D: clock, times and Map centered on the left; wrestlers, weights, brackets stacked on the right (Neil, 2026-12-11) */
+.evd{display:flex;padding:0;height:110px;box-sizing:border-box;overflow:hidden}
+.evd .evdl{flex:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 8px;border-right:1px solid #1f2a3d;min-width:0}
+.evd .evdl i{font-style:normal;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);line-height:14px}
+.evd .evcd{font-size:26px;line-height:32px;font-weight:800;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}
+.evd .evdl span{font-size:13px;line-height:17px;color:var(--mut);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.evd .evdr{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px}
+.evd .evdr div{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;line-height:24px;color:var(--mut)}.evd .evdr b{color:var(--hi);font-size:15px}
+.evd .evcd.dd{font-size:21px}
+/* right column: labels in one column, values left-aligned in the next, one size (Neil, 2026-12-11: "a little bit more aligned", values not right-aligned, "Pending" not "Not yet") */
+.evd .evdr{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:2px;align-content:center;align-items:baseline;padding:10px 16px}
+.evd .evdr span{font-size:13px;line-height:24px;color:var(--mut)}.evd .evdr b{font-size:15px;line-height:24px;color:var(--hi);text-align:left;white-space:nowrap}

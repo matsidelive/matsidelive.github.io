@@ -641,7 +641,7 @@ function fitTitle() {
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
-function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); after && after(); }
+function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1273,6 +1273,13 @@ function wrestlersStep(id, m) {
 }
 
 // 5/7/8 · Event tab
+function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths in the same size (Neil, 2026-12-11: "milliseconds needs to be the same font size … Just needs to go out a 10th")
+  let ms = Math.max(0, t - Date.now()); const d = Math.floor(ms / 864e5); ms -= d * 864e5;
+  const h = Math.floor(ms / 36e5), mi = Math.floor(ms / 6e4) % 60, se = Math.floor(ms / 1e3) % 60, z = (n, w = 2) => String(n).padStart(w, '0');
+  return `${d ? d + 'd ' : ''}${h}:${z(mi)}:${z(se)}.${Math.floor(ms % 1000 / 100)}`;
+}
+let EVCL = 0;
+function evClock() { if (EVCL) return; const tick = () => { const els = document.querySelectorAll('.evcd'); if (!els.length) { EVCL = 0; return; } els.forEach(el => { const x = cdText(+el.dataset.t); el.innerHTML = x; el.classList.toggle('dd', x.includes('d ')); }); EVCL = requestAnimationFrame(tick); }; EVCL = requestAnimationFrame(tick); }
 function eventTab(id, m) {
   const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
@@ -1320,8 +1327,15 @@ function eventTab(id, m) {
     const st = new Date(i.start), mins = Math.round((st - Date.now()) / 6e4);
     title = 'Event';
     meta = `${E(fmtDate(i.start, i.tz, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
-    body += `<div class="card"><div class="mut">Starts ${mins > 0 && mins < 48 * 60 ? 'in' : ''}</div><div class="big">${mins > 0 && mins < 120 ? mins + ' min' : mins > 0 && mins < 48 * 60 ? Math.round(mins / 60) + ' hr' : E(fmtTime(i.start, i.tz))}</div>
-      <div class="mut">${E(fmtDate(i.start, i.tz))} · ${E(fmtTime(i.start, i.tz))} · ${E(i.venue)}${i.line1 ? '<br>' + E(i.line1) + ', ' + E(i.city) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</div></div>`;
+    // before the start: event facts in the same space, not the countdown and date/venue the header already shows (Neil, 2026-12-11: "Without making the box any bigger, I think this card should hold pertinent information about the event")
+    const ppl = m.people || [], wts = new Set(m.bouts.length ? m.bouts.map(b => b.wt) : ppl.map(p => p.weightClass).filter(Boolean)).size;
+    const dv = [...new Set(ppl.map(p => p.division).filter(Boolean))];
+    const fct = [[ppl.length || '–', 'Wrestlers'], [wts || '–', 'Weights'], [m.divs.length ? 'Posted' : 'Pending', 'Brackets']];
+    // a running clock to the start, to the millisecond (Neil, 2026-12-11: "Put a countdown clock instead of the fixed five hours. Include milliseconds"); evClock() ticks it
+    // look D (Neil, 2026-12-11: "I like D, but center the text and timing on the left side of the card"; board Mockups/Event tab/Countdown card - 4 looks v2)
+    body += `<div class="card evf evd"><div class="evdl"><i>Starts in</i><b class="evcd" data-t="${st.getTime()}">${cdText(st.getTime())}</b>
+      <span>${E(fmtTime(i.start, i.tz))}${i.end ? ' – ' + E(fmtTime(i.end, i.tz)) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</span>${dv.length > 1 ? `<span>${E(dv.join(' · '))}</span>` : ''}</div>
+      <div class="evdr">${fct.map(([v, l]) => `<span>${l}</span><b>${E(v)}</b>`).join('')}</div></div>`;
     body += followCard();
   }
   const T = teamList(m);

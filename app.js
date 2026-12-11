@@ -1154,11 +1154,26 @@ async function doSearch(q) {
 
 // 2 · Confirm the event
 async function confirmScreen(id) {
-  draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
+  // while Flo is read (a new event through the Mac can take 20-30 s): the event's card from the search result straight away, Open dimmed until
+  // the reads are in (Open works as soon as the card has a name, Neil, 2026-12-11: "Draft the version you have"), a checklist that ticks each read with what came back, and the seconds so far (Neil, 2026-12-11: "Need to do something a little interactive here while it's thinking")
+  const pre = (SR.res || []).find(e => String(e.id) === String(id)), CF = { t0: Date.now() };
+  const wait = () => { if (route()[0] !== 'add' || route()[1] !== id || CF.done) return clearInterval(CF.tk);
+    const st = [['Event details', CF.ev && (CF.ev.venue || 'found')], ['Weights', CF.wts != null && (CF.wts ? `${CF.wts} weights` : 'none set up')], ['Teams', CF.tm != null && (CF.tm ? `${CF.tm} teams` : 'none posted')]];
+    const at = st.findIndex(x => !x[1]);
+    const chk = st.map(([l, d], i) => `<div class="lst${d ? ' ok' : i === at ? ' now' : ''}"><i>${d ? '✓' : ''}</i><b>${l}</b><span>${d ? E(d) : i === at ? 'reading…' : ''}</span></div>`).join('');
+    const t = CF.ev?.title || pre?.title, when = CF.ev?.start ? fmtDate(CF.ev.start, CF.ev.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : pre?.start ? fmtDate(pre.start, undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '', where = CF.ev?.venue || pre?.place || '';
+    const card = `<div class="card cfw"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
+      ${t ? `<div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(t)}</div>` : '<i class="sk b" style="display:block;width:80%;height:18px;margin:8px 0"></i>'}
+      ${when || where ? `<div class="mut">${E(when)}${when && where ? '<br>' : ''}${E(where)}</div>` : '<i class="sk c" style="display:block;width:60%;height:12px;margin:6px 0"></i>'}
+      ${t ? `<button class="btn" data-act="open" data-id="${E(id)}">Open this event</button>` : '<button class="btn" disabled style="opacity:.4">Open this event</button>'}</div>`;
+    const secs = Math.floor((Date.now() - CF.t0) / 1000);
+    draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body: card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>` })); };
+  wait(); CF.tk = setInterval(wait, 1000);
   let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
-  try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id)]); }
-  catch (e) { return draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
-  if (route()[1] !== id) return;
+  try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id).then(x => { CF.ev = x; wait(); return x; }), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []).then(x => { CF.tm = x.length; wait(); return x; }), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id).then(x => { CF.wts = x.total || 0; wait(); return x; })]); }
+  catch (e) { CF.done = 1; clearInterval(CF.tk); if (route()[0] !== 'add') return; return draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
+  CF.done = 1; clearInterval(CF.tk);
+  if (route()[0] !== 'add' || route()[1] !== id) return; // Open may already have been tapped
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
   // Weight classes count even while Flo keeps them hidden before the event (Combat Christmas Classic: 35 set up, none posted 12 days out)
   const wn = ws.total || Math.max(0, ...divs.map(d => d.brackets.filter(b => FLO.isWeight(b.weight)).length));
@@ -1186,7 +1201,7 @@ function loadingCard(m) {
 function loadingScreen(id, m, page) {
   const sv = Store.ev(id) || {}, inf = m.info || sv;
   const sk = Array.from({ length: 4 }, () => `<div class="skc"><i class="sk a"></i><div><i class="sk b"></i><i class="sk c"></i><i class="sk b"></i></div><i class="sk a"></i></div>`).join('');
-  const tabsOn = ['event', 'now', 'bouts', 'brackets', 'scores'].includes(page) ? page : 'bouts';
+  const tabsOn = ['event', 'now', 'bouts', 'brackets', 'scores'].includes(page) ? page : 'event'; // events open on Event, so 'auto' loads under EVENT
   return shell({ ev: inf.title || 'Loading', title: { event: 'Event', now: 'Mats', bouts: 'Bouts', brackets: 'Brackets', scores: 'Scores' }[tabsOn], meta: `<b class="tks">LOADING</b> · from FloWrestling`, preInfo: inf, tabs: true, id, active: tabsOn, dimTabs: true, body: loadingCard(m) + sk });
 }
 // Event routes
@@ -1987,7 +2002,8 @@ document.addEventListener('click', async e => {
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '' }; return draw(addScreen());
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
-    case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
+    // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) { const pr = (SR.res || []).find(e => String(e.id) === String(eid)) || {}; mm.info = { id: eid, title: pr.title || 'Event ' + eid, start: pr.start, end: pr.end, venue: String(pr.place || '').split(', ')[0], city: String(pr.place || '').split(', ')[1] || '', state: '', tz: undefined }; } const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
     case 'pickteam': toggleT(id, v); return render();
     // Picking "No specific …" moves straight on to the next step (Neil, 2026-12-08: "Clicking no team to follow should progress the screen")
     case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam }); return f.noTeam ? render() : go(`e/${id}/wrestlers`); }

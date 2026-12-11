@@ -207,7 +207,10 @@ const FLO = (() => {
   async function brackets(id, list) { return pool(list, 6, b => bracket(id, b)); }
   // Through the Mac, the mat queue comes from Flo's own bout-schedule and mat-center feeds (format learned live, 2026-12-08),
   // turned into the activity shape the app already uses: {activity: {id, area: {name}, activityStatus, order, number, detail}}
-  const matLabel = v => { const t = typeof v === 'string' ? v : v && (v.name || v.title || v.label || v.displayName) || ''; return /mat|\d/i.test(t) ? String(t).replace(/^MAT/i, 'Mat') : ''; };
+  const matLabel = v => { const t = typeof v === 'string' ? v : v && (v.name || v.title || v.label || v.displayName) || ''; return /mat|\d/i.test(t) ? normMat(t) : ''; };
+  // Flo spells one event's mats several ways (Tri County MS, 2026-12-11: "Mat #1", "Mat#2", "Mat 3"); all show as Mat 1, Mat 2, Mat 3
+  function normMat(t) { return String(t).trim().replace(/^MAT/i, 'Mat').replace(/^Mat\s*#?\s*(\d+)$/i, 'Mat $1'); }
+  function normKeys(o) { return o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [normMat(k), v])) : o; }
   function matOf(x) { // the mat name wherever Flo put it on one queue entry
     for (const o of [x, x.detail || {}]) for (const k of ['area', 'areaName', 'mat', 'matName', 'matArea', 'eventArea']) { const t = matLabel(o[k]); if (t) return t; }
     return '';
@@ -232,7 +235,7 @@ const FLO = (() => {
     });
   }
   // when each bout went live on each mat, measured by the Mac all day (null when not reading through the Mac)
-  async function pace(id) { return viaMac ? fbGet(id, 'pace').catch(() => null) : null; }
+  async function pace(id) { if (!viaMac) return null; const p = await fbGet(id, 'pace').catch(() => null); return p && { ...p, starts: normKeys(p.starts), live: normKeys(p.live), past: normKeys(p.past) }; }
   async function schedule(id) { if (viaMac) return macSchedule(id); return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
   async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
   async function teamScores(id) {
@@ -259,5 +262,5 @@ const FLO = (() => {
   }
   // has the event's first bout gone on a mat or finished? The Mac marks it in /status/<id>/started (Neil, 2026-12-09: "Not live until first match starts")
   async function started(id) { return (await fbJSON(`/status/${id}/started`)) === true; }
-  return { started, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { normMat, started, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

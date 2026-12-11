@@ -114,7 +114,7 @@ function buildBouts(m) {
       const bye = (r.winType || '').toUpperCase() === 'BYE' || (r.state === 'completed' && (!top || !bot));
       all.push({ id: r.id, n: r.matchNumber, num: parseInt(r.matchNumber) || 0, bracketId: bid, div: br.div, wt: br.weight, x: r.x,
         done: r.state === 'completed', live: !!r.isLive, bye, top, bot, winType: r.winType, result: r.resultLabel,
-        winnerTo: r.winnerTo, loserTo: r.loserTo, winnerToTop: r.winnerToTop, loserToTop: r.loserToTop, place: r.place, placementLabel: r.placementLabel, round: normRound(r.roundName) || lab[r.id], mat: r.matName || '' });
+        winnerTo: r.winnerTo, loserTo: r.loserTo, winnerToTop: r.winnerToTop, loserToTop: r.loserToTop, place: r.place, placementLabel: r.placementLabel, round: normRound(r.roundName) || lab[r.id], mat: r.matName ? FLO.normMat(r.matName) : '' });
     }
   }
   if (REPLAY) applyReplay(m, all);
@@ -151,7 +151,7 @@ async function replaySchedule(m) { // fake mat queue: the next ready bouts, on t
     const live = i === 0, tick = `${b.num % 2}:${String((b.num * 7) % 60).padStart(2, '0')}`;
     return { activity: { id: b.id, area: { name: area }, activityStatus: ['live', 'on-deck', 'assigned'][i] || 'assigned', order: b.num, number: b.n, detail: { roundName: b.round, weightClassName: b.wt, bracketId: b.bracketId, liveState: live ? { periodNumber: 2, clocks: { main: { tick } } } : null, topEventParticipant: live ? { score: run(b.top) } : null, bottomEventParticipant: live ? { score: run(b.bot) } : null } } }; });
 }
-function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^(matName|mat|areaName|area)$/i.test(k)) { const t = typeof v === 'string' ? v : v && typeof v.name === 'string' ? v.name : ''; if (/mat|\d/i.test(t)) { mat = t; return; } } w(v); } })(d); return mat.replace(/^MAT/i, 'Mat'); }
+function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (/^(matName|mat|areaName|area)$/i.test(k)) { const t = typeof v === 'string' ? v : v && typeof v.name === 'string' ? v.name : ''; if (/mat|\d/i.test(t)) { mat = t; return; } } w(v); } })(d); return FLO.normMat(mat); }
 
 // Mat colors (Neil, 2026-12-08: "green and red … mat assignment colors. Green does not indicate win in the app"): Flo assigns each wrestler a color per bout
 // (green/red, or red/blue at some youth events); it comes in the live schedule and in the bout detail. Kept for the day once seen.

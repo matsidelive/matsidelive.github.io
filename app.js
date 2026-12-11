@@ -704,8 +704,8 @@ function alertsScreen() {
   const it = r => { const [lab, c] = alertTag(r), ev = alertEv(r); return `<button class="ai${S.has(r.id) ? '' : ' seen'}" data-act="alertgo" data-id="${E(r.id)}" data-v="${E(r.url)}"><span class="ic ${c}">${lab}</span><span class="tx"><b>${E(r.body).replace(/\n/g, '<br>')}</b><small>${E(ev)}${ev ? ' · ' : ''}${E(alertWhen(r.at))}</small></span><i class="ud"></i></button>`; };
   let body = '';
   if (!L.length) body = `<div class="card"><b>No alerts yet</b><div class="mut" style="margin-top:6px">Alerts for the wrestlers and teams you follow show up here, and stay for 7 days.</div></div>`;
-  if (nw.length) body += `<div class="alh"><h3>New</h3></div><div class="al">${nw.map(it).join('')}</div>`;
-  if (old.length) body += `<div class="alh"><h3>${nw.length ? 'Earlier' : 'Read'}</h3></div><div class="al">${old.map(it).join('')}</div>`;
+  // one list, newest first, unread marked with the dot (Neil, 2026-12-11: "the most current notifications need to be at top"; an older unread alert sat above the newer one)
+  if (L.length) body += `<div class="al">${[...L].sort((a, b) => b.at - a.at).map(it).join('')}</div>`;
   body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a><div class="mut" style="margin:12px 2px">Tap an alert to open its wrestler, bracket or team. Alerts you clear on your phone show as read here too.</div>`;
   return `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' new' : ''}</span></header><main class="body acc">${body}</main>`;
 }

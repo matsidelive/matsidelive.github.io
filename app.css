@@ -676,3 +676,5 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 /* back under iOS's blurred band below the status bar (Neil's 11:54 screenshot, 2026-12-11: title and logo top blurred at -4; band ends ~80 pt down): logo 24 px under
    the safe-area edge, 2 pt higher than at 11:47; the tab bar keeps the new lower spot */
 @media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 18px)}}
+/* title and date line 6 px lower inside the band, clear of iOS's status-bar blur (Neil's 12:27 screenshot, 2026-12-11: "the top of the title is blurring just a tad. Do not change the size of the box, just move the text down slightly"); band, logo and status row unchanged */
+@media (display-mode: standalone){.bnd .ett{transform:translateY(6px)}}

@@ -1321,7 +1321,7 @@ function wrList(id, m, ents, eq) {
   if (v === 'div') for (const l of groups.values()) l.sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || wn(a.wt) - wn(b.wt) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
   const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
   return order.map(g => { const l = groups.get(g), vis = l.filter(e => !eq || (e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase()).includes(eq)).length;
-    const head = v === 'team' ? `${E(schoolName(g))} <em>${E(teamCode(m, g))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
+    const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
     // a team heading carries its own ☆, so a team can be followed right here
     return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>${l.length}</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
 }

@@ -1093,7 +1093,7 @@ function addScreen() {
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
     ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type a tournament name (all or part of it), a venue, a town or an address, or paste the event’s Flo link or number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
-  return shell({ title: 'Add an event', meta: 'Step 1 of 3 · find your tournament', back: ['home', 'My Events'], body });
+  return shell({ title: 'Add an event', meta: 'Find your tournament', back: ['home', 'My Events'], body });
 }
 // What someone types, turned into Flo searches (Neil, 2026-12-08: "Location, address, flow number, tournament name, and part or
 // whole should all return reasonable results"). Flo matches names, partial words, towns and venues, so an address is cut down to its
@@ -1154,10 +1154,10 @@ async function doSearch(q) {
 
 // 2 · Confirm the event
 async function confirmScreen(id) {
-  draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
+  draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body: '<div class="load">Reading the event from FloWrestling…</div>' }));
   let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
   try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id)]); }
-  catch (e) { return draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
+  catch (e) { return draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
   if (route()[1] !== id) return;
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
   // Weight classes count even while Flo keeps them hidden before the event (Combat Christmas Classic: 35 set up, none posted 12 days out)
@@ -1174,7 +1174,7 @@ async function confirmScreen(id) {
     ${warn ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">${warn}</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
-  draw(shell({ title: 'Add an event', meta: 'Step 1 of 3 · confirm', back: ['add', 'Search results'], body }));
+  draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body }));
 }
 
 // Loading an event (Neil, 2026-12-08: "This loading screen is poor"): the same tournament header as every event screen, from what the
@@ -1203,7 +1203,7 @@ async function eventRoute(id, page, rest, isSoft) {
     return;
   }
   FROMALERT = false; startPolling(id);
-  if (page === 'auto') { const f = Store.ev(id); page = !f.setupDone ? 'teams' : 'event'; /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
+  if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
   const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
@@ -1569,7 +1569,7 @@ function boutsTab(id, m) {
   const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;
   fetchColors(m, done.slice(0, capD)); // finished bouts on screen without a color yet (replay too, so it looks like a real event; Neil, 2026-12-08: "formatting should match mats page")
   let body = fb;
-  if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/teams">Pick who to follow</a></div>`;
+  if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
   else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b><div class="mut" style="margin-top:4px">Bouts appear here as soon as FloWrestling publishes the brackets.</div></div>`;
   else {
     if (!evOver(m)) body += `<div class="bsh"><b>Coming up</b><span>${cards.length} bout${cards.length === 1 ? '' : 's'} · soonest first</span></div>`
@@ -1603,7 +1603,7 @@ function nextTab(id, m) {
   items.sort((a, b) => rank(a.e) - rank(b.e) || (followsW(id, b.k) - followsW(id, a.k)) || a.b.num - b.b.num); // soonest projected time first
   const status = it => it.p ? `<span class="pill${slot(m, it.p.mat, it.p.i) === 0 ? ' live' : ''}">${lineLabel(m, it.p.mat, it.p.i)}</span>` : '<span class="pill grey">Waiting</span>';
   let body = '';
-  if (!keys.size) body = `<div class="card">Follow a team or wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/wrestlers">Pick who to follow</a></div>`;
+  if (!keys.size) body = `<div class="card">Follow a team or wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
   else if (!items.length) body = `<div class="card">Nobody you follow has a bout waiting.${m.bouts.length ? '' : ' Brackets are not posted yet.'}</div>`;
   const star = items.filter(it => followsW(id, it.k));
   const feat = star[0] || items[0];
@@ -1975,7 +1975,8 @@ document.addEventListener('click', async e => {
       return draw(addScreen()); }
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '' }; return draw(addScreen());
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
-    case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers, setupDone: true } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
+    // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
     case 'pickteam': toggleT(id, v); return render();
     // Picking "No specific …" moves straight on to the next step (Neil, 2026-12-08: "Clicking no team to follow should progress the screen")
     case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam }); return f.noTeam ? render() : go(`e/${id}/wrestlers`); }

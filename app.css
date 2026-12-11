@@ -700,3 +700,50 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 /* right column: labels in one column, values left-aligned in the next, one size (Neil, 2026-12-11: "a little bit more aligned", values not right-aligned, "Pending" not "Not yet") */
 .evd .evdr{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:2px;align-content:center;align-items:baseline;padding:10px 16px}
 .evd .evdr span{font-size:13px;line-height:24px;color:var(--mut)}.evd .evdr b{font-size:15px;line-height:24px;color:var(--hi);text-align:left;white-space:nowrap}
+
+/* Wrestler list sort (Neil, 2026-12-11) */
+.wsrt{display:flex;gap:0;margin:10px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}.wsrt button{flex:1;height:32px;background:none;border:0;border-left:1px solid var(--line);color:var(--mut);font-size:13px;font-weight:700}.wsrt button:first-child{border-left:0}.wsrt button.on{background:rgba(59,130,246,.14);color:var(--lblue);box-shadow:inset 0 -2px 0 #3b82f6}
+.wrl .wgh{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:baseline;padding:7px 12px;background:#0f1a2e;border-top:1px solid var(--line);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}.wrl .wgh:first-child{border-top:0}.wrl .wgh b{color:var(--hi);font-size:13px}.wrl .wgh em{font-style:normal;color:var(--mut);margin-left:4px}
+.wrr .wc,.wrr .ww{font-style:normal;flex:none;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mut);text-align:left}.wrr .wc{width:48px;margin-left:auto}.wrr .ww{width:34px}.wrr .wc+.ww{margin-left:6px}.wrr b+.ww{margin-left:auto}.wrr .fs{margin-left:10px}
+.evd a.evwt{color:var(--hi);text-decoration:none}
+/* Group by row (Neil, 2026-12-11) */
+.wsrt{align-items:center}.wsrt i{font-style:normal;flex:none;padding:0 8px 0 10px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap}.wsrt i+button{border-left:1px solid var(--line)!important}
+.wrl .wgh{align-items:center}.wrl .wgh>span{margin-left:auto}.wrl .wgh .wgs{flex:none;width:28px;margin:-6px -6px -6px 10px;background:none;border:0;color:#475569;font-size:15px;font-weight:800}.wrl .wgh.on .wgs,.wrl .wgh.on b{color:var(--lblue)}
+/* collapsed groups (Neil, 2026-12-11) */
+.wrl .wrr.gc{display:none}.wrl.q .wrr.gc:not([hidden]){display:flex}
+.wrl .wgh{cursor:pointer}.wrl .wgh .wgc{font-style:normal;flex:none;width:14px;margin-right:6px;color:var(--lblue);font-size:11px;transition:transform .15s}.wrl .wgh.op .wgc,.wrl.q .wgh .wgc{transform:rotate(90deg)}
+.wrl .wgh{position:static}.wrl .wgh.op{position:sticky}
+.wrl .wgh .wgc{font-size:15px;width:16px;line-height:1;text-align:center}
+.wrl .wgh .wgc{width:7px;height:7px;margin:0 12px 0 2px;border:solid var(--lblue);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.wrl .wgh.op .wgc,.wrl.q .wgh .wgc{transform:rotate(45deg) translate(-2px,-2px)}
+/* count right after the group title (Neil, 2026-12-11: "put the total closer to the collapsed title header") */ .wrl .wgh{justify-content:flex-start}.wrl .wgh>span{margin-left:10px;font-size:12px;color:var(--mut);letter-spacing:0}.wrl .wgh .wgs{margin-left:auto}
+/* rows indented under their group heading, names in line with the title (Neil, 2026-12-11: "sub items should be indented some from the header") */ .wrl .wrr[data-g]{padding-left:35px}
+.fsh.fix{cursor:default}
+/* Group by row in the filter strip's style: slanted, condensed italic capitals, selected in blue with an underline (Neil, 2026-12-11: "Style the group by row similar to the filter buttons") */
+.wsrt{height:30px;margin:10px 2px 0;border:1px solid var(--line);border-radius:0;background:#0d1528;transform:skewX(-12deg);overflow:hidden}
+.wsrt em,.wsrt button i{display:inline-block;transform:skewX(12deg);font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;font-size:13px;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.wsrt em{flex:none;padding:0 10px 0 12px;color:var(--mut);font-weight:700}
+.wsrt button{height:100%;background:transparent!important;color:#c3cbd7;border-left:1px solid var(--line);box-shadow:none}.wsrt em+button{border-left:1px solid var(--line)}
+.wsrt button.on{color:#3ea0ff;box-shadow:inset 0 -3px 0 #2f8af5}
+.wsrt button.na{opacity:.35;pointer-events:none}
+/* My Events count capsule (Neil, 2026-12-11 concept) */
+.hmb .ebd:has(.hcnt){height:96px}
+.hmb .ebd:has(.hcnt) .evn{font-size:30px!important;height:36px}
+.hcnt{display:inline-flex;align-self:center;align-items:center;margin-top:7px;height:26px;padding:0 14px;border:1px solid rgba(148,163,184,.35);border-radius:14px;background:rgba(15,23,42,.55)}
+.hcnt a{display:flex;align-items:baseline;gap:6px;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1;text-decoration:none;cursor:pointer}
+.hcnt a b{font-size:19px;font-weight:800;letter-spacing:0;color:#f97316}
+.hcnt a.live b{color:#facc15}
+.hcnt i{width:1px;height:14px;margin:0 12px;background:rgba(148,163,184,.45)}
+/* code and weight centered under TEAM and WEIGHT (alignW sets --tc, --wc) */
+.wrl.al .wrr{position:relative;min-height:46px}
+.wrl.al .wrr .wc,.wrl.al .wrr .ww{position:absolute;top:50%;left:var(--tc);width:auto!important;margin:0!important;transform:translate(-50%,-50%);text-align:center;white-space:nowrap}
+.wrl.al .wrr .ww{left:var(--wc)}
+.wrl.al .wrr b{max-width:calc(var(--tc) - 46px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrl.al .wrr:not(:has(.wc)) b{max-width:calc(var(--wc) - 40px)}
+.wrl.al .wrr .fs,.wrl.al .wrr .wst{margin-left:auto}
+.wrl.al .wgh .wgs{margin-left:auto}
+/* ☆ first in each row, as in the Wrestler filter sheet; TEAM and WEIGHT last in Group by so names get the room (draft) */
+.wrl.al .wrr .fs{margin-left:0!important;order:0;flex:none;width:22px;text-align:center}
+.wrl.al .wrr b{max-width:calc(var(--tc) - 74px)}
+.wrl.al .wrr:not(:has(.wc)) b{max-width:calc(var(--wc) - 68px)}
+.wrl.al .wrr[data-g]{padding-left:30px}
+/* shorter rows (Neil, 2026-12-11: "the vertical height of the rows are a little tall. could be half the height") */ .folw .wrl .wrr,.wrl.al .wrr{min-height:30px;padding-top:3px;padding-bottom:3px}.folw .wrl .wgh{min-height:30px;padding-top:3px;padding-bottom:3px}.wrl.al .wrr .fs{margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}

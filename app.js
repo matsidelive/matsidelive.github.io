@@ -514,6 +514,7 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   bouts: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
   brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
+let HOMECNT = [];
 function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
@@ -557,7 +558,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
   if (logo === 'home') { const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
-    return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div></div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
+    return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div>${HOMECNT.length ? `<div class="hcnt">${HOMECNT.map(([k, n, l]) => `<a class="${k}" data-act="hsec" data-v="${k}"><b>${n}</b>${l}</a>`).join('<i></i>')}</div>` : ''}</div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
   if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
@@ -641,7 +642,7 @@ function fitTitle() {
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
-function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
+function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -776,10 +777,12 @@ function home() {
   INBOX.load().then(ch => { if (ch && route()[0] === 'home') render(); }); // events others sent me (checked at most every 30 s)
   if (INBOX.list.length) body = INBOX.bar() + body;
   if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
-  if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
-  if (grp.today.length) body += `<h3>Today</h3>` + grp.today.map(e => card(e)).join('');
-  if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
-  if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
+  // count capsule under the date in the band (Neil, 2026-12-11 concept: "2 TODAY | 3 UPCOMING"); a segment shows only when it has events, and taps to its section
+  HOMECNT = [['live', grp.live.length, 'Live'], ['today', grp.today.length, 'Today'], ['soon', grp.soon.length, 'Upcoming']].filter(x => x[1]);
+  if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + grp.live.map(e => card(e, true)).join('');
+  if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + grp.today.map(e => card(e)).join('');
+  if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
+  if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;
   // Share MatSide Live, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
@@ -1294,7 +1297,33 @@ function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths 
   return `${d ? d + 'd ' : ''}${h}:${z(mi)}:${z(se)}.${Math.floor(ms % 1000 / 100)}`;
 }
 let EVCL = 0;
+// school code centered under TEAM and weight under WEIGHT in the Group by row, measured from the row itself (Neil, 2026-12-11: "get the school and the weight to line up properly under the filter header")
+function alignW() { const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'); if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-v="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.classList.add('al'); }
+addEventListener('resize', () => alignW());
 function evClock() { if (EVCL) return; const tick = () => { const els = document.querySelectorAll('.evcd'); if (!els.length) { EVCL = 0; return; } els.forEach(el => { const x = cdText(+el.dataset.t); el.innerHTML = x; el.classList.toggle('dd', x.includes('d ')); }); EVCL = requestAnimationFrame(tick); }; EVCL = requestAnimationFrame(tick); }
+// Wrestler list on the Event tab: sort by Name, Weight or Team; Weight and Team group the list under a heading with a count
+// (Neil, 2026-12-11: "a little bit more structured drop down that lets you sort by weight class, name, etc.")
+// one Group by control for every view, the search box above it for all of them (Neil, 2026-12-11: "combine them all and just do a group by team weight division and keep the search bar to top")
+// Division stays in the row but greyed out when the event has one division (Neil, 2026-12-11: "wanna have it there but grade out. There are tournaments coming up with multiple divisions")
+function nDivs(m) { return new Set(entrants(m).map(e => e.div).filter(Boolean)).size; }
+function wsortBar(m) { const one = nDivs(m) < 2, v = one && m.ui.wsort === 'div' ? 'name' : (m.ui.wsort || 'name'); return `<div class="wsrt"><em>Group by</em>${[['name', 'None'], ['div', 'Division'], ['team', 'Team'], ['wt', 'Weight']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}${k === 'div' && one ? ' na' : ''}"${k === 'div' && one ? ' disabled' : ` data-act="wsort" data-v="${k}"`}><i>${l}</i></button>`).join('')}</div>`; }
+function wrList(id, m, ents, eq) {
+  const v = m.ui.wsort === 'div' && nDivs(m) < 2 ? 'name' : (m.ui.wsort || 'name'), wn = w => { const n = parseFloat(w); return isNaN(n) ? 1e9 : n; };
+  // groups start collapsed; a heading opens its group (Neil, 2026-12-11: "When you click group by that it has sub-grouping that are collapsed"); a search shows every match
+  const opened = g => (m.ui.wopen?.[v] || []).includes(g);
+  const row = (e, g) => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase();
+    const c1 = v === 'team' ? '' : `<i class="wc">${E((e.code || '').toUpperCase())}</i>`, c2 = v === 'wt' ? '' : `<i class="ww">${E(e.wt || '')}</i>`;
+    return `<button class="wrr${on ? ' on' : ''}${g != null && !opened(g) ? ' gc' : ''}" data-act="followw" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c1}${c2}</button>`; };
+  if (v === 'name') return ents.map(e => row(e)).join('');
+  const key = e => v === 'wt' ? String(e.wt || '–') : v === 'div' ? (e.div || '–') : (e.team || '–'), groups = new Map();
+  for (const e of ents) { const g = key(e); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); }
+  if (v === 'div') for (const l of groups.values()) l.sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || wn(a.wt) - wn(b.wt) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
+  const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
+  return order.map(g => { const l = groups.get(g), vis = l.filter(e => !eq || (e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase()).includes(eq)).length;
+    const head = v === 'team' ? `${E(schoolName(g))} <em>${E(teamCode(m, g))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
+    // a team heading carries its own ☆, so a team can be followed right here
+    return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>${l.length}</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
+}
 function eventTab(id, m) {
   const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
@@ -1350,7 +1379,7 @@ function eventTab(id, m) {
     // look D (Neil, 2026-12-11: "I like D, but center the text and timing on the left side of the card"; board Mockups/Event tab/Countdown card - 4 looks v2)
     body += `<div class="card evf evd"><div class="evdl"><i>Starts in</i><b class="evcd" data-t="${st.getTime()}">${cdText(st.getTime())}</b>
       <span>${E(fmtTime(i.start, i.tz))}${i.end ? ' – ' + E(fmtTime(i.end, i.tz)) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</span>${dv.length > 1 ? `<span>${E(dv.join(' · '))}</span>` : ''}</div>
-      <div class="evdr">${fct.map(([v, l]) => `<span>${l}</span><b>${E(v)}</b>`).join('')}</div></div>`;
+      <div class="evdr">${fct.map(([v, l]) => l === 'Weights' && wts ? `<span>${l}</span><b><a class="evwt" data-act="wbywt">${E(v)} ›</a></b>` : `<span>${l}</span><b>${E(v)}</b>`).join('')}</div></div>`;
     body += followCard();
   }
   const T = teamList(m);
@@ -1359,11 +1388,14 @@ function eventTab(id, m) {
   const fTeams = f.teams.map(t => schoolName(t)), fWres = f.wrestlers.map(w => w.name);
   const fN = n => `<em class="fcnt">★ ${n}</em>`; // collapsed: a star and how many are followed (Neil, 2026-12-10)
   const tSum = !T.length ? 'None posted yet' : `${T.length} teams`;
-  body += `<div class="fset folw${m.ui.folT ? ' on' : ''}"><button class="fsh" data-act="folt"><b>Teams</b><span>${fTeams.length ? fN(fTeams.length) : E(tSum)}</span><i>▾</i></button>${m.ui.folT ? `<div class="folb">${T.length ? `<div class="mut" style="margin:0 2px 8px">Tap ☆ to follow a team</div><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut">No teams are posted on FloWrestling yet. They appear here as soon as the event lists them.</div>'}</div>` : ''}</div>`;
+  // no Teams dropdown once wrestlers are entered: teams are followed from their heading in Group by Team (Neil, 2026-12-11: "I don't think we need teams, just have the grid below and have it open by default")
+  const tHtml = `<div class="fset folw${m.ui.folT ? ' on' : ''}"><button class="fsh" data-act="folt"><b>Teams</b><span>${fTeams.length ? fN(fTeams.length) : E(tSum)}</span><i>▾</i></button>${m.ui.folT ? `<div class="folb">${T.length ? `<div class="mut" style="margin:0 2px 8px">Tap ☆ to follow a team</div><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut">No teams are posted on FloWrestling yet. They appear here as soon as the event lists them.</div>'}</div>` : ''}</div>`;
   const ents = (() => { const seen = new Set(); return entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; }).sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' })); })();
+  if (!ents.length) body += tHtml;
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;
+  const wOpen = true; // always open, no collapse (Neil, 2026-12-11: "Don't give the option to collapse this menu. It's fixed as it's the primary data on the page")
   const eq = (m.ui.ewq || '').trim().toLowerCase();
-  body += `<div class="fset folw${m.ui.folW ? ' on' : ''}"><button class="fsh" data-act="folw"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span><i>▾</i></button>${m.ui.folW ? `<div class="folb">${ents.length ? `<input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off"><div class="wrl">${ents.map(e => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase(); return `<button class="wrr${on ? ' on' : ''}" data-act="followw" data-v="${E(e.key)}" data-k="${E(k)}"${eq && !k.includes(eq) ? ' hidden' : ''}><b>${E(e.lf)}</b><span>${E((e.code || '').toUpperCase())}${e.wt ? ' · ' + E(e.wt) : ''}</span><s class="fs">${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}<a class="fbtn" href="#e/${id}/wrestlers">${ents.length ? 'More ways to find (by team, by weight)' : 'Add a wrestler by name'}</a></div>` : ''}</div>`;
+  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}<div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/wrestlers">Add a wrestler by name</a>`}</div>` : ''}</div>`;
   body += `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
   return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
@@ -1396,8 +1428,9 @@ function filterBar(id, m, tab) {
   const use = FUSE[tab] || '';
   // the strip under the header's status row (Neil, 2026-12-09: "bring the filter bar up to the second row", "we going with blue"): condensed italic capitals, a count when a filter has more than one pick
   const ch = (l, on, act, k, v = '', n = 0) => `<button class="fc${on ? ' on' : ''}${k && !use.includes(k) ? ' na' : ''}" data-act="${act}" data-v="${E(v)}"><i>${l}${n > 1 ? `<em>${n}</em>` : ''}</i></button>`;
+  // Div always in the strip, greyed out at one-division events (Neil, 2026-12-11: "We should add a divisions filter button"); boys/girls stay part of the division name (HS B, MS G), no separate filter
   const multi = divsOf(m).length > 1;
-  const chips = `<div class="fchips one">${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team', u.fTeam?.length)}${multi ? ch('Div', !!u.fDiv, 'nowfilter', 'div', 'div', u.fDiv?.length) : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt', u.fWt?.length)}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat', u.fMat?.length)}</div>`;
+  const chips = `<div class="fchips one">${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team', u.fTeam?.length)}${multi ? ch('Div', !!u.fDiv, 'nowfilter', 'div', 'div', u.fDiv?.length) : `<button class="fc na" disabled><i>Div</i></button>`}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt', u.fWt?.length)}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat', u.fMat?.length)}</div>`;
   const set = [];
   if (u.nowMode === 'following') { if (!u.fFol) set.push(['★ Following', 'fol:*', 'fol']); /* everyone followed: one ★ Following chip now that the strip is usually closed (Neil, 2026-12-11: "I have a filter set of 'following', and it is not showing as a set condition") */ if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } } // everyone followed: the lit ★ Following chip says it, no "All followed" chip (Neil, 2026-12-09: "still don't like the all followed button")
   for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k, 'wr']);
@@ -2030,7 +2063,11 @@ document.addEventListener('click', async e => {
     case 'fopen': if (!a.closest('.evb .hflt.na')) { document.documentElement.classList.toggle('fopen'); FOY = window.scrollY; } return; // the strip slides out from behind the status row (Neil, 2026-12-11)
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
     case 'folt': m.ui.folT = !m.ui.folT; return soft();
-    case 'folw': m.ui.folW = !m.ui.folW; return soft();
+    case 'folw': m.ui.folW = m.ui.folW === false; return soft();
+    case 'hsec': { const h = document.getElementById('sec-' + v); if (h) window.scrollTo({ top: h.getBoundingClientRect().top + scrollY - document.querySelector('.top').offsetHeight - 6, behavior: 'smooth' }); return; }
+    case 'wsort': m.ui.wsort = v; return soft();
+    case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }
+    case 'wbywt': m.ui.folW = true; m.ui.wsort = 'wt'; soft(); setTimeout(() => document.querySelector('.folw .wsrt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
     case 'rmf': { const u = m.ui, [t, ...r] = v.split(':'), x = r.join(':');
       if (t === 'fol') { if (x === '*' || !u.fFol) { u.fFol = null; u.nowMode = 'all'; } else { u.fFol = u.fFol.filter(y => y !== x); if (!u.fFol.length) { u.fFol = null; u.nowMode = 'all'; } } }
       else if (t === 'wr') { u.fWr = (u.fWr || []).filter(y => y !== x); if (!u.fWr.length) u.fWr = null; }
@@ -2096,7 +2133,7 @@ document.addEventListener('input', e => {
     document.querySelectorAll('.teams:not(.mine) [data-act=pickteam]').forEach(b => { const on = !q || b.dataset.k.includes(q); b.hidden = !on; n += on; });
     const t = document.getElementById('tnone'); if (t) { t.hidden = n > 0; t.textContent = `No team matches “${e.target.value}”.`; } return;
   }
-  if (e.target.id === 'ewq') { const r = route(), m = model(r[1]); m.ui.ewq = e.target.value; const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.folw .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
+  if (e.target.id === 'ewq') { const r = route(), m = model(r[1]); m.ui.ewq = e.target.value; const q = e.target.value.trim().toLowerCase(); document.querySelector('.folw .wrl')?.classList.toggle('q', !!q); document.querySelectorAll('.folw .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); document.querySelectorAll('.folw .wgh').forEach(h => { h.hidden = ![...document.querySelectorAll('.folw .wrr')].some(b => !b.hidden && b.dataset.g === h.dataset.g); }); return; }
   if (e.target.id === 'mwq') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.wrl .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
   if (e.target.id === 'wq') { const r = route(), m = model(r[1]); m.ui.q = e.target.value; const pos = e.target.selectionStart; draw(wrestlersStep(r[1], m)); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }

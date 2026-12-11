@@ -665,3 +665,7 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 .evh.bnd .fchips.one.fstrip .fc{height:28px;flex-shrink:1}
 #boot{z-index:10000;transition:opacity .3s ease}#boot.out{opacity:0;pointer-events:none} /* launch splash overlay (Neil, 2026-12-11) */
 @media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 20px)}} /* less space over the header (Neil, 2026-12-11: "note the amount of space on the top of the header"): logo 26 px under the status bar again, the Dec 9 spot that was clear of the blurred band; was 38 */
+/* less room at the top and bottom (Neil, 2026-12-11: "there is still extra room at the bottom and at the top of the screen"): logo 16 px under the status bar (was 26;
+   14 looked blurry on Dec 9); tab labels sit just above the home indicator like iPhone's own tab bars (was the indicator space + 10 px) */
+@media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}}
+.tabs{padding-bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 6px))}

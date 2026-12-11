@@ -1663,7 +1663,6 @@ function boutsTab(id, m) {
     if (!evOver(m)) body += `<div class="bsh"><b>Coming up</b><span>${cards.length} bout${cards.length === 1 ? '' : 's'} · soonest first</span></div>`
       + (cards.length ? `<div class="blist">${cards.slice(0, capU).map(c => c.h).join('')}${cards.length > capU ? `<button class="bmore" data-act="bmore" data-v="bUpAll">Show all ${cards.length} ›</button>` : ''}</div>` : `<div class="card mut">Nothing still to wrestle${nf ? ' for this filter' : ''}.</div>`);
     if (done.length) body += `<div class="bsh"><b>Done${mode === 'following' && isLiveDay(m) && !evOver(m) ? ' today' : ''}</b><span>${wl}${done.length} bout${done.length === 1 ? '' : 's'} · latest first</span></div><div class="blist">${done.slice(0, capD).map(b => bcard(id, m, b, pos, mode)).join('')}${done.length > capD ? `<button class="bmore" data-act="bmore" data-v="bDoneAll">Show all ${done.length} ›</button>` : ''}</div>`;
-    const anyEta = cards.some(c => !c.b.done); if (anyEta) body += `<div class="mut" style="margin:10px 4px 0">Times are estimates from each mat’s pace today. Results and mats come from FloWrestling as they post.</div>`;
   }
   const live = isLiveDay(m) && m.sched.length && !evOver(m);
   return shell({ ev: m.info.title, title: 'Bouts', meta: `${live ? '<span class="ldot"></span><b class="lvt">LIVE</b> · ' : ''}updated ${m.schedAt ? ago(m.schedAt) : ago(m.loadedAt || Date.now())}${live ? ` · ${Object.keys(queue(m)).length} mat${Object.keys(queue(m)).length === 1 ? '' : 's'}` : ''}`, tabs: true, id, active: 'bouts', body });

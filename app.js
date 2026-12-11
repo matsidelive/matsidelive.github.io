@@ -532,6 +532,8 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
   if (inf) {
     const when = inf.start ? fmtDate(inf.start, inf.tz, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
     const where = [inf.venue, inf.city && inf.state ? `${inf.city}, ${inf.state}` : inf.city].filter(Boolean)[0] || '';
+    // the venue opens Google Maps (Neil, 2026-12-11: "does clicking on the location in the title open google maps?" → "yes")
+    const whereI = where ? `<a class="evmap" href="${E(gmap(inf))}" target="_blank" rel="noopener">${E(where)}</a>` : '';
     // Our logo sits top-left on every event screen and goes back to My events (Neil, 2026-12-08: "we need our logo incorporated across the top
     // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
     const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
@@ -540,7 +542,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
     // condensed capitals (one line when it fits, fitTitle), date | venue; the status line and Share sit on the row below
-    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E([when, where].filter(Boolean).join('  |  '))}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}</header><main class="body">${body}</main>${rp}${tb}`;
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}</header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
@@ -618,6 +620,8 @@ function render(isSoft) {
 // The band is one height for every event; only the name's size changes (Neil, 2026-12-09: "the tournament name will be the only variable in size"):
 // one line from 22 down to 17 px if it fits, else two lines from 20 px down until both fit the same box. Remembered per name and width.
 const TFIT = {};
+// Google Maps for everyone (opens the Google Maps app when installed, else the website; Neil, 2026-12-11), from whatever address the event has
+function gmap(i) { const q = [i.venue, i.line1, i.city, i.state, i.zip].filter(Boolean).join(', '); return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
 function fitTitle() {
   const t = $app.querySelector('.bnd .evn'), s = t?.firstElementChild; if (!s) return;
   const k = s.textContent + '|' + t.clientWidth;
@@ -1307,7 +1311,7 @@ function eventTab(id, m) {
     title = 'Event';
     meta = `${E(fmtDate(i.start, i.tz, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
     body += `<div class="card"><div class="mut">Starts ${mins > 0 && mins < 48 * 60 ? 'in' : ''}</div><div class="big">${mins > 0 && mins < 120 ? mins + ' min' : mins > 0 && mins < 48 * 60 ? Math.round(mins / 60) + ' hr' : E(fmtTime(i.start, i.tz))}</div>
-      <div class="mut">${E(fmtDate(i.start, i.tz))} · ${E(fmtTime(i.start, i.tz))} · ${E(i.venue)}${i.line1 ? '<br>' + E(i.line1) + ', ' + E(i.city) : ''}${i.line1 ? ` · <a href="https://maps.apple.com/?q=${encodeURIComponent(i.venue + ', ' + i.line1 + ', ' + i.city + ', ' + i.state)}" target="_blank" rel="noopener">Map</a>` : ''}</div></div>`;
+      <div class="mut">${E(fmtDate(i.start, i.tz))} · ${E(fmtTime(i.start, i.tz))} · ${E(i.venue)}${i.line1 ? '<br>' + E(i.line1) + ', ' + E(i.city) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</div></div>`;
     body += followCard();
   }
   const T = teamList(m);

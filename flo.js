@@ -226,7 +226,11 @@ const FLO = (() => {
   async function macSchedule(id) {
     const [q, mf] = await Promise.all([fbGet(id, 'sched').catch(() => null), fbGet(id, 'mats').catch(() => null)]);
     const where = matIndex(mf);
-    return ((q && q.matches) || []).map(x => {
+    // Flo's Mat Center feed and its bout schedule each run a few seconds ahead of the other (Tri County MS, 2026-12-11: #19 live on Mat Center while the
+    // schedule still said on deck); each bout takes whichever copy Flo updated last
+    const mc = {}; for (const mt of (mf && mf.mats) || []) for (const b of mt.bouts || []) if (b && b.ofpId) mc[b.ofpId] = { ...b, matName: b.matName || mt.matName };
+    const newer = x => { const y = mc[x.ofpId || x.id]; return y && (Date.parse(y.updatedAt) || 0) > (Date.parse(x.updatedAt) || 0) ? { ...x, activityStatus: y.activityStatus, updatedAt: y.updatedAt, detail: { ...(x.detail || {}), ...(y.detail || {}) } } : x; };
+    return ((q && q.matches) || []).map(newer).map(x => {
       const d = x.detail || {}, aid = x.ofpId || x.id;
       const area = matOf(x) || where[aid] || '';
       const ls = d.liveState || (x.activityStatus === 'live' || x.activityStatus === 'in-progress' ? { periodNumber: d.periodNumber || d.period || (d.currentPeriod && d.currentPeriod.number) || 1, clocks: d.clocks } : null);

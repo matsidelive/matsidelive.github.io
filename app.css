@@ -663,3 +663,4 @@ html.fopen .evh.bnd .evb .hflt:not(.na){width:34px;color:#3ea0ff}
 .evh.bnd .fchips.one.fstrip,html.fmid .evh.bnd .fchips.one.fstrip,html.fopen .evh.bnd .fchips.one.fstrip{margin-top:0;transform:skewX(-12deg);align-items:flex-end;border-top:0;border-bottom-width:0;box-shadow:none;transition:height .25s ease}
 html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 .evh.bnd .fchips.one.fstrip .fc{height:28px;flex-shrink:1}
+#boot{z-index:10000;transition:opacity .3s ease}#boot.out{opacity:0;pointer-events:none} /* launch splash overlay (Neil, 2026-12-11) */

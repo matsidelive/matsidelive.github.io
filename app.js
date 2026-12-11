@@ -758,12 +758,14 @@ function home() {
   SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
   const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
   const now = Date.now();
-  const grp = { live: [], soon: [], ended: [] };
+  const grp = { live: [], today: [], soon: [], ended: [] }, day = new Date().toDateString();
   // Live only once the event's first bout is on a mat or done (Neil, 2026-12-09: "Not live until first match starts"); until then it stays in Coming up
   for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5, m = M[e.id], st = m?.info && m.bouts ? evState(m) : null;
     if (st !== 'final' && now >= s - 2 * 36e5 && now <= en) homeStarted(e.id); // event day: ask the Mac whether a bout has started
     (now > en || st === 'final' ? grp.ended : st === 'live' || HSTART[e.id]?.v ? grp.live : grp.soon).push(e); }
   grp.soon.sort((a, b) => new Date(a.start) - new Date(b.start));
+  // today's events that haven't started sit apart from later ones (Neil, 2026-12-11: "Put today's tournament separately from upcoming")
+  grp.today = grp.soon.filter(e => new Date(e.start).toDateString() === day); grp.soon = grp.soon.filter(e => !grp.today.includes(e));
   // Every event card is the same compact size: one line each for name, date and place, and who is followed (Neil, 2026-12-07)
   const card = (e, live) => `<div class="${live ? 'nb' : 'card'} evc"><button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>
     <a href="#e/${e.id}/auto"><div class="t">${live ? '<span class="pill live">● Live</span> ' : ''}${E(e.title || 'Event ' + e.id)}</div>
@@ -775,6 +777,7 @@ function home() {
   if (INBOX.list.length) body = INBOX.bar() + body;
   if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
   if (grp.live.length) body += `<h3>Live now</h3>` + grp.live.map(e => card(e, true)).join('');
+  if (grp.today.length) body += `<h3>Today</h3>` + grp.today.map(e => card(e)).join('');
   if (grp.soon.length) body += `<h3>Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.ended.length) body += `<h3>Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
   body += `<a class="btn" href="#add">Add an event</a>`;

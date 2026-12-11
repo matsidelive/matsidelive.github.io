@@ -615,13 +615,16 @@ function render(isSoft) {
   else { if (BLOCKED && User.get()?.name) { gateShown = true; return draw(blockedScreen()); }
   if (needGate()) { gateShown = true; return draw(gateScreen()); } }
   gateShown = false;
-  const r = route();
+  const r = route(); if (r[0] !== 'alerts') ALSEEN = null;
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
   if (r[0] === 'notif') return draw(NOTIFY.screen());
   if (r[0] === 'sent' && r[1]) { INBOX.done(r[1]); location.replace('#' + (Store.get().events[r[1]] ? `e/${r[1]}/auto` : `add/${r[1]}`)); return; } // a sent event (Neil, 2026-12-09)
-  if (r[0] === 'alerts') return draw(alertsScreen()); // Alerts list (Neil, 2026-12-09)
+  if (r[0] === 'alerts') { // opening Alerts marks every alert read (Neil, 2026-12-11: "Unread notifications should be marked as read once the notification screen is opened"); this visit still lists them under New
+    ALSEEN = ALSEEN || new Set(); const fresh = ALERTS.list.filter(x => ALERTS.isNew(x.id)).map(x => x.id);
+    fresh.forEach(i => ALSEEN.add(i)); if (fresh.length) ALERTS.read(fresh);
+    return draw(alertsScreen()); }
   if (r[0] === 'ntest') return ntestScreen(); // hidden test: which alerts iOS still holds, which were closed or tapped, badge dot or number (Neil, 2026-12-09) // notifications (notify.js; Neil, 2026-12-09)
   if (r[0] === 'e') return eventRoute(r[1], r[2] || 'auto', r.slice(3), isSoft);
   draw(home());
@@ -695,15 +698,16 @@ const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], pl
 function alertTag(r) { const t = ATYPE[r.typ] || ['ALERT', 'br']; return r.typ === 'result' ? (/ won /.test(r.body) ? ['WON', 'rs'] : ['LOST', 'br']) : t; }
 function alertWhen(at) { const m = Math.round((Date.now() - at) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const d = new Date(at), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
 function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSide LIVE' : ''); }
+var ALSEEN = null; // alerts that were unread when this visit to Alerts began
 function alertsScreen() {
-  const L = ALERTS.list, nw = L.filter(r => ALERTS.isNew(r.id)), old = L.filter(r => !ALERTS.isNew(r.id));
-  const it = r => { const [lab, c] = alertTag(r), ev = alertEv(r); return `<button class="ai${ALERTS.isNew(r.id) ? '' : ' seen'}" data-act="alertgo" data-id="${E(r.id)}" data-v="${E(r.url)}"><span class="ic ${c}">${lab}</span><span class="tx"><b>${E(r.body).replace(/\n/g, '<br>')}</b><small>${E(ev)}${ev ? ' · ' : ''}${E(alertWhen(r.at))}</small></span><i class="ud"></i></button>`; };
+  const S = ALSEEN || new Set(), L = ALERTS.list, nw = L.filter(r => S.has(r.id)), old = L.filter(r => !S.has(r.id));
+  const it = r => { const [lab, c] = alertTag(r), ev = alertEv(r); return `<button class="ai${S.has(r.id) ? '' : ' seen'}" data-act="alertgo" data-id="${E(r.id)}" data-v="${E(r.url)}"><span class="ic ${c}">${lab}</span><span class="tx"><b>${E(r.body).replace(/\n/g, '<br>')}</b><small>${E(ev)}${ev ? ' · ' : ''}${E(alertWhen(r.at))}</small></span><i class="ud"></i></button>`; };
   let body = '';
   if (!L.length) body = `<div class="card"><b>No alerts yet</b><div class="mut" style="margin-top:6px">Alerts for the wrestlers and teams you follow show up here, and stay for 7 days.</div></div>`;
-  if (nw.length) body += `<div class="alh"><h3>New</h3><button data-act="alertall">Mark all read</button></div><div class="al">${nw.map(it).join('')}</div>`;
+  if (nw.length) body += `<div class="alh"><h3>New</h3></div><div class="al">${nw.map(it).join('')}</div>`;
   if (old.length) body += `<div class="alh"><h3>${nw.length ? 'Earlier' : 'Read'}</h3></div><div class="al">${old.map(it).join('')}</div>`;
   body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a><div class="mut" style="margin:12px 2px">Tap an alert to open its wrestler, bracket or team. Alerts you clear on your phone show as read here too.</div>`;
-  return `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' unread' : ''}</span></header><main class="body acc">${body}</main>`;
+  return `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' new' : ''}</span></header><main class="body acc">${body}</main>`;
 }
 function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (r === 'alerts' || r === 'home') render(); }); }
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.alerts) alertsChanged(); });

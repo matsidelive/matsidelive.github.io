@@ -2264,3 +2264,13 @@ window.addEventListener('resize', () => fitSets());
   setInterval(async () => { if (document.hidden) return; await check(); if (newer && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 180000);
   setInterval(() => { if (newer && !document.hidden && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 5000);
 })();
+
+// iOS Home Screen apps can leave the header and tab bar shifted up by the keyboard's height after it closes (Carl's screenshot at Tri County MS,
+// 2026-12-11 6:03 PM: tab bar halfway up the screen, header gone). When an input loses focus or the visible area grows back, nudge the page so
+// iOS redraws its fixed bars in place.
+(function () {
+  const fix = () => { const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y); };
+  document.addEventListener('focusout', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { setTimeout(fix, 60); setTimeout(fix, 350); } });
+  const vv = window.visualViewport; if (!vv) return; let h = vv.height;
+  vv.addEventListener('resize', () => { if (vv.height > h + 80) setTimeout(fix, 60); h = vv.height; });
+})();

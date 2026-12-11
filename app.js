@@ -245,6 +245,7 @@ function sharedPlace(m, id) { // place among every waiting bout on any mat, in F
     w.sort((a, b) => (a.order || 0) - (b.order || 0)); m._shR = {}; const nm = Math.max(1, Object.keys(q).length); w.forEach((x, i) => { m._shR[x.id] = i / nm + 1; }); m._shS = m.sched; }
   return m._shR[id] ?? null;
 }
+function inSched(m) { if (m._inS !== m.sched) { m._inSet = new Set(m.sched.map(a => boutForActivity(m, a.activity)?.id).filter(Boolean)); m._inS = m.sched; } return m._inSet; }
 function etaFor(m, b, pos) {
   pos = pos || position(m); const p = pos[b.id]; let now = Date.now();
   // Before the event starts, times count from its start, not from the phone's clock; on another day just the day shows
@@ -274,6 +275,9 @@ function etaFor(m, b, pos) {
     const step = (mins < 30 ? 5 : mins < 60 ? 10 : 15) * 6e4;
     return { mat: p.mat, time: '~' + clockT(m, Math.round((now + mins * 6e4) / step) * step), sub: `${n} AHEAD`, n, pc, mins };
   }
+  // Off the mat with no result yet: Flo's bracket still gives it a mat but the mat queue no longer lists it, so it was wrestled (or forfeited)
+  // and the table hasn't entered the result (Tri County MS #22, 2026-12-11: showed NO MAT YET 7:15-7:45 after leaving Mat 2)
+  if (b.mat && m.sched.length && !inSched(m).has(b.id)) return { mat: b.mat, time: 'Done', sub: 'RESULT PENDING', cls: 'pend', n: 0 };
   // No mat yet: bouts still to go before it (lower bout numbers in its division), spread over the mats in use
   // events without bout numbers (Five Star, 2026-12-09: every bout showed the same ~4:16): order by round, then weight, as mats usually run them
   const rk = x => { const r = String(x.round || ''); return /^prelim/i.test(r) ? 0 : /64/.test(r) ? 1 : /32/.test(r) ? 2 : /16/.test(r) ? 3 : /^quarter/i.test(r) ? 4 : /^cons.*semi/i.test(r) ? 7 : /^cons/i.test(r) ? 5 : /^semi/i.test(r) ? 6 : /place/i.test(r) && !/^1st/i.test(r) ? 8 : /final/i.test(r) ? 9 : 5; };
@@ -1576,7 +1580,7 @@ function clockMid(a, b) { // middle of a "9:45–10:15 AM" window, as h:mm
 function sbox(cls, where, val, state, detail, small) {
   return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span><span class="u"><b>${E(state)}</b>${detail ? (cls === 'live' ? ' ' : ' · ') + E(detail) : ''}</span></span>`;
 }
-function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id]; const bn = b.n == null || b.n === '' ? '' : `<span class="bn${String(b.n).length > 4 ? ' s' : ''}">BOUT <i>#</i>${E(b.n)}</span>`; // some events have no bout numbers (Glynn County, 2026-12-08): no empty "BOUT #"
+function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id] || (!b.done && b.mat) || ''; const bn = b.n == null || b.n === '' ? '' : `<span class="bn${String(b.n).length > 4 ? ' s' : ''}">BOUT <i>#</i>${E(b.n)}</span>`; // some events have no bout numbers (Glynn County, 2026-12-08): no empty "BOUT #"
   const ml = /^\d+$/.test(String(mat || '')) ? 'MAT ' + mat : String(mat || '').toUpperCase(); // Flo names some mats just "1"
   return mat ? `<span class="mn">${E(ml)}</span>` + bn : bn; } // mat over the bout number, same box height (Neil, 2026-12-08: "put the mat number over top of bout")
 function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwise; the score with the winner's (or your) points first
@@ -1608,13 +1612,14 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
     const hm = t => String(t).replace(/\s?[AP]M/g, '');
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
     else if (e.cls === 'held') box = sbox('', mt, lsc || '–', 'Not live', '');
+    else if (e.cls === 'pend') box = sbox('', mt, 'Done', 'Pending', ''); // off the mat, result not on Flo yet
     else if (e.time === 'Up next') box = sbox('deck', mt, 'Next', 'On deck', '');
     else if (e.cls === 'pre') box = sbox('', mt, E(e.time), e.mat ? `${e.n} ahead` : 'No mat', '');
     else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '', 1);
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
     else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }
     else box = sbox('', mt, 'Later', 'No mat', '');
-    b._rank = e.cls === 'live' ? -2 : e.cls === 'held' ? -0.5 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
+    b._rank = e.cls === 'live' ? -2 : e.cls === 'held' ? -0.5 : e.cls === 'pend' ? -0.4 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
   const stripe = own !== undefined ? own : wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
 }

@@ -753,3 +753,4 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 /* logo at the same spot as on event screens, so it stays still going into an event (Neil, 2026-12-11) */ .hmb .ebd:has(.hcnt) .hlogo{transform:translateY(-17px)}
 .hmb .ebd:has(.hcnt) .hlogo{transform:none;margin-top:-34px}
 /* four facts in the same card height */ .evd .evdr{row-gap:0;padding-top:6px;padding-bottom:6px}.evd .evdr span,.evd .evdr b{line-height:22px}
+/* the wrestler list scrolls with the page, no inner scroll box (Neil, 2026-12-11: "The sub menus are not scrolling after expanding" on iPhone) */ .folw .wrl{max-height:none;overflow:visible}.folw .wrl .wgh,.folw .wrl .wgh.op{position:static}

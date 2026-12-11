@@ -753,5 +753,17 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 /* logo at the same spot as on event screens, so it stays still going into an event (Neil, 2026-12-11) */ .hmb .ebd:has(.hcnt) .hlogo{transform:translateY(-17px)}
 .hmb .ebd:has(.hcnt) .hlogo{transform:none;margin-top:-34px}
 /* four facts in the same card height */ .evd .evdr{row-gap:0;padding-top:6px;padding-bottom:6px}.evd .evdr span,.evd .evdr b{line-height:22px}
+.evcd .cz{color:var(--t3);opacity:.45}
+.evd .evcd span.cz{font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:var(--t3);opacity:.45}
+.evd .evcd.soon{color:#f97316}
+/* STARTS IN more substantial, a little space above the clock (Neil, 2026-12-11; draft) */ .evd .evdl>i{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;font-size:15px;letter-spacing:.1em;line-height:16px;color:#cbd5e1;margin-bottom:4px}
+/* STARTING count-up and LIVE card (draft) */
+.evd .evcd.past{color:var(--t2)}
+.evlv .evdl>i{color:#facc15}.evlv .lvd{font-style:normal;font-size:11px;vertical-align:2px;margin-right:2px}
+.evlv .evbd{font-size:34px;line-height:38px;font-weight:800;color:var(--hi);font-variant-numeric:tabular-nums}.evlv .evbd a{color:inherit;text-decoration:none}.evlv .evbd small{font-size:17px;font-weight:700;color:var(--mut)}
+.evlv .evdl>span{font-size:12px;line-height:14px}
+.evlv .evbar{width:78%;height:4px;margin-top:6px;border-radius:2px;background:#1f2a3d;overflow:hidden}.evlv .evbar i{display:block;height:100%;background:#3b82f6;border-radius:2px}
+.evd.evlv .evdl>i span.lvd{color:#facc15;font-size:11px;line-height:inherit}
+/* space between the clock and the time · Map line (Neil, 2026-12-11) */ .evd:not(.evlv) .evdl>span{margin-top:6px}
 /* the wrestler list scrolls with the page, no inner scroll box (Neil, 2026-12-11: "The sub menus are not scrolling after expanding" on iPhone) */ .folw .wrl{max-height:none;overflow:visible}.folw .wrl .wgh,.folw .wrl .wgh.op{position:static}
 /* search and Group by frozen under the header while the list scrolls (Neil, 2026-12-11: "That grid needs to be frozen at the red line") */ .folw .wtop{position:sticky;z-index:3;margin:0 -11px;padding:6px 11px 8px;background:var(--card)}.folw .wtop .wsrt{margin-bottom:0}

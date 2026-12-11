@@ -1300,7 +1300,8 @@ let EVCL = 0;
 // school code centered under TEAM and weight under WEIGHT in the Group by row, measured from the row itself (Neil, 2026-12-11: "get the school and the weight to line up properly under the filter header")
 function alignW() { const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp && hd) tp.style.top = hd.offsetHeight + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-v="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.classList.add('al'); }
 addEventListener('resize', () => alignW());
-function evClock() { if (EVCL) return; const tick = () => { const els = document.querySelectorAll('.evcd'); if (!els.length) { EVCL = 0; return; } els.forEach(el => { const x = cdText(+el.dataset.t); el.innerHTML = x; el.classList.toggle('dd', x.includes('d ')); }); EVCL = requestAnimationFrame(tick); }; EVCL = requestAnimationFrame(tick); }
+// whole zero units greyed once the hours run out (0:05:19 → 0: grey); digits orange in the last 15 minutes (draft) (Neil, 2026-12-11: "gray out the zero … once time has run down")
+function evClock() { if (EVCL) return; const tick = () => { const els = document.querySelectorAll('.evcd'); if (!els.length) { EVCL = 0; return; } els.forEach(el => { const t0 = +el.dataset.t, past = Date.now() >= t0, x = past ? '+' + cdText(2 * Date.now() - t0).replace(/^0:(00:)?/, '') : cdText(t0), z = past ? '' : x.includes('d ') ? '' : (x.match(/^0:(00:)?/) || [''])[0]; el.innerHTML = z ? `<span class="cz">${z}</span>${x.slice(z.length)}` : x; el.classList.toggle('dd', x.includes('d ')); el.classList.toggle('soon', !past && t0 - Date.now() < 15 * 60e3); el.classList.toggle('past', past); const lb = el.parentNode.querySelector('i'); if (lb) lb.textContent = past ? 'Starting' : 'Starts in'; }); EVCL = requestAnimationFrame(tick); }; EVCL = requestAnimationFrame(tick); }
 // Wrestler list on the Event tab: sort by Name, Weight or Team; Weight and Team group the list under a heading with a count
 // (Neil, 2026-12-11: "a little bit more structured drop down that lets you sort by weight class, name, etc.")
 // one Group by control for every view, the search box above it for all of them (Neil, 2026-12-11: "combine them all and just do a group by team weight division and keep the search bar to top")
@@ -1360,8 +1361,10 @@ function eventTab(id, m) {
   } else if (live) {
     title = 'Event'; meta = `<span class="ldot"></span><b class="lvt">LIVE</b> · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));
-    body += `<div class="card"><div class="flex"><span class="lvw">LIVE</span><span class="mut">${mats.length ? mats.length + ' mat' + (mats.length > 1 ? 's' : '') + ' running' : ''}</span></div>
-      <div class="big" style="margin-top:6px">${done} <span style="font-size:15px;color:var(--mut);font-weight:600">of ${total} bouts done</span></div><div class="bar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>`;
+    // live: the countdown card's two halves, bouts done on the left, facts on the right, each opening its screen (Neil, 2026-12-11: "render what it looks like once the event is live"; draft)
+    { const ppl = m.people || [], nT = teamList(m).length, fl = [[ppl.length || '–', 'Wrestlers', 'wall'], [nT || '–', 'Teams', 'wbyteam'], [mats.length || '–', 'Mats', `#e/${id}/mats`], [new Set(m.bouts.map(b => b.wt)).size || '–', 'Weights', `#e/${id}/brackets`]];
+      body += `<div class="card evf evd evlv"><div class="evdl"><i><span class="lvd">●</span> Live</i><b class="evbd"><a href="#e/${id}/bouts">${done}<small> / ${total}</small></a></b><span>bouts done</span><div class="evbar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>
+      <div class="evdr">${fl.map(([v, l, a]) => `<span>${l}</span><b><a class="evwt" ${a[0] === '#' ? `href="${a}"` : `data-act="${a}"`}>${E(v)}</a></b>`).join('')}</div></div>`; }
     body += followCard();
     const latest = m.bouts.filter(b => b.done && !b.bye && mineBout(id, b)).sort((a, b) => b.num - a.num).slice(0, 5);
     if (latest.length) body += `<h3>Latest · who you follow</h3>` + latest.map(b => latestRow(id, m, b)).join('');

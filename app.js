@@ -2246,3 +2246,21 @@ window.addEventListener('resize', () => fitSets());
   document.addEventListener('touchend', end, { passive: true });
   document.addEventListener('touchcancel', () => { if (x0 != null && lock === 'x') set(0, 180); x0 = null; }, { passive: true });
 })();
+
+// Newest version without closing the app (Carl's phone at Tri County MS, 2026-12-11, still ran a version from before 4:50 at 6:03: a Home Screen app
+// left open keeps the files it started with). Checks the published index on return to the app and every 3 min; a newer version reloads at once on
+// return, or while open after 20 s with no touch. The page, filters and follows survive a reload.
+(function () {
+  const mine = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1]; if (!mine) return;
+  let newer = false, lastTouch = Date.now(), busy = false;
+  ['touchstart', 'pointerdown', 'scroll'].forEach(t => addEventListener(t, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+  async function check() {
+    if (busy || REPLAY) return; busy = true;
+    try { const t = await (await fetch('./?vc=' + Date.now(), { cache: 'no-store' })).text(); const v = (t.match(/app\.js\?v=(\d+)/) || [])[1]; if (v && v > mine) newer = true; } catch (e) {}
+    busy = false;
+  }
+  const go = () => { if (newer && !document.hidden) location.reload(); };
+  document.addEventListener('visibilitychange', async () => { if (document.hidden) return; await check(); go(); });
+  setInterval(async () => { if (document.hidden) return; await check(); if (newer && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 180000);
+  setInterval(() => { if (newer && !document.hidden && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 5000);
+})();

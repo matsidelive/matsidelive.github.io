@@ -656,3 +656,10 @@ html.fopen .evh.bnd .evb .hflt:not(.na){width:34px;color:#3ea0ff}
 /* no ALL segment (Neil, 2026-12-11: All did nothing Clear doesn't); the six filters share the width */
 .fchips.one.fstrip .fc:first-child{border-left:0;padding-left:12px;flex:1 1 auto} /* no ALL segment (Neil, 2026-12-11) */
 .hfrow .fmore.hid{display:none} /* +N only when picks are hidden or the row is open */
+/* strip slides out from under the status row, nothing above it shows, the row never moves (Neil, 2026-12-11: "the bouts / upcoming row moves a bit … you can see the
+   filter buttons behind the bouts row when it goes back up … it should appear to be coming out from behind the navy background behind the bouts row"):
+   only the strip's height animates; its buttons are pinned to its bottom edge, so they appear from under the row; no borders or margins change */
+.evh.bnd .evb{position:relative;z-index:3;transform:translateZ(0)}
+.evh.bnd .fchips.one.fstrip,html.fmid .evh.bnd .fchips.one.fstrip,html.fopen .evh.bnd .fchips.one.fstrip{margin-top:0;transform:skewX(-12deg);align-items:flex-end;border-top:0;border-bottom-width:0;box-shadow:none;transition:height .25s ease}
+html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
+.evh.bnd .fchips.one.fstrip .fc{height:28px;flex-shrink:1}

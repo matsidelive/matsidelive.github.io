@@ -209,7 +209,7 @@ function position(m) { // boutId -> {mat, i, act}
 const POSL = ['On the mat', 'On deck', 'In the hole'];
 const ML = mat => /^\d+$/.test(String(mat ?? '')) ? 'Mat ' + mat : String(mat ?? ''); // Flo names some mats just "1" (Glynn County)
 const liveTxt = act => { const d = act?.detail || {}, t = d.topEventParticipant, u = d.bottomEventParticipant; return act?.activityStatus === 'live' && t && u ? `live · ${t.lastName} ${t.score ?? 0}, ${u.lastName} ${u.score ?? 0}` : ''; }; // live score with names, so it never depends on which side Flo lists first
-const lineLabel = (m, mat, i) => { if (queue(m)[mat]?.[i]?.activityStatus === 'held') return 'Not live'; const k = slot(m, mat, i); return k <= 2 ? POSL[k] : `${ord(i + 1)} in line`; }; // place in line = bouts ahead + 1, like N AHEAD
+const lineLabel = (m, mat, i) => { if (queue(m)[mat]?.[i]?.activityStatus === 'held') return 'Not live'; const lv = queue(m)[mat]?.[0]?.activityStatus === 'live'; return !lv && i === 0 ? 'Up now' : i <= 2 ? POSL[i] : `${ord(i + 1)} in line`; }; // mat between bouts: Up now, On deck, In the hole, as the table's scoreboard (Neil, 2026-12-11) // place in line = bouts ahead + 1, like N AHEAD
 const slot = (m, mat, i) => i + (queue(m)[mat]?.[0]?.activityStatus === 'live' ? 0 : 1); // with nothing live on a mat, the first in line is on deck (Neil, 2026-12-08: "Can't have two on decks")
 const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 
@@ -264,7 +264,11 @@ function etaFor(m, b, pos) {
     const P = paceStore(m), since = m.macPace?.live?.[p.mat]?.[1] || P.since?.[p.mat];
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
     // on deck on an empty mat starts first, then behind the bout that has been on its mat longest (Neil, 2026-12-08: "would Mat3 on deck take priority over the Mat1 on deck")
-    if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n, wait: n === 0 ? 0 : Math.max(0.1, pc.min - liveFor) };
+    // mat between bouts: the first in line is up now and the second on deck (Neil, 2026-12-11: "it should say now in between the time it goes live. It doesn't need to keep saying on deck")
+    const lv0 = queue(m)[p.mat]?.[0]?.activityStatus === 'live';
+    if (!lv0 && n === 0) return { mat: p.mat, time: 'Up next', sub: 'UP', cls: 'soon', n, wait: 0 };
+    if (!lv0 && n === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n, wait: pc.min };
+    if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n, wait: Math.max(0.1, pc.min - liveFor) };
     // shared line: a table that rebalances its mats moves bouts across in Flo's order, so a bout deep in a crowded mat's line counts
     // the lower of its own place and its place among every waiting bout spread over the mats (replay of 5 events, 2026-12-11: ties or wins on each; Tri County MS 5.9 -> 4.8 min)
     const sh = sharedPlace(m, p.act.id), nn = sh == null ? n : Math.min(n, sh);
@@ -1613,7 +1617,7 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
     else if (e.cls === 'held') box = sbox('', mt, lsc || '–', 'Not live', '');
     else if (e.cls === 'pend') box = sbox('', mt, 'Done', 'Pending', ''); // off the mat, result not on Flo yet
-    else if (e.time === 'Up next') box = sbox('deck', mt, 'Next', 'On deck', '');
+    else if (e.time === 'Up next') box = e.n === 0 ? sbox('deck', mt, 'Now', 'Up', '') : sbox('deck', mt, 'Next', 'On deck', ''); // mat between bouts: the next one is up now (Neil, 2026-12-11: "it should say now in between the time it goes live")
     else if (e.cls === 'pre') box = sbox('', mt, E(e.time), e.mat ? `${e.n} ahead` : 'No mat', '');
     else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '', 1);
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
@@ -1755,7 +1759,7 @@ function brLabel(m, b, pos) {
   const p = pos[b.id];
   if (p && p.act?.activityStatus === 'live') return `LIVE · ${ML(p.mat)}`;
   const num = b.n != null && b.n !== '' ? `#${b.n}` : '';
-  if (p) { const k = slot(m, p.mat, p.i); const e = k >= 2 ? etaFor(m, b, pos) : null; return [num, ML(p.mat), k === 1 ? 'on deck' : e && e.time ? etaShort(e) : ''].filter(Boolean).join(' · '); }
+  if (p) { const k = slot(m, p.mat, p.i); const e = k >= 2 ? etaFor(m, b, pos) : null; return [num, ML(p.mat), k === 1 ? (p.i === 0 ? 'up now' : 'on deck') : e && e.time ? etaShort(e) : ''].filter(Boolean).join(' · '); }
   const e = etaFor(m, b, pos); return [num, e && e.time && !/later/i.test(e.time) ? etaShort(e) : ''].filter(Boolean).join(' · ');
 }
 function brSvgM(id, m, root, endLabel, mir, pos) {

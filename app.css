@@ -550,3 +550,108 @@ html.brfull .brfsb{display:none}
 /* ☰ centered top to bottom in the My Events band (Neil, 2026-12-10) */ .hmb .ebd .hmenu.bmn{align-self:center!important;margin-top:0!important}
 /* People cards shorter; Active tag filled blue (Neil, 2026-12-10) */ .card.accrow{padding:11px 14px;margin-bottom:8px}.card.accrow .accrn{margin-bottom:2px}.acctag.act{background:#3b82f6;border-color:#3b82f6;color:#fff}
 /* header venue opens Google Maps; keeps its look, no underline (Neil, 2026-12-11) */ .bnd .evs .evmap{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+
+/* ===== Header revision, filter button and filters row (Neil, 2026-12-11: "publish all of these updates"; boards Mockups/Event header/Header revision - every screen, Mockups/Filter strip/Filter button - filters row in header) ===== */
+/* Header revision from Neil's picture (2026-12-11), published 2026-12-11 */
+/* band: date | venue light blue-white; thin rule between the slash and the name */
+.bnd .evs{color:#c9d7ef}
+.bnd .ett{position:relative}
+.bnd .ett::before{content:"";position:absolute;left:-4px;top:16%;height:34%;width:1px;background:rgba(148,163,184,.28)}
+/* status row: a rounded capsule inset from the edges */
+.evh.bnd .evb{height:24px;min-height:24px;margin:5px 9px 7px;padding:0!important;border:1px solid #26385a;border-radius:999px;
+  background:linear-gradient(180deg,#122039 0%,#0d182c 100%);box-shadow:0 0 0 1px rgba(59,130,246,.06),0 0 12px rgba(59,130,246,.16),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden}
+.evh.bnd .evb>b{width:86px!important;padding:0 10px 0 6px!important;border-right:0!important;color:#fff!important;font-size:12.5px!important;font-weight:800;letter-spacing:.06em!important;
+  background:linear-gradient(90deg,#a9461a 0%,#d55d1d 60%,#e4691f 100%);clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%);line-height:1!important}
+.evh.bnd .evb>b .hbk{color:#fff!important;font-size:14px!important}
+.evh.bnd .evb>span{padding:0 0 0 12px!important;justify-content:flex-start!important}
+.evh.bnd .evb .evt{justify-content:space-between!important}
+.evh.bnd .evb .tmid{position:static!important;transform:none!important;font-size:12.5px;color:#a7b3c6}
+.evh.bnd .evb .tmid .tks,.evh.bnd .evb .tmid .lvt{font-size:12.5px;font-weight:800;letter-spacing:.03em!important}
+.evh.bnd .evb .tmid .tks{color:#fff!important}
+.evh.bnd .evb .tup{font-size:11px;padding-right:2px}
+.evh.bnd .evb .hmenu.bmn{border-left:0!important;color:#fff!important;min-width:40px!important}
+.evh.bnd .evb .hmenu.bmn svg{width:19px!important;height:19px!important}
+/* filter strip: plain, ALL in blue with an underline, no tinted block */
+.evh.bnd .fchips.one.fstrip{background:transparent;border-top:0}
+.fchips.one.fstrip .fc{color:#c3cbd7}
+.fchips.one.fstrip .fc.on{background:transparent!important;color:#3ea0ff!important;box-shadow:inset 0 -3px 0 #2f8af5!important}
+.fchips.one.fstrip .fc.na{opacity:.72}
+.fstrip .fc i{font-size:13px}
+.evh.bnd .evb .tmid{margin:0!important}
+.evh.bnd .evb .tup{margin-left:auto}
+.evh.bnd .evb>b{width:100px!important;padding:0 13px 0 4px!important;font-size:12px!important;letter-spacing:.05em!important}
+.evh.bnd .evb>b .hbk{margin-right:5px!important}
+.evh.bnd .evb>span{gap:5px}
+/* stripe like the concept (Neil, 2026-12-11): steeper, solid bright orange, lighter right edge, soft orange glow spreading left behind the logo */
+.bnd .ebd{position:relative}
+.bnd .eslash{position:relative;width:7px;margin:-34px 10px -16px 24px;transform:skewX(-24deg);
+  background:linear-gradient(90deg,#d9520f 0%,#f26a17 45%,#ff8a2c 100%);
+  box-shadow:0 0 6px rgba(255,122,28,.55),-14px 0 34px 8px rgba(249,115,22,.30),-40px 0 70px 14px rgba(249,115,22,.14)}
+.top.evh.bnd{padding-top:0!important}.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 6px)}
+@media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 32px)}}
+.bnd .eslash{margin-top:-60px;box-shadow:0 0 7px rgba(255,128,34,.6),-12px 0 30px 10px rgba(249,115,22,.34),-46px 0 80px 22px rgba(249,115,22,.16)}
+.bnd .eslash{width:8px}
+/* round 2 (Neil, 2026-12-11): concept's angle (~17°), fades a bit toward the bottom border, glow toned down */
+.bnd .eslash{transform:skewX(-17deg);margin-left:18px;margin-right:12px;
+  background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 62%,rgba(11,17,32,.55) 100%),linear-gradient(90deg,#d9520f 0%,#f26a17 45%,#ff8a2c 100%);
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.45) 100%);mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.45) 100%);
+  box-shadow:0 0 5px rgba(255,128,34,.45),-10px 0 24px 6px rgba(249,115,22,.24),-38px 0 64px 16px rgba(249,115,22,.10)}
+.bnd .eslash{-webkit-mask-image:none;mask-image:none;
+  background:linear-gradient(180deg,rgba(13,22,42,0) 0%,rgba(13,22,42,0) 60%,rgba(13,22,42,.62) 100%),linear-gradient(90deg,#d9520f 0%,#f26a17 45%,#ff8a2c 100%)}
+/* no divider beside the title (Neil, 2026-12-11) */ .bnd .ett::before{content:none}
+/* band 72 → 58 pt (Neil, 2026-12-11: "a bit taller than it needs to be"); the name box no longer holds two lines' height when the name fits on one */
+.bnd .ebd{height:46px;padding-bottom:6px}
+.bnd .evn,.bnd .evn.one{height:auto!important;max-height:none!important;min-height:0!important}
+.bnd .evs{margin-top:2px}
+.bnd .eslash{margin-top:-60px;margin-bottom:-6px}
+/* status text sits closer to the screen name so it never runs into Updated (Neil, 2026-12-11: "all of those status texts could move to the left") */
+.evh.bnd .evb>span{padding-left:0!important;margin-left:-6px!important}
+.evh.bnd .evb .evt{gap:8px}
+.evh.bnd .evb .tup{flex:none;white-space:nowrap}
+.evh.bnd .evb .tmid{flex:none;white-space:nowrap}
+
+/* Filter button (Neil, 2026-12-11): funnel left of ☰ with a thin divider; strip hidden until tapped, then slides down from behind the status row */
+.evh.bnd .evb{z-index:2}
+.evh.bnd .evb .hflt{flex:none;align-self:stretch;display:flex;align-items:center;justify-content:center;width:34px;border:0;background:none;padding:0;color:#fff;position:relative}
+.evh.bnd .evb .hflt svg{width:17px;height:17px}
+.evh.bnd .evb .hflt::after{content:"";position:absolute;right:0;top:5px;bottom:5px;width:1px;background:rgba(203,213,225,.28)}
+.evh.bnd .evb .hflt.na{color:#64748b}
+.evh.bnd .evb .hflt b{position:absolute;top:0;right:3px;min-width:12px;height:12px;line-height:12px;border-radius:6px;background:#3b82f6;color:#fff;font-size:8.5px;font-weight:800;text-align:center;padding:0 2px}
+html.fopen .evh.bnd .evb .hflt{color:#3ea0ff}
+.evh.bnd .evb .hmenu.bmn{min-width:38px!important}
+.evh.bnd .fchips.one.fstrip{position:relative;z-index:1;height:0;border-bottom-width:0;transform:translateY(-28px) skewX(-12deg);transition:height .25s ease,transform .25s ease;margin-top:-3px}
+html.fmid .evh.bnd .fchips.one.fstrip{height:15px;transform:translateY(-13px) skewX(-12deg);border-bottom-width:1px}
+html.fopen .evh.bnd .fchips.one.fstrip{height:28px;transform:skewX(-12deg);border-bottom-width:1px}
+.evh.bnd:has(.fstrip)+.body{padding-top:10px}
+.evh.bnd .evb .hflt b{right:6px;top:1px}
+html.fopen .evh.bnd .evb .hflt.na{color:#64748b}
+/* no gap under the status row when the strip is closed (Neil, 2026-12-11: "Coming up should sit closer to the Bouts tag") */
+.evh.bnd .evb{margin-bottom:6px}
+html:not(.fopen) .evh.bnd:has(.fstrip)+.body,.evh.bnd+.body{padding-top:6px}
+.evh.bnd+.body>.bsh:first-child,.evh.bnd+.body>h3:first-child{margin-top:4px}
+html.fopen .evh.bnd:has(.fstrip)+.body{padding-top:8px}
+
+/* filters row in the header when filters are set; funnel blue while any are set or the strip is open, white otherwise, no cell or line (Neil, 2026-12-11) */
+.evh.bnd .evb .hflt.act{color:#3ea0ff}
+.hfrow{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px 0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#0c1528}
+.hfrow .hfl{display:flex;align-items:center;gap:6px;color:#9aa6b8;font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-style:italic;font-weight:800;font-size:14px;letter-spacing:.03em;flex:none}
+.hfrow .hfl svg{width:15px;height:15px}
+.hfrow .hfs{flex:none;width:1px;height:18px;background:rgba(203,213,225,.3);transform:skewX(-18deg);margin:0 4px}
+.hfrow .hfc{display:flex;gap:7px;flex:1;min-width:0;overflow:hidden}
+.hfrow .fx{flex:none;display:flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:1px solid #475569;border-radius:0;background:transparent;color:#fff;font-size:12px;font-weight:700;transform:skewX(-14deg)}
+.hfrow .fx>*,.hfrow .fx{white-space:nowrap}.hfrow .fx span{display:inline-block;transform:skewX(14deg)}
+.hfrow .fx i{font-style:normal;color:#cbd5e1;font-size:12px;transform:skewX(14deg)}
+.hfrow .finx{flex:none;margin-left:auto;background:none;border:0;color:#3ea0ff;font-size:13.5px;font-weight:700;padding:0}
+html.fopen .evh.bnd .fchips.one.fstrip{border-bottom-width:0}
+.hfrow .hfc{padding-left:3px}
+.evh.bnd+.body>.fset.fin:first-child+.bsh,.evh.bnd+.body>.fset.fin:first-child+h3{margin-top:4px}
+html.fopen .evh.bnd .evb .hflt:not(.na){width:34px;color:#3ea0ff}
+/* more picks than fit (Dec 8 rule): as many as fit, then +N ▾; tapped, the row wraps to show all with Less ▴ */
+.hfrow .fx.hid{display:none}
+.hfrow .fmore{flex:none;height:22px;padding:0 8px;border:0;background:rgba(59,130,246,.16);color:#93c5fd;font-size:12px;font-weight:800;transform:skewX(-14deg)}
+.hfrow .fmore span{display:inline-block;transform:skewX(14deg)}
+.hfrow.all{height:auto;align-items:flex-start;padding-top:6px;padding-bottom:6px}
+.hfrow.all .hfc{flex-wrap:wrap;row-gap:6px}
+.hfrow.all .hfl,.hfrow.all .hfs,.hfrow.all .finx{margin-top:2px}
+/* no ALL segment (Neil, 2026-12-11: All did nothing Clear doesn't); the six filters share the width */
+.fchips.one.fstrip .fc:first-child{border-left:0;padding-left:12px;flex:1 1 auto} /* no ALL segment (Neil, 2026-12-11) */

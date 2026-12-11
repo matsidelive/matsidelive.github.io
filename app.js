@@ -542,7 +542,10 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
     // condensed capitals (one line when it fits, fitTitle), date | venue; the status line and Share sit on the row below
-    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}</header><main class="body">${body}</main>${rp}${tb}`;
+    const hf = typeof fstrip === 'string' ? HFBAR : null; HFBAR = null;
+    // funnel left of ☰ (Neil, 2026-12-11): white, blue while filters are set or the strip is open, dimmed where filters do nothing
+    const flI = `<button class="hflt${!hf || !hf.use ? ' na' : ''}${hf?.set ? ' act' : ''}" data-act="fopen" aria-label="Filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg></button>`;
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.row || ''}</header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
@@ -561,7 +564,7 @@ function evState(m) {
 // looks for the various other status' Upcoming, LIVE, Concluded"). The countdown is timed to the phone's real next read of Flo.
 function evTick(m) {
   const st = evState(m), now = Date.now();
-  if (st === 'final') return `<span class="tmid"><b class="tks">FINAL</b> · results in</span>`;
+  if (st === 'final') return `<span class="tmid"><b class="tks">FINAL</b> · Results Posted</span>`;
   const polling = pollId === m.id && isLiveDay(m) && m.tickAt;
   const left = polling ? Math.ceil((m.tickAt + POLL_LIVE - now) / 1000) : null;
   const pushed = polling && FLO.streaming?.(m.id), pAt = pushed ? FLO.pushedAt(m.id) : 0;
@@ -625,9 +628,10 @@ function gmap(i) { const q = [i.venue, i.line1, i.city, i.state, i.zip].filter(B
 function fitTitle() {
   const t = $app.querySelector('.bnd .evn'), s = t?.firstElementChild; if (!s) return;
   const k = s.textContent + '|' + t.clientWidth;
-  if (!TFIT[k]) { let f = 22; t.classList.add('one'); t.style.fontSize = f + 'px'; while (s.scrollWidth > t.clientWidth + 1 && f > 17) { f -= 0.5; t.style.fontSize = f + 'px'; }
+  // shorter band (Neil, 2026-12-11): one line from 22 down to 15 px; a name too long even then takes two lines, shrunk until both fit
+  if (!TFIT[k]) { let f = 22; t.classList.add('one'); t.style.fontSize = f + 'px'; while (s.scrollWidth > t.clientWidth + 1 && f > 15) { f -= 0.5; t.style.fontSize = f + 'px'; }
     if (s.scrollWidth <= t.clientWidth + 1) TFIT[k] = [f, true];
-    else { t.classList.remove('one'); f = 20; t.style.fontSize = f + 'px'; while ((s.offsetHeight > t.clientHeight + 1 || s.scrollWidth > t.clientWidth + 1) && f > 12) { f -= 0.5; t.style.fontSize = f + 'px'; } TFIT[k] = [f, false]; } }
+    else { const lh = s.offsetHeight / f; t.classList.remove('one'); f = 16; t.style.fontSize = f + 'px'; while ((s.offsetHeight > 2 * lh * f + 1 || s.scrollWidth > t.clientWidth + 1) && f > 11) { f -= 0.5; t.style.fontSize = f + 'px'; } TFIT[k] = [f, false]; } }
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
@@ -635,13 +639,13 @@ function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([M
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
-function fitSets() { // hide the picks that don't fit on the filters line and count them on +N ▾
-  for (const f of $app.querySelectorAll('.fset.fin')) {
-    const c = f.querySelector('.finc'), mb = f.querySelector('.finm'), xs = [...c.children];
-    xs.forEach(x => x.hidden = false); mb.hidden = true;
-    if (f.classList.contains('on')) { mb.hidden = false; mb.textContent = 'Less ▴'; continue; }
+function fitSets() { // the header's FILTERS row: hide the picks that don't fit and count them on +N ▾; opened, all show with Less ▴
+  for (const r of $app.querySelectorAll('.hfrow')) {
+    const c = r.querySelector('.hfc'), mb = r.querySelector('.fmore'), xs = [...c.querySelectorAll('.fx')], lb = mb.firstElementChild;
+    xs.forEach(x => x.classList.remove('hid')); mb.classList.add('hid');
+    if (r.classList.contains('all')) { mb.classList.remove('hid'); lb.textContent = 'Less ▴'; continue; }
     let n = 0;
-    for (let i = xs.length - 1; i > 0 && c.scrollWidth > c.clientWidth + 1; i--) { xs[i].hidden = true; n++; mb.hidden = false; mb.textContent = `+${n} ▾`; }
+    for (let i = xs.length - 1; i > 0 && c.scrollWidth > c.clientWidth + 1; i--) { xs[i].classList.add('hid'); n++; mb.classList.remove('hid'); lb.textContent = `+${n} ▾`; }
   }
 }
 function fitNames() { for (const el of $app.querySelectorAll('.bc .p .n[data-full]')) if (el.scrollWidth > el.clientWidth + 1) el.textContent = short(el.dataset.full); }
@@ -1351,13 +1355,14 @@ const FUSE = { now: 'fol wr team wt mat div', bouts: 'fol wr team wt mat div', b
 // Team, Division, Weight and Mat each take several picks (arrays, null when none; Neil, 2026-12-09: "I should be able to pick more than one filter without leaving the screen")
 const fIn = (a, x) => !a || a.includes(x), fTog = (a, x) => { const l = (a || []).includes(x) ? a.filter(y => y !== x) : [...(a || []), x]; return l.length ? l : null; };
 function fAny(u) { return u.nowMode === 'following' || !!u.fWr?.length || !!u.fTeam || !!u.fWt || !!u.fMat || !!u.fDiv; }
+let HFBAR = null; // the header's filter pieces from the last filterBar, used once by shell
 function filterBar(id, m, tab) {
   const u = m.ui; if (!u.nowMode) u.nowMode = 'all'; // every event opens with no filters set (Neil, 2026-12-09: "I do not want the filters automatically applied")
   const use = FUSE[tab] || '';
   // the strip under the header's status row (Neil, 2026-12-09: "bring the filter bar up to the second row", "we going with blue"): condensed italic capitals, a count when a filter has more than one pick
   const ch = (l, on, act, k, v = '', n = 0) => `<button class="fc${on ? ' on' : ''}${k && !use.includes(k) ? ' na' : ''}" data-act="${act}" data-v="${E(v)}"><i>${l}${n > 1 ? `<em>${n}</em>` : ''}</i></button>`;
   const multi = divsOf(m).length > 1;
-  const chips = `<div class="fchips one">${ch('All', !fAny(u), 'nowmode', '', 'all')}${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team', u.fTeam?.length)}${multi ? ch('Div', !!u.fDiv, 'nowfilter', 'div', 'div', u.fDiv?.length) : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt', u.fWt?.length)}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat', u.fMat?.length)}</div>`;
+  const chips = `<div class="fchips one">${ch('★ Following', u.nowMode === 'following', 'folchip', 'fol', 'fol')}${ch('Wrestler', !!u.fWr?.length, 'wrsheet', 'wr')}${ch('Team', !!u.fTeam, 'nowfilter', 'team', 'team', u.fTeam?.length)}${multi ? ch('Div', !!u.fDiv, 'nowfilter', 'div', 'div', u.fDiv?.length) : ''}${ch('Weight', !!u.fWt, 'nowfilter', 'wt', 'wt', u.fWt?.length)}${ch('Mat', !!u.fMat, 'nowfilter', 'mat', 'mat', u.fMat?.length)}</div>`;
   const set = [];
   if (u.nowMode === 'following') { if (u.fFol) for (const [v, n] of folItems(id)) { if (u.fFol.includes(v)) set.push([`★ ${n}`, 'fol:' + v, 'fol']); } } // everyone followed: the lit ★ Following chip says it, no "All followed" chip (Neil, 2026-12-09: "still don't like the all followed button")
   for (const k of u.fWr || []) set.push([lastFirst(m, k), 'wr:' + k, 'wr']);
@@ -1365,8 +1370,11 @@ function filterBar(id, m, tab) {
   const unused = set.filter(x => !use.includes(x[2])).length;
   const note = !set.length ? '' : !use ? 'not used on this screen' : unused ? `${unused} not used here` : '';
   // filters line: each pick shown as a chip with ✕ until the row runs out, then +N ▾ opens the full list; Clear on the right (Neil, 2026-12-08: "showing the filters until the space runs out so you dont have to expand … expand is still available")
-  const setBar = set.length ? `<div class="fset fin${u.fsOpen ? ' on' : ''}"><div class="finr"><span class="finl">Filters:</span><div class="finc">${set.map(([l, v, k]) => `<button class="fx${use.includes(k) ? '' : ' na'}" data-act="rmf" data-v="${E(v)}">${E(l)}<i>✕</i></button>`).join('')}</div><button class="finm" data-act="fsopen" hidden></button><button class="finx" data-act="clearfilters">Clear</button></div>${note ? `<div class="finn">${note}</div>` : ''}</div>` : '';
-  return chips + (setBar || (!use ? '<div class="finn fnu">Filters not used here</div>' : ''));
+  // the picks ride in the header as a FILTERS row under the status row (Neil's concept, 2026-12-11): each pick a slanted chip with ✕, as many as fit then
+  // +N ▾ (opens all, Less ▴), Clear on the right; tapping the row or the funnel opens the strip. No ALL segment: Clear does the same (Neil, 2026-12-11)
+  const FUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg>';
+  HFBAR = { use: !!use, set: set.length, row: set.length ? `<div class="hfrow${u.fsOpen ? ' all' : ''}" data-act="fopen"><span class="hfl">${FUN}FILTERS</span><i class="hfs"></i><div class="hfc">${set.map(([l, v, k]) => `<button class="fx${use.includes(k) ? '' : ' na'}" data-act="rmf" data-v="${E(v)}"><span>${E(l)}</span><i>✕</i></button>`).join('')}<button class="fmore hid" data-act="fsopen"><span></span></button></div><button class="finx" data-act="clearfilters">Clear</button></div>` : '' };
+  return chips + (note ? `<div class="finn">${note}</div>` : !set.length && !use ? '<div class="finn fnu">Filters not used here</div>' : '');
 }
 function fPass(id, m, b, pos) { // a bout against the shared filter; Following and Wrestler picks add together, the rest narrow
   const u = m.ui, sides = [b.top, b.bot], fo = u.nowMode === 'following', wr = !!u.fWr?.length;
@@ -1982,6 +1990,7 @@ document.addEventListener('click', async e => {
         const l = was.includes(v) ? was.filter(x => x !== v) : [...was, v];
         if (!l.length) { u.fFol = null; u.nowMode = 'all'; } else { u.nowMode = 'following'; u.fFol = all.every(x => l.includes(x)) ? null : l; } }
       reSheet(nowFilterSheet(id, m)); return soft(); }
+    case 'fopen': if (!a.closest('.evb .hflt.na')) document.documentElement.classList.toggle('fopen'); return; // the strip slides out from behind the status row (Neil, 2026-12-11)
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
     case 'folt': m.ui.folT = !m.ui.folT; return soft();
     case 'folw': m.ui.folW = !m.ui.folW; return soft();

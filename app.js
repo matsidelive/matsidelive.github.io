@@ -1163,15 +1163,12 @@ async function confirmScreen(id) {
   // Weight classes count even while Flo keeps them hidden before the event (Combat Christmas Classic: 35 set up, none posted 12 days out)
   const wn = ws.total || Math.max(0, ...divs.map(d => d.brackets.filter(b => FLO.isWeight(b.weight)).length));
   const chips = [teams.length ? `${teams.length} team${teams.length === 1 ? '' : 's'}` : '', wn ? `${wn} weight${wn === 1 ? '' : 's'}` : '', ws.posted ? '' : 'Brackets not posted yet', divs.length ? divs.map(d => d.name).join(' + ') : ''].filter(Boolean);
-  const warn = ws.code === -2 ? 'Flo has no weight-class brackets for this event (it looks like a duals event), so there may be no live mat data to show.'
-    : ws.code < 5 ? 'Flo has no weight classes set up for this event yet, so there may be no live mat data to show.' : '';
   const body = `<div class="card"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
     <div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(info.title)}</div>
     <div class="mut">${E(fmtDate(info.start, info.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(fmtTime(info.start, info.tz))}<br>${E(info.venue)}${info.line1 ? '<br>' + E(info.line1) + ', ' + E(info.city) + ', ' + E(info.state) : ''}</div>
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
     <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
-    ${warn ? `<div class="mut" style="margin-bottom:8px;color:#fcd34d">${warn}</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
   draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body }));

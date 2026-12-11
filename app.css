@@ -754,3 +754,4 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 .hmb .ebd:has(.hcnt) .hlogo{transform:none;margin-top:-34px}
 /* four facts in the same card height */ .evd .evdr{row-gap:0;padding-top:6px;padding-bottom:6px}.evd .evdr span,.evd .evdr b{line-height:22px}
 /* the wrestler list scrolls with the page, no inner scroll box (Neil, 2026-12-11: "The sub menus are not scrolling after expanding" on iPhone) */ .folw .wrl{max-height:none;overflow:visible}.folw .wrl .wgh,.folw .wrl .wgh.op{position:static}
+/* search and Group by frozen under the header while the list scrolls (Neil, 2026-12-11: "That grid needs to be frozen at the red line") */ .folw .wtop{position:sticky;z-index:3;margin:0 -11px;padding:6px 11px 8px;background:var(--card)}.folw .wtop .wsrt{margin-bottom:0}

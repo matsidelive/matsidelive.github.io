@@ -218,7 +218,7 @@ const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 // (a bout start = a new bout showing live on that mat), median of the last 6, kept per event on the phone. Shown as:
 // Wrestling now / Up next / <15 min (Neil, 2026-12-08: no "Est.", shorter) / ~10:42 AM (n ahead); no mat yet: a half-hour range. Before a mat has 3 starts
 // the event-wide pace is used, then 6 min a bout, marked "rough".
-const DEF_PACE = 6.5; // before any pace is measured: the Davie app's rules figure (6 min bout + turnaround)
+const DEF_PACE = 5; // before 3 gaps are measured (was 6.5; recorded events average 3.7-5.4 min a bout; replay of 5 events 2026-12-11: Tri County MS 6.7 -> 4.8 min average miss, the rest unchanged)
 function paceStore(m) { if (!m.pace) { try { m.pace = JSON.parse(localStorage.getItem('msl_pace_' + m.id) || '{}'); } catch (e) { m.pace = {}; } m.pace.starts = m.pace.starts || {}; m.pace.on = m.pace.on || {}; } return m.pace; }
 function notePace(m) {
   const P = paceStore(m), t = Date.now();
@@ -240,6 +240,11 @@ function matPace(m, mat) { // minutes a bout on this mat, and whether it was mea
   return { min: Math.min(15, Math.max(3, (own.reduce((a, b) => a + b, 0) + 30 * gym) / (own.length + 30))), measured: true };
 }
 const clockT = (m, t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: m.info?.tz || undefined });
+function sharedPlace(m, id) { // place among every waiting bout on any mat, in Flo's order, divided by the mats, +1 (as tools/eta_replay.py)
+  if (m._shS !== m.sched) { const q = queue(m), w = []; for (const k in q) for (const x of q[k]) if (x.activityStatus !== 'live' && x.activityStatus !== 'held') w.push(x);
+    w.sort((a, b) => (a.order || 0) - (b.order || 0)); m._shR = {}; const nm = Math.max(1, Object.keys(q).length); w.forEach((x, i) => { m._shR[x.id] = i / nm + 1; }); m._shS = m.sched; }
+  return m._shR[id] ?? null;
+}
 function etaFor(m, b, pos) {
   pos = pos || position(m); const p = pos[b.id]; let now = Date.now();
   // Before the event starts, times count from its start, not from the phone's clock; on another day just the day shows
@@ -259,7 +264,10 @@ function etaFor(m, b, pos) {
     const liveFor = REPLAY ? (m.demoLive || 2) : since ? (now - since) / 6e4 : 0;
     // on deck on an empty mat starts first, then behind the bout that has been on its mat longest (Neil, 2026-12-08: "would Mat3 on deck take priority over the Mat1 on deck")
     if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n, wait: n === 0 ? 0 : Math.max(0.1, pc.min - liveFor) };
-    const mins = Math.max(0, n * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
+    // shared line: a table that rebalances its mats moves bouts across in Flo's order, so a bout deep in a crowded mat's line counts
+    // the lower of its own place and its place among every waiting bout spread over the mats (replay of 5 events, 2026-12-11: ties or wins on each; Tri County MS 5.9 -> 4.8 min)
+    const sh = sharedPlace(m, p.act.id), nn = sh == null ? n : Math.min(n, sh);
+    const mins = Math.max(0, nn * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
     if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc, mins }; // mins kept so soonest-first sorts by it (1 ahead before 2 ahead)
     // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
     // and keep the numbers rounded"): 15-30 min out to 5 min, 30-60 to 10, over an hour to 15

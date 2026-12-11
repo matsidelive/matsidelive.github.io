@@ -495,7 +495,11 @@ function nextPath(m, b) {
 // ---------------- Router ----------------
 function route() { const h = location.hash.replace(/^#/, '') || 'home'; return h.split('/').map(decodeURIComponent); }
 function go(h) { location.hash = h; }
-window.addEventListener('hashchange', () => { closeSheet(); window.scrollTo(0, 0); render(); if (!gateShown) setTimeout(() => LOG('viewed'), 1500); });
+// the open strip closes by itself after a scroll of more than a flick, or on leaving the screen (tab, card, back); the funnel and FILTERS row still open and close it
+// (Neil, 2026-12-11: "Yes, scroll or leave and keep the manual function too"); picking in a filter sheet or removing a pick leaves it open
+let FOY = 0;
+window.addEventListener('scroll', () => { const h = document.documentElement; if (h.classList.contains('fopen') && !sheetOpen && Math.abs(window.scrollY - FOY) > 40) h.classList.remove('fopen'); }, { passive: true });
+window.addEventListener('hashchange', () => { document.documentElement.classList.remove('fopen'); closeSheet(); window.scrollTo(0, 0); render(); if (!gateShown) setTimeout(() => LOG('viewed'), 1500); });
 let lastRender = 0;
 function soft() { // data refresh: redraw without losing place or the keyboard
   const a = document.activeElement; if (a && a.tagName === 'INPUT') return;
@@ -1992,7 +1996,7 @@ document.addEventListener('click', async e => {
         const l = was.includes(v) ? was.filter(x => x !== v) : [...was, v];
         if (!l.length) { u.fFol = null; u.nowMode = 'all'; } else { u.nowMode = 'following'; u.fFol = all.every(x => l.includes(x)) ? null : l; } }
       reSheet(nowFilterSheet(id, m)); return soft(); }
-    case 'fopen': if (!a.closest('.evb .hflt.na')) document.documentElement.classList.toggle('fopen'); return; // the strip slides out from behind the status row (Neil, 2026-12-11)
+    case 'fopen': if (!a.closest('.evb .hflt.na')) { document.documentElement.classList.toggle('fopen'); FOY = window.scrollY; } return; // the strip slides out from behind the status row (Neil, 2026-12-11)
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
     case 'folt': m.ui.folT = !m.ui.folT; return soft();
     case 'folw': m.ui.folW = !m.ui.folW; return soft();

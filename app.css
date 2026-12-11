@@ -747,3 +747,5 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 .wrl.al .wrr:not(:has(.wc)) b{max-width:calc(var(--wc) - 68px)}
 .wrl.al .wrr[data-g]{padding-left:30px}
 /* shorter rows (Neil, 2026-12-11: "the vertical height of the rows are a little tall. could be half the height") */ .folw .wrl .wrr,.wrl.al .wrr{min-height:30px;padding-top:3px;padding-bottom:3px}.folw .wrl .wgh{min-height:30px;padding-top:3px;padding-bottom:3px}.wrl.al .wrr .fs{margin-top:0;margin-bottom:0;padding-top:0;padding-bottom:0}
+/* capsule text centered both ways (Neil, 2026-12-11) */ .hcnt{justify-content:center;padding:0 16px;height:28px;box-sizing:border-box}.hcnt a{align-items:center;height:100%;line-height:1}.hcnt a b{line-height:1;position:relative;top:0}.hcnt a span{display:block;line-height:1;position:relative;top:1px}.hcnt i{align-self:center}
+.hcnt{padding:0 15.5px 0 16.5px}.hcnt a{transform:translateY(-.8px)}

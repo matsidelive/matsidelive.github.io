@@ -543,9 +543,11 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
     // condensed capitals (one line when it fits, fitTitle), date | venue; the status line and Share sit on the row below
     const hf = typeof fstrip === 'string' ? HFBAR : null; HFBAR = null;
+    // no filter icon, strip or FILTERS row on a screen with no filter function (Neil, 2026-12-11: "if there is no filter function on a page, dont show the filter icon")
+    if (!hf?.use) fstrip = undefined;
     // funnel left of ☰ (Neil, 2026-12-11): white, blue while filters are set or the strip is open, dimmed where filters do nothing
-    const flI = `<button class="hflt${!hf || !hf.use ? ' na' : ''}${hf?.set ? ' act' : ''}" data-act="fopen" aria-label="Filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg></button>`;
-    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.row || ''}</header><main class="body">${body}</main>${rp}${tb}`;
+    const flI = !hf?.use ? '' : `<button class="hflt${!hf || !hf.use ? ' na' : ''}${hf?.set ? ' act' : ''}" data-act="fopen" aria-label="Filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg></button>`;
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.use ? hf.row : ''}</header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
@@ -1374,7 +1376,7 @@ function filterBar(id, m, tab) {
   // +N ▾ (opens all, Less ▴), Clear on the right; tapping the row or the funnel opens the strip. No ALL segment: Clear does the same (Neil, 2026-12-11)
   const FUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg>';
   HFBAR = { use: !!use, set: set.length, row: set.length ? `<div class="hfrow${u.fsOpen ? ' all' : ''}" data-act="fopen"><span class="hfl">${FUN}FILTERS</span><i class="hfs"></i><div class="hfc">${set.map(([l, v, k]) => `<button class="fx${use.includes(k) ? '' : ' na'}" data-act="rmf" data-v="${E(v)}"><span>${E(l)}</span><i>✕</i></button>`).join('')}<button class="fmore hid" data-act="fsopen"><span></span></button></div><button class="finx" data-act="clearfilters">Clear</button></div>` : '' };
-  return chips + (note ? `<div class="finn">${note}</div>` : !set.length && !use ? '<div class="finn fnu">Filters not used here</div>' : '');
+  return chips + (use && note ? `<div class="finn">${note}</div>` : '');
 }
 function fPass(id, m, b, pos) { // a bout against the shared filter; Following and Wrestler picks add together, the rest narrow
   const u = m.ui, sides = [b.top, b.bot], fo = u.nowMode === 'following', wr = !!u.fWr?.length;

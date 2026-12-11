@@ -669,3 +669,7 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
    14 looked blurry on Dec 9); tab labels sit just above the home indicator like iPhone's own tab bars (was the indicator space + 10 px) */
 @media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}}
 .tabs{padding-bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 6px))}
+/* Neil's lines on his 11:47 screenshot (2026-12-11, "Yes" to the preview Mockups/Event header/Top and bottom space - your lines applied): header 24 pt higher than at 11:47
+   (logo ~2 pt under the status-bar area), tab bar 25 pt lower (labels' bottom space = home-indicator space - 15, at least 6) */
+@media (display-mode: standalone){.bnd .ebd{padding-top:calc(env(safe-area-inset-top,0px) - 4px)}}
+.tabs{padding-bottom:max(6px,calc(env(safe-area-inset-bottom,0px) - 15px))}

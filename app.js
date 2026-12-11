@@ -1623,7 +1623,7 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);
     else if (/–/.test(e.time)) { const [x, y] = e.time.split('–'); box = sbox('', mt, '~' + E(hm(clockMid(x, y))), 'No mat', '', 1); }
     else box = sbox('', mt, 'Later', 'No mat', '');
-    b._rank = e.cls === 'live' ? -2 : e.cls === 'held' ? -0.5 : e.cls === 'pend' ? -0.4 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
+    b._pend = e.cls === 'pend'; b._rank = e.cls === 'live' ? -2 : e.cls === 'held' ? -0.5 : e.cls === 'pend' ? -0.4 : e.time === 'Up next' ? -1 + (e.wait || 0) / 1000 : e.mins != null ? e.mins : e.cls === 'soon' ? 7 : e.mat ? 0 : 1e5 + (e.n || 0); }
   const stripe = own !== undefined ? own : wColor(id, b.top?.key) || wColor(id, b.bot?.key);
   return `<a class="bc${stripe ? ' cw' : ''}" href="#e/${id}/bout/${b.id}"${stripe ? ` style="--wc:${stripe}"` : ''}><span class="bwt">${divsOf(m).length > 1 ? `<i${divShort(b.div).length > 6 ? ' class="s"' : ''}>${E(divShort(b.div))}</i>` : ''}<b${String(b.wt).length > 7 ? ' class="xs"' : String(b.wt).length > 5 ? ' class="m"' : String(b.wt).length > 4 ? ' class="s"' : ''}>${E(b.wt)}</b><small>${E(shortRound(b.round))}</small></span><span class="mid">${row(sides[0])}<span class="bvs">VS</span>${row(sides[1])}</span>${box}</a>`;
 }
@@ -1651,6 +1651,7 @@ function boutsTab(id, m) {
   const upc = evOver(m) ? [] : all.filter(b => !b.done && (b.top || b.bot || mode === 'everyone'));
   const cards = upc.map(b => ({ b, h: bcard(id, m, b, pos, mode) }));
   cards.sort((x, y) => x.b._rank - y.b._rank || x.b.num - y.b.num);
+  const pendC = cards.filter(c => c.b._pend); for (const c of pendC) cards.splice(cards.indexOf(c), 1); // off the mat, result not on Flo yet: top of Done, not Coming up (Neil, 2026-12-11: "Why are completed bouts staying above upcoming?")
   const done = all.filter(b => b.done && b.top && b.bot).sort((x, y) => (m.doneSeen[y.id] || 0) - (m.doneSeen[x.id] || 0) || y.num - x.num);
   let wl = ''; if (mode === 'following') { let w = 0, l = 0; for (const b of done) for (const s of [b.top, b.bot]) if (mineSide(id, s)) s.winner ? w++ : l++; wl = `${E(f.teams.length === 1 && !f.wrestlers.length ? schoolName(f.teams[0]) : 'Followed')} ${w}–${l} · `; }
   const nf = fAny(u) && !(mode === 'following' && !u.fFol && !u.fWr?.length && !u.fTeam && !u.fDiv && !u.fWt && !u.fMat);
@@ -1662,7 +1663,7 @@ function boutsTab(id, m) {
   else {
     if (!evOver(m)) body += `<div class="bsh"><b>Coming up</b><span>${cards.length} bout${cards.length === 1 ? '' : 's'} · soonest first</span></div>`
       + (cards.length ? `<div class="blist">${cards.slice(0, capU).map(c => c.h).join('')}${cards.length > capU ? `<button class="bmore" data-act="bmore" data-v="bUpAll">Show all ${cards.length} ›</button>` : ''}</div>` : `<div class="card mut">Nothing still to wrestle${nf ? ' for this filter' : ''}.</div>`);
-    if (done.length) body += `<div class="bsh"><b>Done${mode === 'following' && isLiveDay(m) && !evOver(m) ? ' today' : ''}</b><span>${wl}${done.length} bout${done.length === 1 ? '' : 's'} · latest first</span></div><div class="blist">${done.slice(0, capD).map(b => bcard(id, m, b, pos, mode)).join('')}${done.length > capD ? `<button class="bmore" data-act="bmore" data-v="bDoneAll">Show all ${done.length} ›</button>` : ''}</div>`;
+    if (done.length || pendC.length) body += `<div class="bsh"><b>Done${mode === 'following' && isLiveDay(m) && !evOver(m) ? ' today' : ''}</b><span>${wl}${done.length + pendC.length} bout${done.length + pendC.length === 1 ? '' : 's'} · latest first</span></div><div class="blist">${pendC.map(c => c.h).join('')}${done.slice(0, capD).map(b => bcard(id, m, b, pos, mode)).join('')}${done.length > capD ? `<button class="bmore" data-act="bmore" data-v="bDoneAll">Show all ${done.length} ›</button>` : ''}</div>`;
   }
   const live = isLiveDay(m) && m.sched.length && !evOver(m);
   return shell({ ev: m.info.title, title: 'Bouts', meta: `${live ? '<span class="ldot"></span><b class="lvt">LIVE</b> · ' : ''}updated ${m.schedAt ? ago(m.schedAt) : ago(m.loadedAt || Date.now())}${live ? ` · ${Object.keys(queue(m)).length} mat${Object.keys(queue(m)).length === 1 ? '' : 's'}` : ''}`, tabs: true, id, active: 'bouts', body });

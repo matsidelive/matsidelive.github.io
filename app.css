@@ -752,3 +752,4 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 /* My Events header no taller than the event screens (Neil, 2026-12-11: "not make the header of the landing page any bigger than the subsequent headers"); title at the event titles largest size */ .hmb .ebd:has(.hcnt){height:80px}.hmb .ebd:has(.hcnt) .evn{font-size:22px!important;height:26px}.hmb .ebd:has(.hcnt) .evs{line-height:1.1}.hmb .ebd:has(.hcnt) .hcnt{margin-top:5px;height:24px}.hmb .ebd:has(.hcnt) .hcnt a b{font-size:17px}
 /* logo at the same spot as on event screens, so it stays still going into an event (Neil, 2026-12-11) */ .hmb .ebd:has(.hcnt) .hlogo{transform:translateY(-17px)}
 .hmb .ebd:has(.hcnt) .hlogo{transform:none;margin-top:-34px}
+/* four facts in the same card height */ .evd .evdr{row-gap:0;padding-top:6px;padding-bottom:6px}.evd .evdr span,.evd .evdr b{line-height:22px}

@@ -1374,12 +1374,12 @@ function eventTab(id, m) {
     // before the start: event facts in the same space, not the countdown and date/venue the header already shows (Neil, 2026-12-11: "Without making the box any bigger, I think this card should hold pertinent information about the event")
     const ppl = m.people || [], wts = new Set(m.bouts.length ? m.bouts.map(b => b.wt) : ppl.map(p => p.weightClass).filter(Boolean)).size;
     const dv = [...new Set(ppl.map(p => p.division).filter(Boolean))];
-    const fct = [[ppl.length || '–', 'Wrestlers'], [wts || '–', 'Weights'], [m.divs.length ? 'Posted' : 'Pending', 'Brackets']];
+    const fct = [[ppl.length || '–', 'Wrestlers'], [teamList(m).length || '–', 'Teams'], [wts || '–', 'Weights'], [m.divs.length ? 'Posted' : 'Pending', 'Brackets']]; // Teams added; Wrestlers opens the full list, Weights the list by weight, no › (Neil, 2026-12-11)
     // a running clock to the start, to the millisecond (Neil, 2026-12-11: "Put a countdown clock instead of the fixed five hours. Include milliseconds"); evClock() ticks it
     // look D (Neil, 2026-12-11: "I like D, but center the text and timing on the left side of the card"; board Mockups/Event tab/Countdown card - 4 looks v2)
     body += `<div class="card evf evd"><div class="evdl"><i>Starts in</i><b class="evcd" data-t="${st.getTime()}">${cdText(st.getTime())}</b>
       <span>${E(fmtTime(i.start, i.tz))}${i.end ? ' – ' + E(fmtTime(i.end, i.tz)) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</span>${dv.length > 1 ? `<span>${E(dv.join(' · '))}</span>` : ''}</div>
-      <div class="evdr">${fct.map(([v, l]) => l === 'Weights' && wts ? `<span>${l}</span><b><a class="evwt" data-act="wbywt">${E(v)} ›</a></b>` : `<span>${l}</span><b>${E(v)}</b>`).join('')}</div></div>`;
+      <div class="evdr">${fct.map(([v, l]) => { const act = l === 'Weights' && wts ? 'wbywt' : l === 'Wrestlers' && ppl.length ? 'wall' : ''; return act ? `<span>${l}</span><b><a class="evwt" data-act="${act}">${E(v)}</a></b>` : `<span>${l}</span><b>${E(v)}</b>`; }).join('')}</div></div>`;
     body += followCard();
   }
   const T = teamList(m);
@@ -2067,6 +2067,7 @@ document.addEventListener('click', async e => {
     case 'hsec': { const h = document.getElementById('sec-' + v); if (h) window.scrollTo({ top: h.getBoundingClientRect().top + scrollY - document.querySelector('.top').offsetHeight - 6, behavior: 'smooth' }); return; }
     case 'wsort': m.ui.wsort = v; return soft();
     case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }
+    case 'wall': m.ui.wsort = 'name'; m.ui.ewq = ''; soft(); setTimeout(() => document.querySelector('.folw .fsh.fix')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
     case 'wbywt': m.ui.folW = true; m.ui.wsort = 'wt'; soft(); setTimeout(() => document.querySelector('.folw .wsrt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
     case 'rmf': { const u = m.ui, [t, ...r] = v.split(':'), x = r.join(':');
       if (t === 'fol') { if (x === '*' || !u.fFol) { u.fFol = null; u.nowMode = 'all'; } else { u.fFol = u.fFol.filter(y => y !== x); if (!u.fFol.length) { u.fFol = null; u.nowMode = 'all'; } } }

@@ -15,7 +15,7 @@ const NOTIFY = (() => {
     ['place', 'Final placement', 'Where they finished', '“{w} placed 3rd at 132”', 'w'],
     ['brackets', 'Brackets posted', 'With their seed', '“Brackets are up · {w} is the #2 seed”', 'e'],
     ['start', 'Event starting', '30 minutes before', '“Tri County starts in 30 minutes”', 'e'],
-    ['team', 'Team results', 'Every wrestler on a followed team', '“{t}: Logan won DEC 6-3”', 't'],
+    ['team', 'Team standings', 'A followed team’s place and points', '“{t} moved up to 2nd · 86.5 pts”', 't'],
   ];
   const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   let P = ls.get('msl_push', { on: false, types: { ...DEF }, skip: {} });

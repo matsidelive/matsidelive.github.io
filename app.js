@@ -246,6 +246,18 @@ function sharedPlace(m, id) { // place among every waiting bout on any mat, in F
     w.sort((a, b) => (a.order || 0) - (b.order || 0)); m._shR = {}; const nm = Math.max(1, Object.keys(q).length); w.forEach((x, i) => { m._shR[x.id] = i / nm + 1; }); m._shS = m.sched; }
   return m._shR[id] ?? null;
 }
+// No-mat line (Jim Butler's screenshot, Eye of the Tiger 2026-12-12: #1087 showed ~12:00 with no mat and went live at 10:55): every bout
+// waiting on a mat, then the no-mat bouts ahead of it in Flo's order, spread over the mats, each counted once
+function noMatPlace(m) {
+  if (m._nmS !== m.sched) { const q = queue(m); let w = 0; for (const k in q) for (const x of q[k]) if (x.activityStatus !== 'live' && x.activityStatus !== 'held') w++;
+    const nm = m.sched.map(a => a.activity).filter(x => !x.area?.name && x.activityStatus !== 'live' && x.activityStatus !== 'completed').sort((a, b) => (a.order || 0) - (b.order || 0));
+    m._nmR = {}; nm.forEach((x, i) => { const b = boutForActivity(m, x); m._nmR[b ? b.id : x.id] = w + i; }); m._nmM = Math.max(1, Object.keys(q).length); m._nmS = m.sched;
+    // bouts Flo hasn't scheduled yet (later rounds): after everything it has, then by bout number
+    const pos = position(m), rest = m.bouts.filter(x => !x.done && !x.bye && !pos[x.id] && !(x.id in m._nmR)).sort((a, c) => (a.num || 1e9) - (c.num || 1e9));
+    rest.forEach((x, i) => { m._nmR[x.id] = w + nm.length + i; }); }
+  return m._nmR[arguments[1]] ?? null;
+}
+noMatPlace.mats = m => m._nmM || 1;
 function inSched(m) { if (m._inS !== m.sched) { m._inSet = new Set(m.sched.map(a => boutForActivity(m, a.activity)?.id).filter(Boolean)); m._inS = m.sched; } return m._inSet; }
 function etaFor(m, b, pos) {
   pos = pos || position(m); const p = pos[b.id]; let now = Date.now();
@@ -290,9 +302,12 @@ function etaFor(m, b, pos) {
   const mats = Math.max(1, Object.keys(queue(m)).length), ahead = m.bouts.filter(x => !x.done && !x.bye && x.div === b.div && before(x)).length;
   const pc = Object.keys(queue(m)).map(k => matPace(m, k).min), pace = pc.length ? med(pc) : DEF_PACE;
   const Q = Object.values(queue(m)).map(q => q.length), wait = Q.length ? Math.min(...Q) : 0; // it joins a mat only after that mat's lined-up bouts
-  const mid = now + (wait + ahead / mats) * pace * 6e4; if (mid - now > 3 * 36e5) return { mat: '', time: 'Later today', sub: 'NO MAT YET', n: ahead };
+  // replay of 7 events (2026-12-12): counting the mats' lined-up bouts twice put no-mat times far too late (today 22 -> 15 min average miss,
+  // six earlier events 27 -> 16); 90% of the pace, as a no-mat bout's wait mixes in forfeits and quick falls
+  const np = noMatPlace(m, b.id);
+  const mid = np != null ? now + np / noMatPlace.mats(m) * pace * 0.9 * 6e4 : now + (wait + ahead / mats) * pace * 6e4; if (mid - now > 3 * 36e5) return { mat: '', time: 'Later today', sub: 'NO MAT YET', n: np ?? ahead };
   const lo = Math.floor((mid - 15 * 6e4) / 9e5) * 9e5, hi = lo + 30 * 6e4;
-  return { mat: '', time: clockT(m, Math.max(lo, now)).replace(/ [AP]M$/, '') + '–' + clockT(m, hi), sub: 'NO MAT YET', n: ahead };
+  return { mat: '', time: clockT(m, Math.max(lo, now)).replace(/ [AP]M$/, '') + '–' + clockT(m, hi), sub: 'NO MAT YET', n: np ?? ahead };
 }
 const etaBox = e => `<span class="eta${e.cls ? ' ' + e.cls : ''}"><b>${E(e.time)}</b><small>${e.mat ? E(e.mat) + ' · ' : ''}${E(e.sub)}</small></span>`;
 

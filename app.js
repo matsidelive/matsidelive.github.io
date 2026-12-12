@@ -1891,13 +1891,57 @@ function boutPage(id, m, rest) {
   const [win, lose] = nextPath(m, b);
   const body = `<div class="mut">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''} · ${st}</div>
     <div class="vs">${nm(b.top)}<div class="x">VS</div>${nm(b.bot, true)}</div>
-    <div class="stat"><div><b>${A.r ? A.r.w + '–' + A.r.l : '–'}</b><span>today</span></div><div><b>${B.r ? B.r.w + '–' + B.r.l : '–'}</b><span>today</span></div></div>
+    <div class="stat">${[[b.top, A], [b.bot, B]].map(([s, X]) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}"><b>${X.r ? X.r.w + '–' + X.r.l : '–'}</b><span>today</span></a>` : '<div><b>–</b><span>today</span></div>').join('')}</div>
+    <div id="mrec"></div>
     ${b.done ? '' : `<div class="path"><b>Winner</b><span>${E(win)}</span></div><div class="path"><b>Loser</b><span>${E(lose)}</span></div>`}
     <h3>Head to head today</h3>${h2h.length ? `<div class="blist">${h2h.map(x => bcard(id, m, x, position(m))).join('')}</div>` : '<div class="mut">No earlier meeting today</div>'}
     <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
     <div id="flolinks" class="mut" style="margin-top:14px"></div>`;
-  setTimeout(() => floLinks(id, b), 0);
+  setTimeout(() => floLinks(id, b), 0); setTimeout(() => recMatch(id, m, b), 0);
   return shell({ ev: m.info.title, title: 'Matchup', back: [history.length > 1 ? 'back' : `e/${id}/now`, 'Back'], tabs: true, id, active: 'bouts', body });
+}
+// Wrestler records (Neil, 2026-12-11; Mockups/Wrestler records): Flo's per-season stats and latest results, and RankWrestlers for NC high school,
+// written by the Mac to /ev/<id>/rec/<personId> (tools/matside_records.py; Davie's saved data read only, the rest from Flo)
+const RECC = {};
+async function recGet(id, m, s) {
+  const pid = s && (s.person || entrantOf(m, s.key)?.person); if (!pid) return null;
+  const k = id + '|' + pid; if (!(k in RECC) || Date.now() - RECC[k].t > 300000) RECC[k] = { t: Date.now(), p: FLO.rec(id, pid) };
+  const v = await RECC[k].p; return v ? { ...v, pid } : null;
+}
+function recSum(v, m) {
+  const c = v.c || [], cur = c[0]?.[0], sea = c.filter(x => x[0] === cur);
+  const add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0);
+  const sw = add(sea, 2), sl = add(sea, 3), bon = add(sea, 4) + add(sea, 5) + add(sea, 6);
+  const d0 = String(m.info.start || '').slice(0, 10), d1 = String(m.info.end || m.info.start || '').slice(0, 10);
+  const ev = (v.e || []).filter(e => !(e.d && e.d >= d0 && e.d <= d1)); // this event's bouts are already on the page
+  return { cur, season: c.length ? `${sw}–${sl}` : null, career: c.length ? `${add(c, 2)}–${add(c, 3)}` : null, bonus: sw ? Math.round(100 * bon / sw) + '%' : null, ev, rw: v.rw };
+}
+const WTX = { F: 'Fall', DEC: 'Dec', MD: 'Maj', TF: 'TF', FOR: 'Forfeit', SV: 'SV', TB: 'TB', DQ: 'DQ', INJ: 'Inj', DFF: 'Default' };
+const recHow = r => [WTX[r[3]] || r[3], r[4]].filter(Boolean).join(' ');
+const shortEv = n => String(n || '').replace(/\bMiddle School\b/g, 'MS').replace(/\bHigh School\b/g, 'HS').replace(/\bChampionships?\b/g, 'Champ').replace(/\bConference\b/g, 'Conf').replace(/\bInvitational\b/g, 'Inv');
+const evDate = d => { if (!d) return ''; const x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(x.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
+async function recFill(id, m, p) {
+  const v = await recGet(id, m, p), el = document.getElementById('recbox'); if (!el || !v) return;
+  const S = recSum(v, m), fl = `https://www.flowrestling.org/people/${v.pid}`, rwl = S.rw?.id ? `https://www.rankwrestlers.com/wrestler/${S.rw.id}` : '';
+  const t = (val, lab, sub, href) => `<a href="${href}" target="_blank" rel="noopener"><b>${E(val)}</b><span>${E(lab)}</span>${sub ? `<small>${E(sub)}</small>` : ''}</a>`;
+  const tiles = [S.season && t(S.season, S.cur, '', fl), S.rw && t('#' + S.rw.k, [S.rw.c, S.rw.w].filter(Boolean).join(' · '), 'RankWrestlers', rwl), S.career && t(S.career, 'Career', '', fl), S.bonus && t(S.bonus, 'Bonus wins', S.cur, fl)].filter(Boolean);
+  if (!tiles.length && !S.ev.length) return;
+  let h = `<div class="rkh"><h3>Record</h3><span>${rwl ? `<a href="${rwl}" target="_blank" rel="noopener">RankWrestlers ›</a>` : ''}<a href="${fl}" target="_blank" rel="noopener">FloWrestling ›</a></span></div>`;
+  if (tiles.length) h += `<div class="rkg" style="--n:${tiles.length}">${tiles.join('')}</div>`;
+  if (S.ev.length) h += `<h3>Earlier results</h3>` + S.ev.slice(0, 2).map(e => `<div class="rv"><div class="rvh"><b>${E(e.n)}</b><span>${E(evDate(e.d))}</span></div>${e.r.map(r => `<div class="rr ${r[0] === 'W' ? 'w' : 'l'}"><i>${r[0]}</i><span class="o">${E(r[1] || 'Forfeit')}<small>${E(String(r[2] || '').toUpperCase())}</small></span><span class="h">${E(recHow(r))}</span><span class="rw">${E(r[6])}</span></div>`).join('')}</div>`).join('');
+  el.innerHTML = h; fadeCut();
+}
+async function recMatch(id, m, b) {
+  const [a, c] = await Promise.all([recGet(id, m, b.top), recGet(id, m, b.bot)]), el = document.getElementById('mrec'); if (!el || (!a && !c)) return;
+  const A = a && recSum(a, m), C = c && recSum(c, m);
+  const cell = (X, f, sub) => { const v = X && X[f]; return `<b class="${v ? '' : 'dim'}">${v ? E(v) : '–'}${v && sub && X[sub] ? `<small>${E(X[sub])}</small>` : ''}</b>`; };
+  const row = (lab, f, sub) => (A?.[f] || C?.[f]) ? `<div class="row">${cell(A, f, sub)}<span>${lab}</span>${cell(C, f, sub)}</div>` : '';
+  const rk = X => X?.rw ? Object.assign(X, { rank: '#' + X.rw.k, rsub: [X.rw.c, X.rw.w].filter(Boolean).join(' · ') }) : X; rk(A); rk(C);
+  let h = row('Season', 'season', 'cur') + row('Rank', 'rank', 'rsub') + row('Career', 'career') + row('Bonus wins', 'bonus');
+  if (h) h = `<h3>Records</h3><div class="mrk">${h}</div>`;
+  const last = X => { const e = X?.ev?.[0]; return e ? `<div class="t">${E(shortEv(e.n))} · ${E(evDate(e.d))}</div>${e.r.slice(0, 5).map(r => `<div class="x ${r[0] === 'W' ? 'w' : 'l'}">${r[0]} · ${E((r[1] || 'Forfeit').split(' ').slice(-1)[0])} · ${E(recHow(r))}</div>`).join('')}` : `<div class="t">Before this event</div><div class="x l">None on Flo</div>`; };
+  if (A?.ev.length || C?.ev.length) h += `<h3>Last results</h3><div class="mlr"><div class="c">${last(A)}</div><div class="c">${last(C)}</div></div>`;
+  el.innerHTML = h; fadeCut();
 }
 async function floLinks(id, b) { // Flo profile links for earlier seasons, from Flo's bout detail
   try { const d = await FLO.boutDetail(id, b.id); const urls = []; (function w(o) { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (typeof v === 'string' && /flowrestling\.org\/(people|athletes|wrestlers|profile)/i.test(v)) urls.push(v); else w(v); } })(d);
@@ -1910,11 +1954,13 @@ function wrestlerPage(id, m, rest) {
   const k = rest[0]; const p = entrantOf(m, k) || { name: k.split('|')[0], team: k.split('|')[1], key: k };
   const bl = wrestlerBouts(m, k), r = record(m, k), nx = bl.find(b => !b.done), pos = position(m), on = followsW(id, k);
   const place = placeOf(m, k);
-  let body = `<div class="stat"><div><b>${r.w}–${r.l}</b><span>today</span></div><div><b>${p.seed || '–'}</b><span>seed</span></div><div><b>${r.f}</b><span>falls</span></div></div>`;
+  const wb = `data-act="wbouts" data-v="${E(k)}"`, brk = bl[0]?.bracketId; // tiles open his bouts and his bracket (Neil, 2026-12-11)
+  let body = `<div class="stat"><a href="#" ${wb}><b>${r.w}–${r.l}</b><span>today</span></a>${brk ? `<a href="#e/${id}/wt/${brk}">` : '<div>'}<b>${p.seed || '–'}</b><span>seed</span>${brk ? '</a>' : '</div>'}<a href="#" ${wb}><b>${r.f}</b><span>falls</span></a></div>`;
   if (nx) { const o = opp(nx, k), ps = pos[nx.id]; const [win, lose] = nextPath(m, nx);
     body += `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/bout/${nx.id}"><div class="k">Next</div><div style="font-size:17px;font-weight:800;margin:4px 0;color:var(--hi)">${E(nx.round || 'Bout')}${nx.n != null && nx.n !== '' ? ' #' + E(nx.n) : ''}${ps ? ' · ' + E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? E(liveTxt(ps.act)) : lineLabel(m, ps.mat, ps.i).toLowerCase()) : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'} · Matchup ›</div>
       <div class="path" style="margin-top:8px"><b>Win</b><span>${E(win)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div></a>`; }
   else if (place) body += `<div class="nb"><div class="k">Finished</div><div style="font-size:17px;font-weight:800;margin-top:4px;color:var(--hi)">${E(place)}</div></div>`;
+  body += `<div id="recbox"></div>`; setTimeout(() => recFill(id, m, p), 0);
   const done = bl.filter(b => b.done);
   body += `<h3>Today</h3>` + (done.length ? done.map(b => { const me = b.top?.key === k ? b.top : b.bot, o = opp(b, k); return `<a class="hr" href="#e/${id}/bout/${b.id}"><span class="wl ${me.winner ? 'w' : 'l'}">${me.winner ? 'W' : 'L'}</span><span class="o">${E(o?.name || '')} <small>${E(o?.code || '')} · ${E(b.round || '')} #${E(b.n)}</small></span><span class="r">${E(resultText(b))}</span></a>`; }).join('') : '<div class="mut">No bouts wrestled yet</div>');
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followw" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button>`;
@@ -2112,6 +2158,7 @@ document.addEventListener('click', async e => {
       const w = folW(id, v); if (w) toggleW(id, w); delete a.dataset.ask; a.className = 'wst'; a.style.color = ''; a.textContent = '☆'; return soft(); }
     case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
+    case 'wbouts': m.ui.fWr = [v]; location.hash = `#e/${id}/bouts`; return;
     case 'fteam': m.ui.fTeam = fTog(m.ui.fTeam, v); reSheet(nowFilterSheet(id, m)); return;
     case 'fdiv': m.ui.fDiv = fTog(m.ui.fDiv, v); reSheet(nowFilterSheet(id, m)); return;
     case 'fwt': m.ui.fWt = fTog(m.ui.fWt, v); reSheet(nowFilterSheet(id, m)); return;

@@ -769,3 +769,30 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 /* search and Group by frozen under the header while the list scrolls (Neil, 2026-12-11: "That grid needs to be frozen at the red line") */ .folw .wtop{position:sticky;z-index:3;margin:0 -11px;padding:6px 11px 8px;background:var(--card)}.folw .wtop .wsrt{margin-bottom:0}
 /* group headings on one line; a long school name fades out (Neil: "We're doing the fade out") and its code and count stay (Neil, 2026-12-11: "Keep team rows to one row, do not wrap") */ .wrl .wgh{flex-wrap:nowrap;white-space:nowrap}.wrl .wgh>b{display:flex;align-items:baseline;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}.wrl .wgh>b .wgn{min-width:0;overflow:hidden;text-overflow:clip}.wrl .wgh>b em{flex:none}.wrl .wgh>span,.wrl .wgh .wgc,.wrl .wgh .wgs{flex:none}
 /* cut-off text fades out at the end, never … (Neil, 2026-12-11); fadeCut() in app.js marks what doesn't fit */ *{text-overflow:clip!important}.ov{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+
+/* Wrestler records (Neil, 2026-12-11; Mockups/Wrestler records) */
+.rkh{display:flex;align-items:baseline;justify-content:space-between;margin:16px 2px 8px}.rkh h3{margin:0}.rkh span{display:flex;gap:12px}.rkh a{font-size:12.5px}
+.rkg{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px}
+.rkg a{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px 8px;text-align:center;color:inherit;font-weight:inherit;min-width:0}
+.rkg b{display:block;font-size:19px;font-weight:800;color:var(--hi)}
+.rkg span{display:block;font-size:10.5px;letter-spacing:.06em;color:var(--mut);font-weight:700;margin-top:3px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.rkg small{display:block;font-size:10px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden}
+.rv{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}
+.rv .rvh{display:flex;justify-content:space-between;padding:9px 12px 7px;border-bottom:1px solid var(--line)}
+.rv .rvh b{font-size:13.5px;color:var(--hi);font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
+.rv .rvh span{font-size:12px;color:var(--mut);flex:none;margin-left:8px}
+.rv .rr{display:grid;grid-template-columns:22px 1fr 70px 40px;align-items:center;gap:6px;padding:7px 12px;border-top:1px solid rgba(255,255,255,.04);font-size:13.5px}
+.rv .rvh+.rr{border-top:0}
+.rv .rr i{font-style:normal;font-weight:800;text-align:center}
+.rv .rr.w i,.rv .rr.w .o{color:var(--hi)}.rv .rr.l i,.rv .rr.l .o{color:var(--dim)}
+.rv .rr .o{font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}.rv .rr .o small{font-weight:700;color:var(--dim);margin-left:5px;font-size:11.5px}
+.rv .rr .h{color:var(--fg);font-weight:600;text-align:center;font-size:12.5px;white-space:nowrap}.rv .rr .rw{color:var(--dim);text-align:center;font-size:12px;font-weight:700}
+.mrk .row{display:grid;grid-template-columns:1fr 92px 1fr;align-items:center;border-top:1px solid var(--line);padding:8px 2px}
+.mrk .row b{font-size:17px;font-weight:800;color:var(--hi)}.mrk .row b:last-child{text-align:right}
+.mrk .row b small{display:block;font-size:10.5px;color:var(--dim);font-weight:700}
+.mrk .row span{text-align:center;font-size:10.5px;letter-spacing:.08em;color:var(--mut);font-weight:800;text-transform:uppercase}
+.mrk .row b.dim{color:#475569}
+.mlr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mlr .c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
+.mlr .c .t{font-size:11px;color:var(--mut);font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden}
+.mlr .c div.x{font-size:12.5px;padding:3px 0;white-space:nowrap;overflow:hidden;font-weight:700}.mlr .c div.x.w{color:var(--hi)}.mlr .c div.x.l{color:var(--dim)}

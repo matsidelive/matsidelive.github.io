@@ -266,5 +266,6 @@ const FLO = (() => {
   }
   // has the event's first bout gone on a mat or finished? The Mac marks it in /status/<id>/started (Neil, 2026-12-09: "Not live until first match starts")
   async function started(id) { return (await fbJSON(`/status/${id}/started`)) === true; }
-  return { normMat, started, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${id}/rec/${pid}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
+  return { rec, normMat, started, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

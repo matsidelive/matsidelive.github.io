@@ -208,6 +208,9 @@ const FLO = (() => {
     const out = divs.map(v => ({ id: v.divisionId, name: v.text, brackets: (opts[v.divisionId] || []).filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) }));
     // Some events file their brackets under a group with no named division (Tri County MS Championship, Dec 11, 2026): keep those too
     for (const [k, list] of Object.entries(opts)) if (!out.some(v => v.id === k) && list.some(b => !b.isDisabled)) out.push({ id: k, name: d.divisionContent?.title || 'Tournament', brackets: list.filter(b => !b.isDisabled).map(b => ({ id: b.bracketId, weight: b.text })) });
+    // weights in number order: Flo lists a weight added later at the end (Eye of the Tiger 2026-12-12: 157 after 285); names that aren't numbers keep their place after them
+    const wn = b => { const n = parseFloat(String(b.weight).replace(/[^\d.]/g, '')); return isNaN(n) ? Infinity : n; };
+    out.forEach(v => v.brackets.sort((a, b) => wn(a) - wn(b)));
     return out;
   }
   async function bracket(id, bracketId) { return viaMac ? fbGet(id, 'b_' + bracketId) : getJSON(`${WWW}${id}/brackets-compact/${bracketId}`); }

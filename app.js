@@ -2408,4 +2408,11 @@ window.addEventListener('resize', () => fitSets());
   document.addEventListener('focusout', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { setTimeout(fix, 60); setTimeout(fix, 350); } });
   const vv = window.visualViewport; if (!vv) return; let h = vv.height;
   vv.addEventListener('resize', () => { if (vv.height > h + 80) setTimeout(fix, 60); h = vv.height; });
+  // also seen with no keyboard (Neil's screenshot, Eye of the Tiger 2026-12-12 11:47: Brackets list, tab bar a quarter of the way up, header gone):
+  // whenever the tab bar isn't at the bottom of the screen or the header isn't at the top, nudge; checked every second and on every return to the app
+  let scAt = 0; window.addEventListener('scroll', () => { scAt = Date.now(); }, { passive: true }); // never nudge mid-scroll
+  const off = () => { const t = document.querySelector('.tabs'); if (!t || !t.offsetHeight || getComputedStyle(t).position !== 'fixed') return false;
+    const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4; };
+  const check = () => { if (!document.hidden && Date.now() - scAt > 800 && !document.activeElement?.matches?.('input,textarea,select') && !document.documentElement.classList.contains('brfull') && off()) fix(); };
+  setInterval(check, 1000); document.addEventListener('visibilitychange', () => setTimeout(check, 300)); window.addEventListener('pageshow', () => setTimeout(check, 300));
 })();

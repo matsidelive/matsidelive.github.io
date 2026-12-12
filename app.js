@@ -601,7 +601,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
 }
 function evState(m) {
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
-  if (!REPLAY && (m.info.status === 'completed' || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
+  if (!REPLAY && ((m.info.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
   return done > 0 || m.sched.some(a => a.activity.activityStatus === 'live') || REPLAY ? 'live' : 'pre';
 }
 // One status line on every event screen, ticking every second (Neil, 2026-12-08: "updating in 14s, going 20 --> 0, also consider how that
@@ -1373,7 +1373,7 @@ function wrList(id, m, ents, eq) {
 function eventTab(id, m) {
   const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
-  const finished = !REPLAY && (i.status === 'completed' || (total && done === total && !m.sched.length));
+  const finished = !REPLAY && ((i.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length));
   const live = !finished && (done > 0 || m.sched.some(a => a.activity.activityStatus === 'live'));
   const f = fol(id), pos = position(m);
   const myW = f.wrestlers;
@@ -1599,6 +1599,8 @@ function clockNow(ls, now = Date.now()) { const c = ls?.clocks?.main; if (!c?.ti
   let t = p[0] * 60 + p[1]; const run = (now - (ls.at || 0)) / 1000; if (ls.at && run > 0 && run < 900) { if (c.status === 'counting-down') t = Math.max(0, t - run); else if (c.status === 'counting-up') t += run; }
   t = Math.ceil(t - 1e-6); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
 const clockRuns = ls => /^counting-(down|up)$/.test(ls?.clocks?.main?.status || '') && ls.at;
+// Flo can call an event completed with bouts still queued (Eye of the Tiger, 2026-12-12 4:04 PM); finished only once the queue is empty
+function schedOpen(m) { return (m.sched || []).some(x => { const a = x.activity || x; return a.activityStatus && !/^(completed|cancelled)$/.test(a.activityStatus); }); }
 function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; const t = clockNow(ls); return `P${ls.periodNumber || 1}${t ? ' · ' + t : ''}`; }
 // every second: re-time running clocks on screen without redrawing
 setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-ck]').forEach(el => { try { const ls = JSON.parse(el.dataset.ck), u = el.querySelector('.u'), t = clockNow(ls); if (u && u.lastChild && u.lastChild.nodeType === 3) u.lastChild.textContent = ` P${ls.periodNumber || 1} ${t}`; } catch (e) {} }); }, 1000);

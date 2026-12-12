@@ -2404,7 +2404,7 @@ window.addEventListener('resize', () => fitSets());
 // 2026-12-11 6:03 PM: tab bar halfway up the screen, header gone). When an input loses focus or the visible area grows back, nudge the page so
 // iOS redraws its fixed bars in place.
 (function () {
-  const fix = () => { const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y); };
+  const fix = () => { const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y); document.documentElement.style.height = '100.01%'; requestAnimationFrame(() => { document.documentElement.style.height = ''; }); };
   document.addEventListener('focusout', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { setTimeout(fix, 60); setTimeout(fix, 350); } });
   const vv = window.visualViewport; if (!vv) return; let h = vv.height;
   vv.addEventListener('resize', () => { if (vv.height > h + 80) setTimeout(fix, 60); h = vv.height; });
@@ -2412,7 +2412,8 @@ window.addEventListener('resize', () => fitSets());
   // whenever the tab bar isn't at the bottom of the screen or the header isn't at the top, nudge; checked every second and on every return to the app
   let scAt = 0; window.addEventListener('scroll', () => { scAt = Date.now(); }, { passive: true }); // never nudge mid-scroll
   const off = () => { const t = document.querySelector('.tabs'); if (!t || !t.offsetHeight || getComputedStyle(t).position !== 'fixed') return false;
-    const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4; };
+    // fixed bars sit on the layout viewport; iOS can let the visible area drift off it, so the bar rides along with the page (Neil, 2026-12-12: "the bottom bar did not stay put on scroll")
+    const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4 || (vv.scale > 0.99 && vv.scale < 1.01 && (Math.abs(vv.offsetTop) > 4 || Math.abs(vv.height - window.innerHeight) > 4)); };
   const check = () => { if (!document.hidden && Date.now() - scAt > 800 && !document.activeElement?.matches?.('input,textarea,select') && !document.documentElement.classList.contains('brfull') && off()) fix(); };
   setInterval(check, 1000); document.addEventListener('visibilitychange', () => setTimeout(check, 300)); window.addEventListener('pageshow', () => setTimeout(check, 300));
 })();

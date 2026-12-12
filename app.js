@@ -1524,7 +1524,7 @@ function nowTab(id, m) {
     const isLive = x.activityStatus === 'live';
     const et = b && !isLive && slot(m, mat, i) >= 2 ? etaFor(m, b, P) : null;
     const mine = b ? mineBout(id, b) : sides.some(s => mineSide(id, s));
-    const clock = isLive && ls ? ` · P${ls.periodNumber || 1} ${ls.clocks?.main?.tick || ''}` : '';
+    const clock = isLive && ls ? ` · P${ls.periodNumber || 1} ${clockNow(ls)}` : '';
     const lines = sides.map((s, k) => s ? `<div class="w"><span${cst(id, s.key)}>${E(s.name)}${followsW(id, s.key) ? ' <span class="st">★</span>' : ''}<span class="t">${E((s.code || '').toUpperCase())}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${isLive && scores[k] != null ? scores[k] : ''}</span></div>` : `<div class="w"><span style="color:var(--dim)">To be decided</span></div>`).join('');
     return `<a class="mrow${mine ? ' mine' : ''}" href="${b ? `#e/${id}/bout/${b.id}` : '#'}"><div class="ml">${showMat ? E(ML(mat)) + ' · ' : ''}${lineLabel(m, mat, i)}${et ? ` · <b class="etat">${E(etaShort(et))}</b>` : ''}${isLive ? `<b class="pill live" style="margin-left:6px">● Live${E(clock)}</b>` : ''}<span>${x.number || b?.n ? '#' + E(x.number || b?.n) + ' · ' : ''}${E(b?.wt || d.weightClassName || '')} ${E(d.roundName || b?.round || '')}</span></div>${lines}</a>`;
   };
@@ -1594,7 +1594,14 @@ function feedLabel(m, b, top) { // an empty side: "#402 winner", with both teams
   if (f.b.n == null || f.b.n === '') return { tbd: true, name: `${f.b.round || 'Bout'} ${f.how}`, code: '' }; // no bout numbers at this event (Five Star, 2026-12-09: showed "#null winner")
   return { tbd: true, name: `#${f.b.n} ${f.how}`, code: '' };
 }
-function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; return `P${ls.periodNumber || 1}${ls.clocks?.main?.tick ? ' · ' + ls.clocks.main.tick : ''}`; }
+// Flo sends the bout clock as it stood at its last update (tick + counting-down + updatedAt), not every second; run it from there like Flo's own page (Neil, 2026-12-12: "I am not seeing the time update")
+function clockNow(ls, now = Date.now()) { const c = ls?.clocks?.main; if (!c?.tick) return ''; const p = String(c.tick).split(':').map(Number); if (p.length !== 2 || p.some(isNaN)) return c.tick;
+  let t = p[0] * 60 + p[1]; const run = (now - (ls.at || 0)) / 1000; if (ls.at && run > 0 && run < 900) { if (c.status === 'counting-down') t = Math.max(0, t - run); else if (c.status === 'counting-up') t += run; }
+  t = Math.ceil(t - 1e-6); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+const clockRuns = ls => /^counting-(down|up)$/.test(ls?.clocks?.main?.status || '') && ls.at;
+function liveBits(m, b, pos) { const p = pos[b.id], ls = p?.act?.detail?.liveState; if (!ls) return ''; const t = clockNow(ls); return `P${ls.periodNumber || 1}${t ? ' · ' + t : ''}`; }
+// every second: re-time running clocks on screen without redrawing
+setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-ck]').forEach(el => { try { const ls = JSON.parse(el.dataset.ck), u = el.querySelector('.u'), t = clockNow(ls); if (u && u.lastChild && u.lastChild.nodeType === 3) u.lastChild.textContent = ` P${ls.periodNumber || 1} ${t}`; } catch (e) {} }); }, 1000);
 // Status box, one grammar for every card (Neil, 2026-12-08: "consistency across formatting of all bout types"):
 // line 1 where (MAT 1 · #327, or BOUT #331), line 2 the main value (time, score or result), line 3 STATE · detail. Border only marks live (blue) and up next (amber).
 // the same short time everywhere outside the status box too: ~5:20 (no AM/PM), <15 min, ~6:15 for the middle of a no-mat window, Later
@@ -1636,7 +1643,8 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
     const lsc = lt && lb && lt.score != null && lb.score != null ? `${mcSpan(m, b, b.top, lt.score)}<i class="dash">-</i>${mcSpan(m, b, b.bot, lb.score)}` : '';
     // Short values so the time never sets the box width (Neil, 2026-12-08): ~8:21 (no AM/PM: it's one day), Next, <15 min, ~10:00, Later
     const hm = t => String(t).replace(/\s?[AP]M/g, '');
-    if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
+    if (e.cls === 'live') { box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' ')); const ls = pos[b.id]?.act?.detail?.liveState;
+      if (clockRuns(ls)) box = box.replace('<span class="bst live"', `<span class="bst live" data-ck="${E(JSON.stringify({ periodNumber: ls.periodNumber || 1, at: ls.at, clocks: { main: ls.clocks.main } }))}"`); }
     else if (e.cls === 'held') box = sbox('', mt, lsc || '–', 'Not live', '');
     else if (e.cls === 'pend') box = sbox('', mt, 'Done', 'Pending', ''); // off the mat, result not on Flo yet
     else if (e.time === 'Up next') box = e.n === 0 ? sbox('deck', mt, 'Up now', '', '', 1) : sbox('deck', mt, 'Next', 'On deck', ''); // mat between bouts: the next one is up now (Neil, 2026-12-11: "it should say now in between the time it goes live")

@@ -1241,7 +1241,7 @@ async function eventRoute(id, page, rest, isSoft) {
   FROMALERT = false; startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
-  const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, t: teamPage, scores: scoresTab }[page] || eventTab;
+  const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
 
@@ -1906,10 +1906,13 @@ function boutPage(id, m, rest) {
 // written by the Mac to /ev/<id>/rec/<personId> (tools/matside_records.py; Davie's saved data read only, the rest from Flo)
 const RECC = {};
 async function recGet(id, m, s) {
-  const pid = s && (s.person || entrantOf(m, s.key)?.person); if (!pid) return null;
-  const k = id + '|' + pid; if (!(k in RECC) || Date.now() - RECC[k].t > 300000) RECC[k] = { t: Date.now(), p: FLO.rec(id, pid) };
-  const v = await RECC[k].p; return v ? { ...v, pid } : null;
+  const e = s && entrantOf(m, s.key), fid = s && (s.person || e?.person), pid = fid || (e ? nkey(e) : null); if (!pid) return null;
+  const k = id + '|' + pid; if (!(k in RECC) || Date.now() - RECC[k].t > 300000) { const c = RECC[k] = { t: Date.now(), p: FLO.rec(id, pid) }; c.p.then(v => { c.v = v; c.done = 1; }); }
+  const v = await RECC[k].p; return v ? { ...v, pid: fid || null } : null;
 }
+// record key for a wrestler with no Flo profile, the same as the Mac's (matside_records.py nkey)
+const nkey = e => 'n_' + `${e.name}|${e.team}`.replace(/[.$#\[\]\/]/g, '_');
+function recNow(id, m, s) { const e = entrantOf(m, s.key), pid = s.person || e?.person || (e ? nkey(e) : ''), c = RECC[id + '|' + pid]; return c && c.done ? (c.v ? { ...c.v, pid: s.person || e?.person || null } : false) : undefined; }
 function recSum(v, m) {
   const c = v.c || [], cur = c[0]?.[0], sea = c.filter(x => x[0] === cur);
   const add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0);
@@ -1925,10 +1928,11 @@ const evDate = d => { if (!d) return ''; const x = new Date(d + 'T12:00:00'); re
 async function recFill(id, m, p) {
   const v = await recGet(id, m, p), el = document.getElementById('recbox'); if (!el || !v) return;
   const S = recSum(v, m), fl = `https://www.flowrestling.org/people/${v.pid}`, rwl = S.rw?.id ? `https://www.rankwrestlers.com/wrestler/${S.rw.id}` : '';
-  const t = (val, lab, sub, href) => `<a href="${href}" target="_blank" rel="noopener"><b>${E(val)}</b><span>${E(lab)}</span>${sub ? `<small>${E(sub)}</small>` : ''}</a>`;
-  const tiles = [S.season && t(S.season, S.cur, '', fl), S.rw && t('#' + S.rw.k, [S.rw.c, S.rw.w].filter(Boolean).join(' · '), 'RankWrestlers', rwl), S.career && t(S.career, 'Career', '', fl), S.bonus && t(S.bonus, 'Bonus wins', S.cur, fl)].filter(Boolean);
+  const pf = `#e/${id}/pf/${encodeURIComponent(p.key)}`; // every record tile opens his profile (Neil, 2026-12-12)
+  const t = (val, lab, sub) => `<a href="${pf}"><b>${E(val)}</b><span>${E(lab)}</span>${sub ? `<small>${E(sub)}</small>` : ''}</a>`;
+  const tiles = [S.season && t(S.season, S.cur, ''), S.rw && t('#' + S.rw.k, [S.rw.c, S.rw.w].filter(Boolean).join(' · '), 'RankWrestlers'), S.career && t(S.career, 'Career', ''), S.bonus && t(S.bonus, 'Bonus wins', S.cur)].filter(Boolean);
   if (!tiles.length && !S.ev.length) return;
-  let h = `<div class="rkh"><h3>Record</h3><span>${rwl ? `<a href="${rwl}" target="_blank" rel="noopener">RankWrestlers ›</a>` : ''}<a href="${fl}" target="_blank" rel="noopener">FloWrestling ›</a></span></div>`;
+  let h = `<div class="rkh"><h3>Record</h3><span><a href="${pf}">Profile ›</a></span></div>`;
   if (tiles.length) h += `<div class="rkg" style="--n:${tiles.length}">${tiles.join('')}</div>`;
   if (S.ev.length) h += `<h3>Earlier results</h3>` + S.ev.slice(0, 2).map(e => `<div class="rv"><div class="rvh"><b>${E(e.n)}</b><span>${E(evDate(e.d))}</span></div>${e.r.map(r => `<div class="rr ${r[0] === 'W' ? 'w' : 'l'}"><i>${r[0]}</i><span class="o">${E(r[1] || 'Forfeit')}<small>${E(String(r[2] || '').toUpperCase())}</small></span><span class="h">${E(recHow(r))}</span><span class="rw">${E(r[6])}</span></div>`).join('')}</div>`).join('');
   el.innerHTML = h; fadeCut();
@@ -1969,6 +1973,66 @@ function wrestlerPage(id, m, rest) {
   if (on) { const c = wColor(id, k); body += `<button class="skip" data-act="wcolor" data-v="${E(k)}"><i class="cdi" style="background:${c || 'var(--lblue)'}"></i> Color in lineups: ${c ? E(WCOLORS.find(x => x[1] === c)?.[0] || 'Custom') : 'Standard'} ›</button>`; }
   const status = nx ? 'still alive' : place || (bl.length ? 'done for the day' : '');
   return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
+}
+
+// Wrestler profile (Neil, 2026-12-12: "a wrestler profile page with as much data as we can fit onto it, not for current event, but as much history
+// as we have"; board Mockups/Wrestler profile). From the Mac's record (/ev/<id>/rec/<personId>, or n_<name|team> with no Flo profile): Flo's
+// per-season stats, every event on his Flo profile (results where Flo shows them, W/L marks where it hides them), hometown, class year,
+// RankWrestlers. Every tile and row opens its own place (Neil: "Yes, build it now").
+const GRD = { Fr: 'Freshman', So: 'Sophomore', Jr: 'Junior', Sr: 'Senior' };
+const LVL = { 'high-school': 'HS', youth: 'Youth', other: 'Other', college: 'College', 'middle-school': 'MS' };
+const seaOf = d => { if (!d) return ''; const y = +d.slice(0, 4), mo = +d.slice(5, 7); return mo >= 8 ? `${y}-${String(y + 1).slice(2)}` : `${y - 1}-${String(y).slice(2)}`; };
+const pfOpen = (m, k) => (m.ui.pfo || {})[k] ?? m.ui.pfo0?.includes(k);
+function profilePage(id, m, rest) {
+  const k = rest[0], p = entrantOf(m, k) || { name: k.split('|')[0], team: k.split('|')[1], key: k }, on = followsW(id, k);
+  const v = recNow(id, m, p);
+  if (v === undefined) recGet(id, m, p).then(() => { if (route()[2] === 'pf') soft(); });
+  const fl = v?.pid ? `https://www.flowrestling.org/people/${v.pid}` : '', rw = v?.rw, rwl = rw?.id ? `https://www.rankwrestlers.com/wrestler/${rw.id}` : '';
+  const C = v?.c || [], add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0), cur = C[0]?.[0], sea = C.filter(x => x[0] === cur);
+  const W = add(C, 2), L = add(C, 3), F = add(C, 4), T = add(C, 5), MJ = add(C, 6), D = add(C, 7), O = Math.max(0, W - F - T - MJ - D);
+  const sw = add(sea, 2), sl = add(sea, 3);
+  const yr = v?.y, endY = new Date().getMonth() >= 7 ? new Date().getFullYear() + 1 : new Date().getFullYear(), g = rw?.g ? GRD[rw.g] || rw.g : yr ? (n => n >= 9 && n <= 12 ? GRD[['Fr', 'So', 'Jr', 'Sr'][n - 9]] : n >= 1 && n < 9 ? `Grade ${n}` : '')(12 - (yr - endY)) : '';
+  let b = `<div class="pfid"><div class="l1">${[E(schoolName(p.team)), E(p.wt || ''), g && E(g), yr && `Class of ${yr}`].filter(Boolean).join(' · ')}</div>${v?.h ? `<div class="l2">${E(v.h)}</div>` : ''}
+    <div class="src">${fl ? `<a href="${fl}" target="_blank" rel="noopener">FLO PROFILE</a>` : '<span class="no">FLO PROFILE</span>'}${rwl ? `<a href="${rwl}" target="_blank" rel="noopener">RANKWRESTLERS</a>` : ''}</div>
+    <div class="pfb"><button class="${on ? 'on' : ''}" data-act="followw" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button><button data-act="wbouts" data-v="${E(k)}">Today ›</button></div></div>`;
+  if (v === undefined) return shell({ ev: m.info.title, title: p.name, label: 'Profile', back: ['back', 'Back'], tabs: true, id, active: 'brackets', body: b + '<div class="mut" style="text-align:center;margin-top:20px">Loading…</div>' });
+  // record tiles
+  const tl = [];
+  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="pf-s-${cur}"><b>${sw}–${sl}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · '))}</small></a>`);
+  else if (rw?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(rw.r)}</b><span>This season</span><small>HS</small></a>`);
+  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="pf-sea"><b>${W}–${L}</b><span>Career</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
+  if (rw) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(rw.k)}</b><span>NC ${E([rw.c, rw.w].filter(Boolean).join(' '))}</span><small>RankWrestlers</small></a>`);
+  if (W) tl.push(`<a href="#" data-act="pfgo" data-v="pf-how"><b>${Math.round(100 * (F + T + MJ) / W)}%</b><span>Bonus</span><small>career</small></a>`);
+  if (tl.length) b += `<div class="pfsec"><b>Record</b></div><div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
+  // past results against wrestlers in his bracket today
+  const ev = (v?.e || []).filter(e => e.n), mates = entrants(m).filter(x => x.key !== k && String(x.wt) === String(p.wt) && (x.div || '') === (p.div || ''));
+  const nm = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').trim(), byN = new Map(mates.map(x => [nm(x.name), x]));
+  const oppLink = (name, code) => { const x = byN.get(nm(name)) || entrants(m).find(y => nm(y.name) === nm(name)); return x ? `<a href="#e/${id}/pf/${encodeURIComponent(x.key)}">${E(name)}</a>` : E(name || 'Forfeit'); };
+  const td = []; for (const e of ev) for (const r of e.r || []) if (byN.has(nm(r[1]))) td.push([r, e]);
+  if (td.length) b += `<div class="pfsec"><b>In today's ${E(p.wt)} bracket</b></div><div class="pfe">` + td.map(([r, e]) => `<div class="pfr ${r[0] === 'W' ? 'w' : 'l'}"><i>${r[0]}</i><span class="o">${oppLink(r[1])}<small>${E(String(r[2] || '').toUpperCase())}</small><em>${E(shortEv(e.n))} · ${E(evDate(e.d))}</em></span><span class="h">${E(recHow(r))}</span></div>`).join('') + '</div>';
+  // how he wins (career)
+  if (W) { const cols = [['F', F, 'Fall', '#3b82f6'], ['TF', T, 'Tech', '#60a5fa'], ['MD', MJ, 'Major', '#93c5fd'], ['DEC', D, 'Dec', '#cbd5e1'], ['O', O, 'Other', '#475569']];
+    b += `<div class="pfsec pfa" id="pf-how"><b>How he wins</b><span>${W} wins</span></div><div class="pfwt"><div class="bar">${cols.filter(c => c[1]).map(c => `<i style="flex:${c[1]};background:${c[3]}"></i>`).join('')}</div><div class="lg">${cols.map(c => `<button class="${m.ui.pfw === c[0] ? 'on' : ''}" data-act="pfwin" data-v="${c[0]}"><b>${c[1]}</b><span><em style="background:${c[3]}"></em>${c[2]}</span></button>`).join('')}</div></div>`; }
+  // season by season
+  if (C.length) b += `<div class="pfsec pfa" id="pf-sea"><b>Season by season</b></div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="pf-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
+  // events by season
+  if (ev.length) {
+    if (!m.ui.pfo0 || m.ui.pfk !== k) { m.ui.pfk = k; m.ui.pfo = {}; m.ui.pfo0 = ev.filter(e => e.r?.length).slice(0, 2).map(e => e.d + e.n); }
+    const wf = m.ui.pfw, keep = r => !wf || (wf === 'O' ? r[0] === 'W' && !['F', 'TF', 'MD', 'DEC'].includes(r[3]) : r[0] === 'W' && r[3] === wf);
+    const list = wf ? ev.filter(e => (e.r || []).some(keep)) : ev, groups = new Map();
+    for (const e of list) { const s0 = seaOf(e.d); if (!groups.has(s0)) groups.set(s0, []); groups.get(s0).push(e); }
+    b += `<div class="pfsec"><b>Events</b><span>${wf ? `<button class="pfclr" data-act="pfwin" data-v="${wf}">${E({ F: 'Falls', TF: 'Tech falls', MD: 'Majors', DEC: 'Decisions', O: 'Other wins' }[wf])} ✕</button>` : `${ev.length} on Flo`}</span></div>`;
+    for (const [s0, L0] of groups) { const cs = C.filter(x => x[0] === s0), rec0 = cs.length ? ` · ${add(cs, 2)}–${add(cs, 3)}` : '';
+      b += `<div class="pfsea pfa" id="pf-s-${E(s0)}">${E(s0)}<span>${L0.length} event${L0.length > 1 ? 's' : ''}${rec0}</span></div>`;
+      for (const e of L0) { const rows = (e.r || []).filter(keep), ek = e.d + e.n, op = wf ? true : pfOpen(m, ek), dt = e.d ? new Date(e.d + 'T12:00:00') : null;
+        const w = (e.r || []).filter(r => r[0] === 'W').length, l = (e.r || []).length - w, wt = (e.r || [])[0]?.[6];
+        const right = e.r?.length ? `<span class="prc">${w}–${l}</span>` : e.wl ? `<span class="pdots">${[...e.wl].map(c => `<i class="${c === 'L' ? 'l' : ''}">${c}</i>`).join('')}</span>` : '';
+        b += `<div class="pfe"><${rows.length ? `button data-act="pfev" data-v="${E(ek)}"` : 'div'} class="eh"><span class="d">${dt ? dt.toLocaleDateString('en-US', { month: 'short' }) : ''}<b>${dt ? dt.getDate() : ''}</b></span><span class="n">${E(e.n)}${wt ? `<small>${E(wt)}</small>` : ''}</span><span class="x">${right}</span><span class="ch">${rows.length ? (op ? '▾' : '›') : ''}</span></${rows.length ? 'button' : 'div'}>`;
+        if (op) b += rows.map(r => `<div class="pfr ${r[0] === 'W' ? 'w' : 'l'}"><i>${r[0]}</i><span class="o">${oppLink(r[1])}<small>${E(String(r[2] || '').toUpperCase())}</small>${r[5] ? `<em>${E(r[5])}</em>` : ''}</span><span class="h">${E(recHow(r))}</span></div>`).join('');
+        b += '</div>'; } }
+  }
+  if (!v || (!C.length && !ev.length && !rw)) b += `<div class="mut" style="text-align:center;margin-top:18px">No history found yet</div>`;
+  return shell({ ev: m.info.title, title: p.name, label: 'Profile', back: ['back', 'Back'], tabs: true, id, active: 'brackets', body: `<div class="pf">${b}</div>` });
 }
 
 // 17 · Team
@@ -2161,6 +2225,9 @@ document.addEventListener('click', async e => {
     case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
     case 'wbouts': m.ui.fWr = [v]; location.hash = `#e/${id}/bouts`; return;
+    case 'pfgo': { const t = document.getElementById(v), hb = document.querySelector('.top')?.getBoundingClientRect().bottom || 0; if (t) scrollTo({ top: scrollY + t.getBoundingClientRect().top - hb - 8, behavior: 'smooth' }); return; }
+    case 'pfev': { const o = m.ui.pfo || (m.ui.pfo = {}); o[v] = !pfOpen(m, v); return soft(); }
+    case 'pfwin': m.ui.pfw = m.ui.pfw === v ? null : v; return soft();
     case 'fteam': m.ui.fTeam = fTog(m.ui.fTeam, v); reSheet(nowFilterSheet(id, m)); return;
     case 'fdiv': m.ui.fDiv = fTog(m.ui.fDiv, v); reSheet(nowFilterSheet(id, m)); return;
     case 'fwt': m.ui.fWt = fTog(m.ui.fWt, v); reSheet(nowFilterSheet(id, m)); return;

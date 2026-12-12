@@ -7,7 +7,7 @@ var BOOTLOG = { v: (document.querySelector('script[src^="app.js"]')?.getAttribut
 function lsFree() { try {
   for (const k of ['msl_days', 'msl_meta', 'msl_meta2']) localStorage.removeItem(k);
   let ev = {}; try { ev = JSON.parse(localStorage.getItem('msl') || '{}').events || {}; } catch (e) {}
-  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_pace_') && !(k.slice(9) in ev)) localStorage.removeItem(k); }
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_pace_') && !(k.slice(9) in ev)) localStorage.removeItem(k); if (k && k.startsWith('msl_f_') && !(k.slice(6) in ev)) localStorage.removeItem(k); }
 } catch (e) {} }
 try { let n = 0; const big = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), l = (localStorage.getItem(k) || '').length; n += l; if (l > 20000) big.push(k + ':' + l); } BOOTLOG.ls = n + ' ' + big.join(' '); } catch (e) {}
 lsFree();
@@ -63,8 +63,13 @@ const last = n => String(n || '').split(' ').slice(1).join(' ') || n;
 // ---------------- Event model ----------------
 const M = {}; // eventId -> model
 function model(id) {
-  return M[id] || (M[id] = { id, info: null, divs: [], br: {}, bouts: [], byId: {}, sched: [], schedAt: 0, scores: [], teams: [], people: [], codes: {}, err: '', loaded: false, timers: [], ui: { nowMode: null, fTeam: null, fWt: null, fMat: null, div: null, scoreGroup: null, finder: null, finderDiv: null, finderWt: null, q: '' } });
+  return M[id] || (M[id] = { id, info: null, divs: [], br: {}, bouts: [], byId: {}, sched: [], schedAt: 0, scores: [], teams: [], people: [], codes: {}, err: '', loaded: false, timers: [], ui: { nowMode: null, fTeam: null, fWt: null, fMat: null, div: null, scoreGroup: null, finder: null, finderDiv: null, finderWt: null, q: '' } }, fLoad(id));
 }
+// filters stay set when you leave the app and come back (Neil, 2026-12-12: "Any set filters are held when they come back after leaving"); kept per event on the phone
+const FKEYS = ['nowMode', 'fFol', 'fWr', 'fTeam', 'fDiv', 'fWt', 'fMat'];
+function fLoad(id) { try { const f = JSON.parse(localStorage.getItem('msl_f_' + id) || 'null'); if (f) for (const k of FKEYS) if (k in f) M[id].ui[k] = f[k]; } catch (e) {} return M[id]; }
+function fSave() { const r = route(); if (r[0] !== 'e' || !M[r[1]]) return; const u = M[r[1]].ui, f = {}; for (const k of FKEYS) if (u[k] != null && !(Array.isArray(u[k]) && !u[k].length)) f[k] = u[k];
+  const j = JSON.stringify(f), k = 'msl_f_' + r[1]; try { if (j === '{}') localStorage.removeItem(k); else if (localStorage.getItem(k) !== j) localStorage.setItem(k, j); } catch (e) {} }
 const key = (name, team) => `${name}|${team}`;
 // School name without the school type: "China Grove Middle School" -> "China Grove" (Neil, 2026-12-07: "Show school name. Don't need to say middle school")
 function schoolName(team) { const t = String(team || '').trim(), s = t.replace(/\s+(middle|high|junior high|intermediate|elementary|charter|academy)?\s*(school|ms|hs)$/i, '').trim(); return s || t; }
@@ -677,7 +682,7 @@ function fitTitle() {
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
-function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
+function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts

@@ -1930,7 +1930,8 @@ function teamPage(id, m, rest) {
   const ppl = entrants(m).filter(p => p.team === t).sort((a, b) => (a.div || '').localeCompare(b.div || '') || parseFloat(a.wt) - parseFloat(b.wt));
   const pos = position(m);
   const alive = ppl.filter(p => wrestlerBouts(m, p.key).some(b => !b.done)).length;
-  let body = `<div class="stat"><div><b>${row ? ord(row.place) : '–'}</b><span>place now</span></div><div><b>${row ? E(row.score) : '–'}</b><span>points</span></div><div><b>${alive}</b><span>still in</span></div></div>`;
+  const sh = `#e/${id}/scores`; // every tile opens Team scores (Neil, 2026-12-11)
+  let body = `<div class="stat"><a href="${sh}"><b>${row ? ord(row.place) : '–'}</b><span>place now</span></a><a href="${sh}"><b>${row ? E(row.score) : '–'}</b><span>points</span></a><a href="${sh}"><b>${alive}</b><span>still in</span></a></div>`;
   let lastDiv = null;
   for (const p of ppl) {
     if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }

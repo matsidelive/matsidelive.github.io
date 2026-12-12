@@ -64,7 +64,7 @@ tr.tap{cursor:pointer}
 .chip.go{background:var(--blue);color:#fff}
 .path{font-size:13px;padding:8px 0;border-top:1px solid var(--line);display:flex;gap:8px}
 .path b{min-width:64px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding-top:1px}
-.stat{display:flex;gap:8px;margin:2px 0 14px}.stat div{flex:1;background:var(--card);border-radius:12px;padding:10px;text-align:center}
+.stat{display:flex;gap:8px;margin:2px 0 14px}.stat a{color:inherit;font-weight:inherit}.stat div,.stat a{flex:1;background:var(--card);border-radius:12px;padding:10px;text-align:center}
 .stat b{display:block;font-size:20px;font-weight:800;color:var(--hi)}.stat span{font-size:11px;color:var(--mut);font-weight:600}
 .hr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:9px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .hr .wl{font-weight:800;width:20px;flex:none}.hr .wl.l{color:var(--dim)}.hr .wl.w{color:var(--hi)} /* green and red are mat colors only, never win/loss (Neil, 2026-12-08): W bright, L dimmed, like the bout cards */

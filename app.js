@@ -1337,7 +1337,7 @@ function wrList(id, m, ents, eq) {
   const opened = g => (m.ui.wopen?.[v] || []).includes(g);
   const row = (e, g) => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase();
     const c1 = v === 'team' ? '' : `<i class="wc">${E((e.code || '').toUpperCase())}</i>`, c2 = v === 'wt' ? '' : `<i class="ww">${E(e.wt || '')}</i>`;
-    return `<button class="wrr${on ? ' on' : ''}${g != null && !opened(g) ? ' gc' : ''}" data-act="followw" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c1}${c2}</button>`; };
+    return `<button class="wrr${on ? ' on' : ''}${g != null && !opened(g) ? ' gc' : ''}" data-href="#e/${id}/w/${encodeURIComponent(e.key)}" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs" data-act="followw" data-v="${E(e.key)}">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c1}${c2}</button>`; };
   if (v === 'name') return ents.map(e => row(e)).join('');
   const key = e => v === 'wt' ? String(e.wt || '–') : v === 'div' ? (e.div || '–') : (e.team || '–'), groups = new Map();
   for (const e of ents) { const g = key(e); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); }
@@ -1345,6 +1345,7 @@ function wrList(id, m, ents, eq) {
   const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
   return order.map(g => { const l = groups.get(g), vis = l.filter(e => !eq || (e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase()).includes(eq)).length;
     const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
+    // only the ☆ follows; the row opens the wrestler's page (Neil, 2026-12-12: "only selecting the star follows the wrestler or team, not the whole row")
     // a team heading carries its own ☆, so a team can be followed right here
     return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>${l.length}</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
 }

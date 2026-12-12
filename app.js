@@ -2419,6 +2419,12 @@ window.addEventListener('resize', () => fitSets());
   const off = () => { const t = document.querySelector('.tabs'); if (!t || !t.offsetHeight || getComputedStyle(t).position !== 'fixed') return false;
     // fixed bars sit on the layout viewport; iOS can let the visible area drift off it, so the bar rides along with the page (Neil, 2026-12-12: "the bottom bar did not stay put on scroll")
     const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4 || (vv.scale > 0.99 && vv.scale < 1.01 && (Math.abs(vv.offsetTop) > 4 || Math.abs(vv.height - window.innerHeight) > 4)); };
+  // report what the phone sees when the bar is out of place (Neil's Scores screenshot, 2026-12-12 12:06: bar mid-screen, cause unknown off an iPhone)
+  let repAt = 0; const report = why => { if (Date.now() - repAt < 30000) return; repAt = Date.now(); try { const t = document.querySelector('.tabs')?.getBoundingClientRect(), h = document.querySelector('.top')?.getBoundingClientRect(), de = document.documentElement;
+    ACC.write('PATCH', `/push/${ACC.me().uid}/diag/tab/${Date.now()}`, { why, v: (document.querySelector('script[src*="app.js"]')?.src || '').split('v=')[1] || '', r: location.hash, sy: Math.round(scrollY), ih: innerHeight, iw: innerWidth, vh: Math.round(vv.height), vt: Math.round(vv.offsetTop), vs: vv.scale, pt: Math.round(vv.pageTop),
+      tt: t ? Math.round(t.top) : null, tb: t ? Math.round(t.bottom) : null, ht: h ? Math.round(h.top) : null, dh: de.scrollHeight, ch: de.clientHeight, sa: matchMedia('(display-mode: standalone)').matches, ks: document.activeElement?.tagName || '' }); } catch (e) {} };
+  setInterval(() => { if (!document.hidden && ACC.on && ACC.me && document.querySelector('.tabs') && off()) report(Date.now() - scAt < 800 ? 'scrolling' : 'still'); }, 1000);
+  window.addEventListener('scroll', () => { if (!document.hidden && ACC.on && document.querySelector('.tabs') && off()) report('scroll'); }, { passive: true });
   const check = () => { if (!document.hidden && Date.now() - scAt > 800 && !document.activeElement?.matches?.('input,textarea,select') && !document.documentElement.classList.contains('brfull') && off()) fix(); };
   setInterval(check, 1000); document.addEventListener('visibilitychange', () => setTimeout(check, 300)); window.addEventListener('pageshow', () => setTimeout(check, 300));
 })();

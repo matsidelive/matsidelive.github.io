@@ -42,26 +42,33 @@ const FLO = (() => {
   function watch(id, onChange) {
     unwatch(id);
     if (typeof EventSource === 'undefined') return false;
-    const L = live[id] = { map: null, ok: false, at: 0, fn: onChange, es: new EventSource(`${FB}/ev/${id}/v.json${AQ()}`) };
+    const L = live[id] = { map: null, ok: false, at: 0, beat: Date.now(), fn: onChange, es: new EventSource(`${FB}/ev/${id}/v.json${AQ()}`) };
     const got = (ev, isPatch) => {
       let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
       const path = (d.path || '/').replace(/^\//, ''), data = d.data;
       if (!path) L.map = isPatch ? { ...(L.map || {}), ...(data || {}) } : (data || {});
       else { L.map = { ...(L.map || {}) }; if (data == null) delete L.map[path]; else L.map[path] = data; }
-      L.ok = true; L.at = Date.now();
+      L.ok = true; L.at = L.beat = Date.now();
       verP[id] = { t: Date.now(), v: Promise.resolve(L.map) };
       onChange();
     };
     L.es.addEventListener('put', e => got(e, false));
     L.es.addEventListener('patch', e => got(e, true));
-    L.es.addEventListener('keep-alive', () => { L.ok = true; });
+    L.es.addEventListener('keep-alive', () => { L.ok = true; L.beat = Date.now(); });
     L.es.onerror = () => { L.ok = false; }; // EventSource reconnects by itself; meanwhile the 10 s checks carry on
     L.es.addEventListener('cancel', () => { L.ok = false; L.es.close(); });
     return true;
   }
   if (typeof ACC !== 'undefined' && ACC.on) ACC.onToken(() => Object.keys(live).forEach(id => watch(id, live[id].fn))); // a renewed sign-in reopens the live connections with it
   function unwatch(id) { const L = live[id]; if (L) { L.es.close(); delete live[id]; } }
-  const streaming = id => !!(live[id]?.ok && live[id].map?.event); // connected and the Mac has this event
+  // a connection can die without an error (Jim Butler, Eye of the Tiger 2026-12-12: scores stuck 10-12 min until he restarted, after switching
+  // to Messages): Firebase sends a keep-alive about every 30 s, so 50 s of silence means dead. Then the phone reads directly and the connection
+  // is reopened; it is also reopened whenever the app comes back on screen
+  const STALE = 50000, alive = L => L && Date.now() - L.beat < STALE;
+  const streaming = id => !!(live[id]?.ok && live[id].map?.event && alive(live[id])); // connected, current, and the Mac has this event
+  const rewatch = id => { const L = live[id]; if (!L) return; delete verP[id]; watch(id, L.fn); try { L.fn(); } catch (e) {} };
+  setInterval(() => { Object.keys(live).forEach(id => { if (!alive(live[id])) rewatch(id); }); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Object.keys(live).forEach(rewatch); });
   const pushedAt = id => live[id]?.at || 0;
   function versions(id) { // memoized for 4 s so one refresh asks once
     want(id);

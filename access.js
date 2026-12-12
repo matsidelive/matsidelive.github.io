@@ -261,8 +261,9 @@ const ACC = (() => {
     const q = P.req[u], a = P.acc[u] || {};
     if (!q) return shellP('Request', '', `<div class="mut">That request isn't here any more.</div><a class="btn sec" href="#people">All people</a>`, 'people');
     const kv = (k, v) => `<div class="acckv"><span>${k}</span><b>${E(v)}</b></div>`;
+    const sms = c => { const d = String(c || '').replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 7 ? `<div class="acckv"><span>Mobile</span><b><a href="sms:${d}">${E(c)}</a></b></div>` : kv('Mobile', c || '—'); }; // tap to text (Neil, 2026-12-11)
     const open = a.s !== 'approved' && !((a.at || 0) >= (q.at || 0));
-    const facts = `${kv('Mobile', q.contact || '—')}${q.how ? kv('Referred by', q.how) : ''}${kv('Device', phoneOf(q.ua))}${kv('Asked', ago(q.at))}`;
+    const facts = `${sms(q.contact)}${q.how ? kv('Referred by', q.how) : ''}${kv('Device', phoneOf(q.ua))}${kv('Asked', ago(q.at))}`;
     const top = open ? `<div class="accbtns" style="margin-bottom:14px"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div>`
       : a.s === 'approved' ? `<div class="card accjoined"><div class="accok sm">✓</div><div><b>${E(q.first || 'They')} ${a.at && a.at >= (q.at || 0) ? 'is approved' : 'was already approved'}</b><div class="mut">Their phone opens by itself.</div></div></div><a class="btn sec" href="#people/p/${E(u)}" style="margin-bottom:14px">Their page</a>`
       : `<div class="card accbox"><b>Declined.</b> If they ask again you'll get a new alert.</div>`;
@@ -273,12 +274,13 @@ const ACC = (() => {
     const name = P.edit ? `<div class="accf"><label>First name</label><input class="inp" id="pf" value="${E(p.first)}"><label>Last name</label><input class="inp" id="pl" value="${E(p.last)}"></div><button class="btn" data-acc="save" data-u="${E(u)}">Save name</button>`
       : `<div class="accrn"><span class="acct" style="margin:0">${E(nm(p))}</span><button class="acclk" data-acc="edit">Edit name</button></div>`;
     const kv = (k, v) => `<div class="acckv"><span>${k}</span><b>${E(v)}</b></div>`;
+    const sms = c => { const d = String(c || '').replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 7 ? `<div class="acckv"><span>Mobile</span><b><a href="sms:${d}">${E(c)}</a></b></div>` : kv('Mobile', c || '—'); }; // tap to text (Neil, 2026-12-11)
     const offb = me ? '' : a.s === 'off' ? `<button class="btn" data-acc="onagain" data-u="${E(u)}">Turn access back on</button>`
       : P.confirm === u ? `<div class="card accbox"><b>Turn off ${E(p.first || 'this person')}'s access?</b> Their phone stops working at once.</div><button class="btn red" data-acc="off" data-u="${E(u)}">Turn off</button><button class="btn sec" data-acc="offno">Cancel</button>`
       : `<button class="btn red" data-acc="off" data-u="${E(u)}">Turn off access</button>`;
     if (P.logFor !== u) { P.logFor = u; P.log = null; db('GET', `/log/${u}`, undefined, '&orderBy="$key"&limitToLast=40').then(d => { if (P.logFor === u) { P.log = d || {}; rerender(); } }).catch(() => { P.log = {}; }); }
     const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E([r.action, r.title || r.event, r.detail].filter(Boolean).join(' · '))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
-    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${kv('Mobile', p.contact || '—')}${kv('Device', p.phone || '—')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('Referred by', p.how) : ''}
+    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${sms(p.contact)}${kv('Device', p.phone || '—')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('Referred by', p.how) : ''}
       ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div><h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home') {

@@ -1582,7 +1582,7 @@ function clockMid(a, b) { // middle of a "9:45–10:15 AM" window, as h:mm
   let x = mins(a), y = mins(b); if (y < x) y += 12 * 60; const z = Math.round((x + y) / 2), h = Math.floor(z / 60) % 12 || 12; return `${h}:${String(z % 60).padStart(2, '0')}`;
 }
 function sbox(cls, where, val, state, detail, small) {
-  return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span><span class="u"><b>${E(state)}</b>${detail ? (cls === 'live' ? ' ' : ' · ') + E(detail) : ''}</span></span>`;
+  return `<span class="bst${cls ? ' ' + cls : ''}"><span class="m">${where}</span><span class="t${small ? ' sm' : ''}">${val}</span>${state || detail ? `<span class="u"><b>${E(state)}</b>${detail ? (cls === 'live' ? ' ' : ' · ') + E(detail) : ''}</span>` : ''}</span>`;
 }
 function whereLbl(m, b, pos) { const mat = pos?.[b.id]?.mat || m.matSeen?.[b.id] || (!b.done && b.mat) || ''; const bn = b.n == null || b.n === '' ? '' : `<span class="bn${String(b.n).length > 4 ? ' s' : ''}">BOUT <i>#</i>${E(b.n)}</span>`; // some events have no bout numbers (Glynn County, 2026-12-08): no empty "BOUT #"
   const ml = /^\d+$/.test(String(mat || '')) ? 'MAT ' + mat : String(mat || '').toUpperCase(); // Flo names some mats just "1"
@@ -1617,7 +1617,7 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
     if (e.cls === 'live') box = sbox('live', mt, lsc || 'Now', 'Live', liveBits(m, b, pos).replace(' · ', ' '));
     else if (e.cls === 'held') box = sbox('', mt, lsc || '–', 'Not live', '');
     else if (e.cls === 'pend') box = sbox('', mt, 'Done', 'Pending', ''); // off the mat, result not on Flo yet
-    else if (e.time === 'Up next') box = e.n === 0 ? sbox('deck', mt, 'Now', 'Up', '') : sbox('deck', mt, 'Next', 'On deck', ''); // mat between bouts: the next one is up now (Neil, 2026-12-11: "it should say now in between the time it goes live")
+    else if (e.time === 'Up next') box = e.n === 0 ? sbox('deck', mt, 'Up now', '', '', 1) : sbox('deck', mt, 'Next', 'On deck', ''); // mat between bouts: the next one is up now (Neil, 2026-12-11: "it should say now in between the time it goes live")
     else if (e.cls === 'pre') box = sbox('', mt, E(e.time), e.mat ? `${e.n} ahead` : 'No mat', '');
     else if (e.cls === 'soon') box = sbox('', mt, '&lt;15 min', `${e.n} ahead`, '', 1);
     else if (e.mat) box = sbox('', mt, E(hm(e.time)), `${e.n} ahead`, '', 1);

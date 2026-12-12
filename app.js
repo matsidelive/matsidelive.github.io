@@ -1,4 +1,5 @@
 var BOOTING = true;
+var UPDR = false; // set for ~8 s after an automatic update reload
 // start-up trace for the alert-flash test (Neil, 2026-12-09): what drew first and when, saved to /push/<uid>/diag; remove once settled
 var BOOTLOG = { v: (document.querySelector('script[src^="app.js"]')?.getAttribute('src') || '').split('v=')[1] || '', hash0: location.hash, t0: Math.round(performance.now()), nav: (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]?.type) || '', sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), draws: [] }; // nothing draws until the start-up alert check is done, so an alert's page never shows My Events first (Neil, 2026-12-09: "It shows the my events page briefly … kind of clunky")
 // Phone storage has a fixed limit; when full, saves fail silently and follows don't stick (Neil's iPhone, 2026-12-10: "Teams not allowing followed
@@ -304,7 +305,7 @@ async function loadEvent(id, force) {
   if (m.loaded && !force) return m;
   const step = k => { m.step = k; setTimeout(() => { if (route()[1] !== id || m.loaded) return; const el = document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); else render(); }, 0); }; // only the checklist redraws, so the header and logo never flicker // redraw after this call returns, never inside it // the loading screen ticks off each step (Neil, 2026-12-08)
   // the checklist ticks one step every 0.75 s, so it shows for at least 3 s even when Flo answers faster (Neil, 2026-12-09: "make it visible for at least three seconds")
-  let last = Date.now(); const shown = !force && route()[1] === id && !FROMALERT, pace = async i => { const w = Math.max(m.loadT0 + i * 750, last + 500) - Date.now(); if (shown && w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }; // each tick shows at least 0.5 s too
+  let last = Date.now(); const shown = !force && route()[1] === id && !FROMALERT && !UPDR, pace = async i => { const w = Math.max(m.loadT0 + i * 750, last + 500) - Date.now(); if (shown && w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }; // each tick shows at least 0.5 s too
   m.loadT0 = Date.now(); step('event'); setTimeout(() => { const el = !m.loaded && route()[1] === id && document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); }, 12500); // shows the "Flo is slow" line
   try {
     const [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]);
@@ -2299,6 +2300,8 @@ window.addEventListener('resize', () => fitSets());
 // Newest version without closing the app (Carl's phone at Tri County MS, 2026-12-11, still ran a version from before 4:50 at 6:03: a Home Screen app
 // left open keeps the files it started with). Checks the published index on return to the app and every 3 min; a newer version reloads at once on
 // return, or while open after 20 s with no touch. The page, filters and follows survive a reload.
+(function () { let y = null; try { y = sessionStorage.getItem('mslUpd'); sessionStorage.removeItem('mslUpd'); } catch (e) {}
+  if (y != null) { UPDR = true; [400, 1200, 2500].forEach(t => setTimeout(() => { if (+y && scrollY < 5) scrollTo(0, +y); }, t)); setTimeout(() => { UPDR = false; }, 8000); } })();
 (function () {
   const mine = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1]; if (!mine) return;
   let newer = false, lastTouch = Date.now(), busy = false;
@@ -2308,7 +2311,8 @@ window.addEventListener('resize', () => fitSets());
     try { const t = await (await fetch('./?vc=' + Date.now(), { cache: 'no-store' })).text(); const v = (t.match(/app\.js\?v=(\d+)/) || [])[1]; if (v && v > mine) newer = true; } catch (e) {}
     busy = false;
   }
-  const go = () => { if (newer && !document.hidden) location.reload(); };
+  // an update reload skips the splash and the loading checklist's pacing and keeps the scroll place (Neil, 2026-12-12: "it's refreshing the app and returning me to the splash screen")
+  const go = () => { if (newer && !document.hidden) { try { sessionStorage.setItem('mslUpd', String(Math.round(scrollY))); } catch (e) {} location.reload(); } };
   document.addEventListener('visibilitychange', async () => { if (document.hidden) return; await check(); go(); });
   setInterval(async () => { if (document.hidden) return; await check(); if (newer && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 180000);
   setInterval(() => { if (newer && !document.hidden && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 5000);

@@ -1945,7 +1945,7 @@ async function recMatch(id, m, b) {
   const rk = X => X?.rw ? Object.assign(X, { rank: '#' + X.rw.k, rsub: [X.rw.c, X.rw.w].filter(Boolean).join(' · ') }) : X; rk(A); rk(C);
   let h = row('Season', 'season', 'cur') + row('Rank', 'rank', 'rsub') + row('Career', 'career') + row('Bonus wins', 'bonus');
   if (h) h = `<h3>Records</h3><div class="mrk">${h}</div>`;
-  const last = X => { const e = X?.ev?.[0]; return e ? `<div class="t">${E(shortEv(e.n))} · ${E(evDate(e.d))}</div>${e.r.slice(0, 5).map(r => `<div class="x ${r[0] === 'W' ? 'w' : 'l'}">${r[0]} · ${E((r[1] || 'Forfeit').split(' ').slice(-1)[0])} · ${E(recHow(r))}</div>`).join('')}` : `<div class="t">Before this event</div><div class="x l">None on Flo</div>`; };
+  const last = X => { const e = X?.ev?.[0]; return e ? `<div class="t">${E(shortEv(e.n))}<small>${E(evDate(e.d))}</small></div>${e.r.slice(0, 5).map(r => `<div class="x ${r[0] === 'W' ? 'w' : 'l'}">${[r[0], r[1] ? r[1].split(' ').slice(-1)[0] : '', recHow(r) || (r[1] ? '' : 'Forfeit')].filter(Boolean).map(E).join(' · ')}</div>`).join('')}` : `<div class="t">Before this event</div><div class="x l">None on Flo</div>`; };
   if (A?.ev.length || C?.ev.length) h += `<h3>Last results</h3><div class="mlr"><div class="c">${last(A)}</div><div class="c">${last(C)}</div></div>`;
   el.innerHTML = h; fadeCut();
 }

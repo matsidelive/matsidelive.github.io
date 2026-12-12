@@ -823,3 +823,5 @@ html.fopen .evh.bnd .fchips.one.fstrip{height:28px}
 .body:has(.pf)>.pgname{text-align:center} /* profile: name centered over the centered lines below it */
 
 /* expand button floats above the tab bar, so it can be tapped anywhere down the bracket (Neil, 2026-12-12: "needs to follow the screen as you scroll") */ .brfsb.brfl{position:fixed;z-index:7;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(var(--tabh,64px) + 12px);width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--chip);color:var(--t1);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.5)}.brfsb.brfl svg{width:20px;height:20px}
+
+/* matchup Last results wrap instead of cutting off (Carl's screen, 2026-12-12) */ .mlr .c .t{white-space:normal;line-height:1.3}.mlr .c .t small{display:block;font-weight:600;margin-top:1px}.mlr .c div.x{white-space:normal;line-height:1.3}

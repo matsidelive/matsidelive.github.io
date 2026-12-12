@@ -30,7 +30,7 @@ const Store = {
       s.gf = 1; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} }
     s.fw = s.fw || []; s.ft = s.ft || []; return s; },
   set(s) { this.ver++; const j = JSON.stringify(s); try { localStorage.setItem('msl', j); } catch (e) { lsFree(); try { localStorage.setItem('msl', j); } catch (e2) { BOOTLOG.saveErr = String(e2).slice(0, 80); try { ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { saveErr: BOOTLOG.saveErr, ls: BOOTLOG.ls, errAt: Date.now() }); } catch (e3) {} } } try { NOTIFY.sync(); } catch (e) {} }, // the Mac keeps each phone's events and follows (notify.js)
-  ev(id) { return this.get().events[id]; },
+  ev(id) { const e = this.get().events[id]; return e && { ...e, teams: e.teams || [], wrestlers: e.wrestlers || [] }; }, // events added in one tap (2026-12-11) carry no team or wrestler lists
   // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
   saveEv(id, patch) { if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
     const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },

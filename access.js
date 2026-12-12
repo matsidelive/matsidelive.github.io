@@ -234,7 +234,7 @@ const ACC = (() => {
     if (r[1] === 'p') return personScreen(r[2]);
     if (r[1] === 'r') return requestScreen(r[2]); // opened from the new-request alert (Neil, 2026-12-09: "have it open up the actual request")
     const reqs = waiting();
-    const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s }));
+    const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s })).sort((x, y) => (y.seen || 0) - (x.seen || 0)); // most recent visit first (Neil, 2026-12-12)
     const active = all.filter(p => p.s === 'approved'), offs = all.filter(p => p.s === 'off');
     // tag: Approved, or Active while they're in the app (checked in within 2.5 min) (Neil, 2026-12-10)
     const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : p.seen && Date.now() - p.seen < 150e3 ? '<span class="acctag act">Active</span>' : '<span class="acctag">Approved</span>'}</div><div class="mut">${p.u === T.uid ? 'This phone' : `Last visit ${E(visit(p.seen))}`}</div></a>`;

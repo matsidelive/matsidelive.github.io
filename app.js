@@ -534,13 +534,16 @@ function route() { const h = location.hash.replace(/^#/, '') || 'home'; return h
 function go(h) { location.hash = h; }
 // the open strip closes by itself after a scroll of more than a flick, or on leaving the screen (tab, card, back); the funnel and FILTERS row still open and close it
 // (Neil, 2026-12-11: "Yes, scroll or leave and keep the manual function too"); picking in a filter sheet or removing a pick leaves it open
+// only the middle (#app > .body) scrolls; the page itself never does (tab bar fix, 2026-12-13)
+const SC = () => document.querySelector('#app>.body'), scY = () => SC()?.scrollTop || 0;
+function scTo(y, smooth) { const b = SC(); if (b) b.scrollTo({ top: Math.max(0, y), behavior: smooth ? 'smooth' : 'auto' }); }
 let FOY = 0;
-window.addEventListener('scroll', () => { const h = document.documentElement; if (h.classList.contains('fopen') && !sheetOpen && Math.abs(window.scrollY - FOY) > 40) h.classList.remove('fopen'); }, { passive: true });
-window.addEventListener('hashchange', () => { document.documentElement.classList.remove('fopen'); closeSheet(); window.scrollTo(0, 0); render(); if (!gateShown) setTimeout(() => LOG('viewed'), 1500); });
+document.addEventListener('scroll', e => { if (e.target !== SC()) return; const h = document.documentElement; if (h.classList.contains('fopen') && !sheetOpen && Math.abs(scY() - FOY) > 40) h.classList.remove('fopen'); }, { passive: true, capture: true });
+window.addEventListener('hashchange', () => { document.documentElement.classList.remove('fopen'); closeSheet(); scTo(0); render(); if (!gateShown) setTimeout(() => LOG('viewed'), 1500); });
 let lastRender = 0;
 function soft() { // data refresh: redraw without losing place or the keyboard
   const a = document.activeElement; if (a && a.tagName === 'INPUT') return;
-  const y = window.scrollY; render(true); window.scrollTo(0, y);
+  const y = scY(); render(true); scTo(y);
 }
 
 // ---------------- Shell pieces ----------------
@@ -682,7 +685,13 @@ function fitTitle() {
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
-function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); $app.innerHTML = html; brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
+let DRAWN = null;
+function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = tp.content.querySelector(':scope>.body');
+    if (ob && nb && DRAWN === location.hash) { const y = ob.scrollTop; [...$app.childNodes].forEach(n => { if (n !== ob) n.remove(); }); let before = true;
+      [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); });
+      for (const a of [...ob.attributes]) if (!nb.hasAttribute(a.name) && a.name !== 'style') ob.removeAttribute(a.name); for (const a of [...nb.attributes]) ob.setAttribute(a.name, a.value);
+      ob.replaceChildren(...nb.childNodes); if (ob.scrollTop !== y) ob.scrollTop = y; }
+    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -956,7 +965,7 @@ function gateGo() {
   if (NB.lost) { NB.lost = false; NB.status = 'denied'; }
   askLocation(true);
 }
-function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = window.scrollY; draw(addScreen()); window.scrollTo(0, y); } }
+function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = scY(); draw(addScreen()); scTo(y); } }
 async function loadNear() {
   if (NB.busy) return; NB.busy = true; NB.daysLoaded = DAYS(); NB.prog = { step: 0, done: 0, total: NB.daysLoaded * FLO.LEVELS.length, found: 0, last: '', shown: 0, events: 0 }; redrawAdd();
   // While waiting on a slow Flo answer the bar eases forward, never past the end of the current step (Neil: "the updater froze at 24%")
@@ -1339,7 +1348,7 @@ function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths 
 }
 let EVCL = 0;
 // school code centered under TEAM and weight under WEIGHT in the Group by row, measured from the row itself (Neil, 2026-12-11: "get the school and the weight to line up properly under the filter header")
-function alignW() { fadeCut(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp && hd) tp.style.top = hd.offsetHeight + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-v="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.classList.add('al'); }
+function alignW() { fadeCut(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-v="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.classList.add('al'); }
 addEventListener('resize', () => alignW());
 // text too long for its line fades out at the end instead of "…" (Neil, 2026-12-11: "We're doing the fade out in lieu of" the …); one pass after each draw, sheet or resize
 let fadeT = 0;
@@ -1360,12 +1369,14 @@ function wrList(id, m, ents, eq) {
     const c1 = v === 'team' ? '' : `<i class="wc">${E((e.code || '').toUpperCase())}</i>`, c2 = v === 'wt' ? '' : `<i class="ww">${E(e.wt || '')}</i>`;
     return `<button class="wrr${on ? ' on' : ''}${g != null && !opened(g) ? ' gc' : ''}" data-href="#e/${id}/w/${encodeURIComponent(e.key)}" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs" data-act="followw" data-v="${E(e.key)}">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c1}${c2}</button>`; };
   if (v === 'name') return ents.map(e => row(e)).join('');
-  const key = e => v === 'wt' ? String(e.wt || '–') : v === 'div' ? (e.div || '–') : (e.team || '–'), groups = new Map();
+  // several divisions: a weight is one group per division (138 MS, 138 12U, 138 HS G), the way Flo has one bracket each (Neil's Blue Collar screenshot, 2026-12-13)
+  const md = v === 'wt' && nDivs(m) > 1, dix = d => { const i = (m.divs || []).findIndex(x => x.name === d); return i < 0 ? 999 : i; };
+  const key = e => v === 'wt' ? String(e.wt || '–') + (md ? '|' + (e.div || '') : '') : v === 'div' ? (e.div || '–') : (e.team || '–'), groups = new Map();
   for (const e of ents) { const g = key(e); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); }
   if (v === 'div') for (const l of groups.values()) l.sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || wn(a.wt) - wn(b.wt) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
-  const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
+  const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || (md ? dix(a.split('|')[1]) - dix(b.split('|')[1]) : 0) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
   return order.map(g => { const l = groups.get(g), vis = l.filter(e => !eq || (e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase()).includes(eq)).length;
-    const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
+    const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : md ? `${E(g.split('|')[0])} <em>${E(divShort(g.split('|')[1]))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
     // only the ☆ follows; the row opens the wrestler's page (Neil, 2026-12-12: "only selecting the star follows the wrestler or team, not the whole row")
     // a team heading carries its own ☆, so a team can be followed right here
     return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>${l.length}</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
@@ -2232,11 +2243,11 @@ document.addEventListener('click', async e => {
         const l = was.includes(v) ? was.filter(x => x !== v) : [...was, v];
         if (!l.length) { u.fFol = null; u.nowMode = 'all'; } else { u.nowMode = 'following'; u.fFol = all.every(x => l.includes(x)) ? null : l; } }
       reSheet(nowFilterSheet(id, m)); return soft(); }
-    case 'fopen': if (!a.closest('.evb .hflt.na')) { document.documentElement.classList.toggle('fopen'); FOY = window.scrollY; } return; // the strip slides out from behind the status row (Neil, 2026-12-11)
+    case 'fopen': if (!a.closest('.evb .hflt.na')) { document.documentElement.classList.toggle('fopen'); FOY = scY(); } return; // the strip slides out from behind the status row (Neil, 2026-12-11)
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
     case 'folt': m.ui.folT = !m.ui.folT; return soft();
     case 'folw': m.ui.folW = m.ui.folW === false; return soft();
-    case 'hsec': { const h = document.getElementById('sec-' + v); if (h) window.scrollTo({ top: h.getBoundingClientRect().top + scrollY - document.querySelector('.top').offsetHeight - 6, behavior: 'smooth' }); return; }
+    case 'hsec': { const h = document.getElementById('sec-' + v); if (h && SC()) SC().scrollTo({ top: h.getBoundingClientRect().top - SC().getBoundingClientRect().top + scY() - 6, behavior: 'smooth' }); return; }
     case 'wsort': m.ui.wsort = v; return soft();
     case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }
     case 'wall': m.ui.wsort = 'name'; m.ui.ewq = ''; soft(); setTimeout(() => document.querySelector('.folw .fsh.fix')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
@@ -2255,7 +2266,7 @@ document.addEventListener('click', async e => {
     case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
     case 'wbouts': m.ui.fWr = [v]; location.hash = `#e/${id}/bouts`; return;
-    case 'pfgo': { const t = document.getElementById(v), hb = document.querySelector('.top')?.getBoundingClientRect().bottom || 0; if (t) scrollTo({ top: scrollY + t.getBoundingClientRect().top - hb - 8, behavior: 'smooth' }); return; }
+    case 'pfgo': { const t = document.getElementById(v), hb = SC()?.getBoundingClientRect().top || 0; if (t) scTo(scY() + t.getBoundingClientRect().top - hb - 8, true); return; }
     case 'pfev': { const o = m.ui.pfo || (m.ui.pfo = {}); o[v] = !pfOpen(m, v); return soft(); }
     case 'pfwin': m.ui.pfw = m.ui.pfw === v ? null : v; return soft();
     case 'fteam': m.ui.fTeam = fTog(m.ui.fTeam, v); reSheet(nowFilterSheet(id, m)); return;
@@ -2398,7 +2409,7 @@ window.addEventListener('resize', () => fitSets());
 // left open keeps the files it started with). Checks the published index on return to the app and every 3 min; a newer version reloads at once on
 // return, or while open after 20 s with no touch. The page, filters and follows survive a reload.
 (function () { let y = null; try { y = sessionStorage.getItem('mslUpd'); sessionStorage.removeItem('mslUpd'); } catch (e) {}
-  if (y != null) { UPDR = true; [400, 1200, 2500].forEach(t => setTimeout(() => { if (+y && scrollY < 5) scrollTo(0, +y); }, t)); setTimeout(() => { UPDR = false; }, 8000); } })();
+  if (y != null) { UPDR = true; [400, 1200, 2500].forEach(t => setTimeout(() => { if (+y && scY() < 5) scTo(+y); }, t)); setTimeout(() => { UPDR = false; }, 8000); } })();
 (function () {
   const mine = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1]; if (!mine) return;
   let newer = false, lastTouch = Date.now(), busy = false;
@@ -2409,32 +2420,22 @@ window.addEventListener('resize', () => fitSets());
     busy = false;
   }
   // an update reload skips the splash and the loading checklist's pacing and keeps the scroll place (Neil, 2026-12-12: "it's refreshing the app and returning me to the splash screen")
-  const go = () => { if (newer && !document.hidden) { try { sessionStorage.setItem('mslUpd', String(Math.round(scrollY))); } catch (e) {} location.reload(); } };
+  const go = () => { if (newer && !document.hidden) { try { sessionStorage.setItem('mslUpd', String(Math.round(scY()))); } catch (e) {} location.reload(); } };
   document.addEventListener('visibilitychange', async () => { if (document.hidden) return; await check(); go(); });
   setInterval(async () => { if (document.hidden) return; await check(); if (newer && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 180000);
   setInterval(() => { if (newer && !document.hidden && Date.now() - lastTouch > 20000 && !document.querySelector('.sheetbg')) go(); }, 5000);
 })();
 
-// iOS Home Screen apps can leave the header and tab bar shifted up by the keyboard's height after it closes (Carl's screenshot at Tri County MS,
-// 2026-12-11 6:03 PM: tab bar halfway up the screen, header gone). When an input loses focus or the visible area grows back, nudge the page so
-// iOS redraws its fixed bars in place.
+// Tab bar watch (2026-12-13): the page itself no longer scrolls, so the header and tab bar can't ride up with it. After typing, put the page back
+// at the top in case iOS panned it for the keyboard. Still report to /push/<uid>/diag/tab if the tab bar is ever found off the bottom, to confirm the fix.
 (function () {
-  const fix = () => { const y = window.scrollY; window.scrollTo(window.scrollX, y + 1); window.scrollTo(window.scrollX, y); document.documentElement.style.height = '100.01%'; requestAnimationFrame(() => { document.documentElement.style.height = ''; }); };
-  document.addEventListener('focusout', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { setTimeout(fix, 60); setTimeout(fix, 350); } });
-  const vv = window.visualViewport; if (!vv) return; let h = vv.height;
-  vv.addEventListener('resize', () => { if (vv.height > h + 80) setTimeout(fix, 60); h = vv.height; });
-  // also seen with no keyboard (Neil's screenshot, Eye of the Tiger 2026-12-12 11:47: Brackets list, tab bar a quarter of the way up, header gone):
-  // whenever the tab bar isn't at the bottom of the screen or the header isn't at the top, nudge; checked every second and on every return to the app
-  let scAt = 0; window.addEventListener('scroll', () => { scAt = Date.now(); }, { passive: true }); // never nudge mid-scroll
-  const off = () => { const t = document.querySelector('.tabs'); if (!t || !t.offsetHeight || getComputedStyle(t).position !== 'fixed') return false;
-    // fixed bars sit on the layout viewport; iOS can let the visible area drift off it, so the bar rides along with the page (Neil, 2026-12-12: "the bottom bar did not stay put on scroll")
-    const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4 || (vv.scale > 0.99 && vv.scale < 1.01 && (Math.abs(vv.offsetTop) > 4 || Math.abs(vv.height - window.innerHeight) > 4)); };
-  // report what the phone sees when the bar is out of place (Neil's Scores screenshot, 2026-12-12 12:06: bar mid-screen, cause unknown off an iPhone)
+  const home = () => { if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0); };
+  document.addEventListener('focusout', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { setTimeout(home, 60); setTimeout(home, 350); } });
+  const vv = window.visualViewport; if (!vv) return;
+  const off = () => { const t = document.querySelector('.tabs'); if (!t || !t.offsetHeight || document.activeElement?.matches?.('input,textarea,select') || document.documentElement.classList.contains('brfull')) return false;
+    const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4 || (vv.scale > 0.99 && vv.scale < 1.01 && Math.abs(vv.offsetTop) > 4); };
   let repAt = 0; const report = why => { if (Date.now() - repAt < 30000) return; repAt = Date.now(); try { const t = document.querySelector('.tabs')?.getBoundingClientRect(), h = document.querySelector('.top')?.getBoundingClientRect(), de = document.documentElement;
-    ACC.write('PATCH', `/push/${ACC.me().uid}/diag/tab/${Date.now()}`, { why, v: (document.querySelector('script[src*="app.js"]')?.src || '').split('v=')[1] || '', r: location.hash, sy: Math.round(scrollY), ih: innerHeight, iw: innerWidth, vh: Math.round(vv.height), vt: Math.round(vv.offsetTop), vs: vv.scale, pt: Math.round(vv.pageTop),
+    ACC.write('PATCH', `/push/${ACC.me().uid}/diag/tab/${Date.now()}`, { why, v: (document.querySelector('script[src*="app.js"]')?.src || '').split('v=')[1] || '', r: location.hash, sy: Math.round(scrollY), by: Math.round(scY()), ih: innerHeight, iw: innerWidth, vh: Math.round(vv.height), vt: Math.round(vv.offsetTop), vs: vv.scale, pt: Math.round(vv.pageTop),
       tt: t ? Math.round(t.top) : null, tb: t ? Math.round(t.bottom) : null, ht: h ? Math.round(h.top) : null, dh: de.scrollHeight, ch: de.clientHeight, sa: matchMedia('(display-mode: standalone)').matches, ks: document.activeElement?.tagName || '' }); } catch (e) {} };
-  setInterval(() => { if (!document.hidden && ACC.on && ACC.me && document.querySelector('.tabs') && off()) report(Date.now() - scAt < 800 ? 'scrolling' : 'still'); }, 1000);
-  window.addEventListener('scroll', () => { if (!document.hidden && ACC.on && document.querySelector('.tabs') && off()) report('scroll'); }, { passive: true });
-  const check = () => { if (!document.hidden && Date.now() - scAt > 800 && !document.activeElement?.matches?.('input,textarea,select') && !document.documentElement.classList.contains('brfull') && off()) fix(); };
-  setInterval(check, 1000); document.addEventListener('visibilitychange', () => setTimeout(check, 300)); window.addEventListener('pageshow', () => setTimeout(check, 300));
+  setInterval(() => { if (!document.hidden && ACC.on && ACC.me && off()) { report('still'); home(); } }, 2000);
 })();

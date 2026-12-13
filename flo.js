@@ -234,7 +234,23 @@ const FLO = (() => {
     return out;
   }
   async function macSchedule(id) {
-    const [q, mf] = await Promise.all([fbGet(id, 'sched').catch(() => null), fbGet(id, 'mats').catch(() => null)]);
+    const [q0, mf, lq] = await Promise.all([fbGet(id, 'sched').catch(() => null), fbGet(id, 'mats').catch(() => null), versions(id).then(v => v.lq ? fbGet(id, 'lq') : null).catch(() => null)]);
+    // the live feed (Neil, 2026-12-13: "as fast as possible"): bouts Flo changed since the Mac's last full snapshot, laid over it; a finished bout leaves the queue
+    let q = q0;
+    if (lq && q0) {
+      const ts = x => Date.parse(x?.updatedAt) || 0, mp = (a, b) => b ? { ...(a || {}), ...b, team: { ...(a?.team || {}), ...Object.fromEntries(Object.entries(b.team || {}).filter(([, v]) => v != null)) } } : a;
+      const seen = new Set(), out = [];
+      for (const x of q0.matches || []) { const a = lq[x.ofpId]; seen.add(x.ofpId);
+        if (!a || ts(a) <= ts(x)) { out.push(x); continue; }
+        if (a.activityStatus === 'completed') continue;
+        const d = x.detail || {}, e = a.detail || {};
+        out.push({ ...x, activityStatus: a.activityStatus || x.activityStatus, order: a.order ?? x.order, updatedAt: a.updatedAt,
+          detail: { ...d, matName: e.matName || d.matName, periodName: e.periodName, periodNumber: e.periodNumber, clocks: e.clocks || d.clocks, control: e.control,
+            topEventParticipant: mp(d.topEventParticipant, e.topEventParticipant && { score: e.topEventParticipant.score, color: e.topEventParticipant.color }),
+            bottomEventParticipant: mp(d.bottomEventParticipant, e.bottomEventParticipant && { score: e.bottomEventParticipant.score, color: e.bottomEventParticipant.color }) } }); }
+      for (const [k, a] of Object.entries(lq)) if (!seen.has(k) && /^(assigned|on-deck|live)$/.test(a.activityStatus || '')) out.push(a);
+      q = { ...q0, matches: out };
+    }
     const where = matIndex(mf);
     // Flo's Mat Center feed and its bout schedule each run a few seconds ahead of the other (Tri County MS, 2026-12-11: #19 live on Mat Center while the
     // schedule still said on deck); each bout takes whichever copy Flo updated last

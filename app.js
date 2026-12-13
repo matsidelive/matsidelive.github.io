@@ -366,8 +366,8 @@ async function refreshSched(m) {
 async function refreshBrackets(m, ids) {
   if (!ids.length) return;
   const res = await FLO.brackets(m.id, ids);
-  ids.forEach((b, i) => { if (res[i] && m.br[b]) m.br[b].data = res[i]; });
-  buildBouts(m);
+  let ch = false; ids.forEach((b, i) => { if (res[i] && m.br[b] && m.br[b].data !== res[i]) { m.br[b].data = res[i]; ch = true; } });
+  if (ch || !m.bouts.length) buildBouts(m); // unchanged brackets come back as the same object: no rebuild (battery, 2026-12-13)
 }
 async function refreshScores(m) { try { m.scores = await FLO.teamScores(m.id); } catch (e) {} }
 const evOver = m => !REPLAY && !!m.info && Date.now() > new Date(m.info.end).getTime() + 3 * 36e5; // a past event keeps its schedule on Flo
@@ -689,7 +689,9 @@ function fitTitle() {
 }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
 let DRAWN = null;
-function draw(html, after) { if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = tp.content.querySelector(':scope>.body');
+let LASTHTML = '';
+function draw(html, after) { if (html === LASTHTML && DRAWN === location.hash && !BOOTING) { after && after(); return; } LASTHTML = html; // same screen: nothing to redraw (battery, 2026-12-13)
+ if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = tp.content.querySelector(':scope>.body');
     if (ob && nb && DRAWN === location.hash) { const y = ob.scrollTop; [...$app.childNodes].forEach(n => { if (n !== ob) n.remove(); }); let before = true;
       [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); });
       for (const a of [...ob.attributes]) if (!nb.hasAttribute(a.name) && a.name !== 'style') ob.removeAttribute(a.name); for (const a of [...nb.attributes]) ob.setAttribute(a.name, a.value);

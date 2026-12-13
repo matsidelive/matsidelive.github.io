@@ -1384,19 +1384,19 @@ function wsortBar(m) { const one = nDivs(m) < 2, v = one && m.ui.wsort === 'div'
 function wrList(id, m, ents, eq) {
   const v = m.ui.wsort === 'div' && nDivs(m) < 2 ? 'name' : (m.ui.wsort || 'name'), wn = w => { const n = parseFloat(w); return isNaN(n) ? 1e9 : n; };
   // groups start collapsed; a heading opens its group (Neil, 2026-12-11: "When you click group by that it has sub-grouping that are collapsed"); a search shows every match
-  const opened = g => (m.ui.wopen?.[v] || []).includes(g);
+  const opened = g => (m.ui.wopen?.[v] || []).includes(g), md = nDivs(m) > 1;
   const row = (e, g) => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase();
-    const c1 = v === 'team' ? '' : `<i class="wc">${E((e.code || '').toUpperCase())}</i>`, c2 = v === 'wt' ? '' : `<i class="ww">${E(e.wt || '')}</i>`;
+    const c1 = v === 'team' ? '' : `<i class="wc">${E((e.code || '').toUpperCase())}</i>`, c2 = v === 'wt' ? '' : `<i class="ww">${E(e.wt || '')}${v !== 'div' && md && e.div ? `<small>${E(divShort(e.div))}</small>` : ''}</i>`; // division under the weight at multi-division events (Neil's Blue Collar screenshot, 2026-12-13: "How do I know division for wrestlers for this team?")
     return `<button class="wrr${on ? ' on' : ''}${g != null && !opened(g) ? ' gc' : ''}" data-href="#e/${id}/w/${encodeURIComponent(e.key)}" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs" data-act="followw" data-v="${E(e.key)}">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c1}${c2}</button>`; };
   if (v === 'name') return ents.map(e => row(e)).join('');
   // several divisions: a weight is one group per division (138 MS, 138 12U, 138 HS G), the way Flo has one bracket each (Neil's Blue Collar screenshot, 2026-12-13)
-  const md = v === 'wt' && nDivs(m) > 1, dix = d => { const i = (m.divs || []).findIndex(x => x.name === d); return i < 0 ? 999 : i; };
+  const dix = d => { const i = (m.divs || []).findIndex(x => x.name === d); return i < 0 ? 999 : i; };
   const key = e => v === 'wt' ? String(e.wt || '–') + (md ? '|' + (e.div || '') : '') : v === 'div' ? (e.div || '–') : (e.team || '–'), groups = new Map();
   for (const e of ents) { const g = key(e); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); }
   if (v === 'div') for (const l of groups.values()) l.sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || wn(a.wt) - wn(b.wt) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
   const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || (md ? dix(a.split('|')[1]) - dix(b.split('|')[1]) : 0) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
   return order.map(g => { const l = groups.get(g), vis = l.filter(e => !eq || (e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase()).includes(eq)).length;
-    const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : md ? `${E(g.split('|')[0])} <em>${E(divShort(g.split('|')[1]))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
+    const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : v === 'wt' && md ? `${E(g.split('|')[0])} <em>${E(divShort(g.split('|')[1]))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
     // only the ☆ follows; the row opens the wrestler's page (Neil, 2026-12-12: "only selecting the star follows the wrestler or team, not the whole row")
     // a team heading carries its own ☆, so a team can be followed right here
     return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>(${l.length})</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');

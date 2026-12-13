@@ -836,3 +836,6 @@ body.rp #app>.body{padding-bottom:90px}
 /* division count under the time · Map line, inside the 110 pt card (2026-12-13) */ .evd:not(.evlv) .evdl>span.evdv{margin-top:1px}.evd .evdl>span.evdv a{color:var(--mut)}
 /* Previous Events: collapsed section heading on My Events (Neil, 2026-12-13) */ h3.hpv{display:flex;align-items:center;cursor:pointer;margin-top:18px}h3.hpv span{margin-left:6px;color:var(--mut);font-weight:700}h3.hpv .wgc{display:inline-block;width:7px;height:7px;margin:0 10px 0 2px;border:solid var(--lblue);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}h3.hpv.op .wgc{transform:rotate(45deg) translate(-2px,-2px)}
 /* Add a wrestler: followed list (2026-12-13) */ .hr.adw{cursor:default}.hr.adw .star{color:var(--lblue);margin-right:10px;flex:none}.hr.adw .r{color:var(--mut);font-size:12px;white-space:nowrap}.hr.adw .r.on{color:var(--hi)}
+
+.wrr .ww small{display:block;font-size:9.5px;line-height:1;letter-spacing:.03em;color:var(--dim);margin-top:1px}
+.wrr .ww:has(small){line-height:1.05}

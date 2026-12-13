@@ -242,9 +242,15 @@ function matPace(m, mat) { // minutes a bout on this mat, and whether it was mea
   return { min: Math.min(15, Math.max(3, (own.reduce((a, b) => a + b, 0) + 30 * gym) / (own.length + 30))), measured: true };
 }
 const clockT = (m, t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: m.info?.tz || undefined });
+// A bout with "Forfeit" as an entrant takes about a minute, not a full bout (replay of 8 events, 2026-12-13: Tri County MS 11.3 -> 10.3 min
+// average miss, the other 7 unchanged; counting them as 2 min, or leaving their gaps out of the pace, gained nothing more)
+const FF_MIN = 1;
+function isFF(m, x) { const b = boutForActivity(m, x), d = x.detail || {}, nm = p => `${p?.firstName || ''} ${p?.lastName || ''}`;
+  return /forfeit/i.test([b?.top?.name, b?.bot?.name, nm(d.topEventParticipant), nm(d.bottomEventParticipant)].join(' ')); }
+function ffW(m, x) { return isFF(m, x) ? FF_MIN / matPace(m, x.area?.name).min : 1; } // weight in the line, in bouts
 function sharedPlace(m, id) { // place among every waiting bout on any mat, in Flo's order, divided by the mats, +1 (as tools/eta_replay.py)
   if (m._shS !== m.sched) { const q = queue(m), w = []; for (const k in q) for (const x of q[k]) if (x.activityStatus !== 'live' && x.activityStatus !== 'held') w.push(x);
-    w.sort((a, b) => (a.order || 0) - (b.order || 0)); m._shR = {}; const nm = Math.max(1, Object.keys(q).length); w.forEach((x, i) => { m._shR[x.id] = i / nm + 1; }); m._shS = m.sched; }
+    w.sort((a, b) => (a.order || 0) - (b.order || 0)); m._shR = {}; const nm = Math.max(1, Object.keys(q).length); let c = 0; w.forEach(x => { m._shR[x.id] = c / nm + 1; c += ffW(m, x); }); m._shS = m.sched; }
   return m._shR[id] ?? null;
 }
 // No-mat line (Jim Butler's screenshot, Eye of the Tiger 2026-12-12: #1087 showed ~12:00 with no mat and went live at 10:55): every bout
@@ -285,8 +291,9 @@ function etaFor(m, b, pos) {
     if (slot(m, p.mat, n) === 1) return { mat: p.mat, time: 'Up next', sub: 'ON DECK', cls: 'soon', n, wait: Math.max(0.1, pc.min - liveFor) };
     // shared line: a table that rebalances its mats moves bouts across in Flo's order, so a bout deep in a crowded mat's line counts
     // the lower of its own place and its place among every waiting bout spread over the mats (replay of 5 events, 2026-12-11: ties or wins on each; Tri County MS 5.9 -> 4.8 min)
-    const sh = sharedPlace(m, p.act.id), nn = sh == null ? n : Math.min(n, sh);
-    const mins = Math.max(0, nn * pc.min - Math.min(liveFor, pc.min - 1)); // the bout on the mat counts only for its time left (at least 1 min)
+    const L = queue(m)[p.mat] || [], own = L.slice(0, n).reduce((a, x) => a + ffW(m, x), 0), lvL = L[0]?.activityStatus === 'live' ? ffW(m, L[0]) * pc.min : pc.min;
+    const sh = sharedPlace(m, p.act.id), nn = sh == null ? own : Math.min(own, sh);
+    const mins = Math.max(0, nn * pc.min - Math.min(liveFor, Math.max(0, lvL - 1))); // the bout on the mat counts only for its time left (at least 1 min)
     if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc, mins }; // mins kept so soonest-first sorts by it (1 ahead before 2 ahead)
     // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
     // and keep the numbers rounded"): 15-30 min out to 5 min, 30-60 to 10, over an hour to 15

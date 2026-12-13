@@ -2008,6 +2008,7 @@ function lvBlock(id, m, b, r) {
   const pd = b.done ? E(r.per || 'Final') : live ? (run ? `<b>●</b> ${E(r.per || '')}` : `P${E(r.pn || 1)} · STOPPED`) : E(r.per || '');
   let h = `<div class="sbar${live ? ' live' : ''}">${side(b.top, 0)}<div class="lmid"><div class="ck${run ? '' : ' stop'}"${live ? ` data-lck='${E(JSON.stringify({ ck: r.ck, cs: r.cs, at: r.at }))}'` : ''}>${E(live ? lvClock(r) : r.ck || '')}</div><div class="pd">${pd}</div></div>${side(b.bot, 1)}</div>`;
   if (live && r.inj) { const who = [b.top, b.bot][I.indexOf(r.inj[0])]; h += `<div class="lvinj">${E({ injury: 'Injury time', blood: 'Blood time', recovery: 'Recovery time' }[r.inj[1]] || 'Injury time')} · ${E(last(who?.name || ''))} · ${E(r.inj[2] || '')}</div>`; }
+  h += lvAvatar(r, b, live, run, ctlI, lose, i => { const c = r.c?.[I[i]]; return MATC[c] ? c : matCol(m, b, [b.top, b.bot][i]); });
   if (b.done) { const w = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null; const HOW = { F: 'by fall', FALL: 'by fall', DEC: 'by decision', D: 'by decision', MD: 'by major decision', TF: 'by tech fall', SV: 'in sudden victory', TB: 'in tiebreaker', UTB: 'in tiebreaker', FOR: 'by forfeit', FF: 'by forfeit', 'M FOR': 'by medical forfeit', DQ: 'by disqualification', INJ: 'by injury default', DFF: 'by default' };
     const wt = String(b.winType || '').toUpperCase().trim(), rt = resultText(b).replace(/^\S+\s*/, '');
     h += `<div class="lvfin">${w ? `${E(last(w.name))} won${HOW[wt] ? ' ' + HOW[wt] : ''}${rt && HOW[wt] ? ' · ' + E(rt) : ''}` : E(resultText(b))}</div>`; }
@@ -2032,6 +2033,19 @@ function lvBlock(id, m, b, r) {
     }
   }
   return `<div class="lvb">${h}</div>`;
+}
+// Avatar under the scoreboard (Neil, 2026-12-13: Mockups/Live bout/Live bout - avatar set and sample pages, "publish it"):
+// ready, neutral, who is on top (Flo's control), who won; drawn with green (or blue) on the left and red on the right, mirrored when red is on the left
+function lvAvatar(r, b, live, run, ctlI, lose, cname) {
+  const c = [cname(0), cname(1)], ri = c.indexOf('red'), oi = 1 - ri;
+  if (ri < 0 || !(c[oi] === 'green' || c[oi] === 'blue')) return '';
+  const k = i => i === ri ? 'b' : 'a';
+  let n;
+  if (b.done) { if (lose < 0) return ''; n = k(1 - lose) + '-wins'; }
+  else if (live && ctlI >= 0) n = k(ctlI) + '-top';
+  else if (!live || (!run && +(r.pn || 1) === 1 && !(r.mv || []).length && !+(r.s?.[0] || 0) && !+(r.s?.[1] || 0))) n = 'ready';
+  else n = 'neutral';
+  return `<div class="lvav"><img src="img/av/${n}${c[oi] === 'blue' ? '-blue' : ''}.webp" alt=""${ri === 0 ? ' class="fl"' : ''}></div>`;
 }
 setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-lck]').forEach(el => { try { el.textContent = lvClock(JSON.parse(el.dataset.lck)); } catch (e) {} }); }, 250);
 function boutPage(id, m, rest) {

@@ -830,8 +830,9 @@ function home() {
   HOMECNT = [['live', grp.live.length, 'Live'], ['today', grp.today.length, 'Today'], ['soon', grp.soon.length, 'Upcoming']].filter(x => x[1]);
   if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + grp.today.map(e => card(e)).join('');
-  if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
+  // Just ended sits above Coming up (Neil, 2026-12-13)
   if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('');
+  if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
   body += `<a class="btn" href="#add">Add an event</a>`;
   // Share MatSide Live, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)

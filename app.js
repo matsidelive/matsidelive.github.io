@@ -1379,7 +1379,7 @@ function wrList(id, m, ents, eq) {
     const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : md ? `${E(g.split('|')[0])} <em>${E(divShort(g.split('|')[1]))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
     // only the ☆ follows; the row opens the wrestler's page (Neil, 2026-12-12: "only selecting the star follows the wrestler or team, not the whole row")
     // a team heading carries its own ☆, so a team can be followed right here
-    return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>${l.length}</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
+    return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>(${l.length})</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
 }
 function eventTab(id, m) {
   const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));

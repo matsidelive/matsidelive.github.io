@@ -839,5 +839,8 @@ body.rp #app>.body{padding-bottom:90px}
 
 .wrr .wd{font-style:normal;flex:none;width:auto;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mut);margin-left:auto;white-space:nowrap}
 .wrl.al .wrr .wd{position:absolute;top:50%;left:var(--dc);margin:0;transform:translate(-50%,-50%);text-align:center}
-.wrl.al .wrr:has(.wd) b{max-width:calc(var(--dc) - 98px)}
-.wrl.al .wrr.gt .wd{left:var(--tc)}.wrl.al .wrr.gt:has(.wd) b{max-width:calc(var(--tc) - 119px)} /* grouped by team: division under TEAM, where the code would be */
+.wrl.al .wrr:has(.wd) b{max-width:calc(var(--dc) - 67px)}
+.wrl.al .wrr.gt .wd{left:var(--tc)}.wrl.al .wrr.gt:has(.wd) b{max-width:calc(var(--tc) - 80px)} /* grouped by team: division under TEAM, where the code would be */
+
+/* Group by: DIV, TEAM, WEIGHT narrow so the values under them sit to the right and names get the room (Neil, 2026-12-13: "Abbreviate division where necessary to div. Compress columns so more of the wrestlers name is seen") */
+.wsrt button[data-v=div],.wsrt button.na{flex:none;width:42px}.wsrt button[data-v=team]{flex:none;width:50px}.wsrt button[data-v=wt]{flex:none;width:58px}

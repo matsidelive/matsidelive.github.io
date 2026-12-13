@@ -1271,7 +1271,7 @@ async function eventRoute(id, page, rest, isSoft) {
   FROMALERT = false; startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
-  const P = { teams: teamsStep, wrestlers: wrestlersStep, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
+  const P = { teams: teamsStep, wrestlers: wrestlersStep, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
 
@@ -1341,6 +1341,16 @@ function wrestlersStep(id, m) {
   return shell({ ev: m.info.title, title: 'Which wrestler(s) to follow?', meta, back: [`e/${id}/teams`, 'Teams'], body, tabs: true, id, dimTabs: true });
 }
 
+// Add a wrestler by name, before Flo lists entries (Neil, 2026-12-13: the old setup page's tag didn't fit; "your followed wrestlers should be listed below
+// letting user know they are already followed in the case they are added to this event"): the name box, then every followed wrestler, Entered or Not entered yet here
+function addwPage(id, m) {
+  const st = Store.get(), f = fol(id), here = new Set(f.wrestlers.filter(w => !w.pending).map(w => w.gk || w.key));
+  const L = (st.fw || []).filter(g => !g.pending || g.ev === String(id)).map(g => ({ g, in: here.has(g.key) })).sort((a, b) => b.in - a.in || String(a.g.name).localeCompare(String(b.g.name)));
+  const rows = L.map(({ g, in: on }) => `<div class="hr adw"><span class="star on"${g.color ? ` style="color:${E(g.color)}"` : ''}>★</span><span class="o">${E(g.name)}${g.team ? ` <small>${E(g.team)}</small>` : ''}</span><span class="r${on ? ' on' : ''}">${on ? 'Entered' : 'Not entered yet'}</span></div>`).join('');
+  const body = `<form data-act="pendw" style="display:flex;gap:8px"><input id="pw" class="inp" style="flex:1;min-width:0" placeholder="First and last name" autocomplete="off" autocapitalize="words"><button class="fc on" style="flex:none">Add</button></form><div id="pwerr" class="mut" style="margin-top:6px"></div>`
+    + (L.length ? `<h3 style="margin-top:16px">Following (${L.length})</h3>${rows}` : '');
+  return shell({ ev: m.info.title, title: 'Add a wrestler', label: 'Add', back: [`e/${id}/event`, 'Event'], tabs: true, id, active: 'event', body });
+}
 // 5/7/8 · Event tab
 function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths in the same size (Neil, 2026-12-11: "milliseconds needs to be the same font size … Just needs to go out a 10th")
   let ms = Math.max(0, t - Date.now()); const d = Math.floor(ms / 864e5); ms -= d * 864e5;
@@ -1457,7 +1467,7 @@ function eventTab(id, m) {
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;
   const wOpen = true; // always open, no collapse (Neil, 2026-12-11: "Don't give the option to collapse this menu. It's fixed as it's the primary data on the page")
   const eq = (m.ui.ewq || '').trim().toLowerCase();
-  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/wrestlers">Add a wrestler by name</a>`}</div>` : ''}</div>`;
+  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
   body += `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
   return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
@@ -2314,7 +2324,7 @@ document.addEventListener('submit', e => {
     const r = route(), id = r[1], f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');
     if (nm(name).length < 2) { document.getElementById('pwerr').textContent = 'Enter a first and last name.'; return; }
     const k = 'pending:' + name.toLowerCase();
-    if (!f.wrestlers.some(w => w.key === k)) { Store.saveEv(id, { wrestlers: [...f.wrestlers, { key: k, name, team: f.teams.length === 1 ? f.teams[0] : '', pending: true }], noWrestler: false }); LOG('followed wrestler', { event: id, detail: `${name} (not entered yet)` }); }
+    if (!f.wrestlers.some(w => w.key === k)) { Store.saveEv(id, { wrestlers: [...f.wrestlers, { key: k, name, team: '', pending: true }], noWrestler: false }); LOG('followed wrestler', { event: id, detail: `${name} (not entered yet)` }); }
     resolvePending(id, model(id)); return render();
   }
   if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }

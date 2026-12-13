@@ -1437,7 +1437,7 @@ function eventTab(id, m) {
     // a running clock to the start, to the millisecond (Neil, 2026-12-11: "Put a countdown clock instead of the fixed five hours. Include milliseconds"); evClock() ticks it
     // look D (Neil, 2026-12-11: "I like D, but center the text and timing on the left side of the card"; board Mockups/Event tab/Countdown card - 4 looks v2)
     body += `<div class="card evf evd"><div class="evdl"><i>Starts in</i><b class="evcd" data-t="${st.getTime()}">${cdText(st.getTime())}</b>
-      <span>${E(fmtTime(i.start, i.tz))}${i.end ? ' – ' + E(fmtTime(i.end, i.tz)) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</span>${dv.length > 1 ? `<span>${E(dv.join(' · '))}</span>` : ''}</div>
+      <span>${E(fmtTime(i.start, i.tz))}${i.end ? ' – ' + E(fmtTime(i.end, i.tz)) : ''}${i.line1 ? ` · <a href="${E(gmap(i))}" target="_blank" rel="noopener">Map</a>` : ''}</span>${dv.length > 1 ? `<span class="evdv"><a class="evwt" data-act="wbydiv">${dv.length} divisions</a></span>` : ''}</div>
       <div class="evdr">${fct.map(([v, l]) => { const act = l === 'Weights' && wts ? 'wbywt' : l === 'Wrestlers' && ppl.length ? 'wall' : l === 'Teams' && teamList(m).length && ppl.length ? 'wbyteam' : ''; // every number opens its own screen (Neil, 2026-12-11: "Every data point should be clickable to that specific screen")
       if (l === 'Brackets') return `<span>${l}</span><b><a class="evwt" href="#e/${id}/brackets">${E(v)}</a></b>`;
       return act ? `<span>${l}</span><b><a class="evwt" data-act="${act}">${E(v)}</a></b>` : `<span>${l}</span><b>${E(v)}</b>`; }).join('')}</div></div>`;
@@ -2252,6 +2252,7 @@ document.addEventListener('click', async e => {
     case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }
     case 'wall': m.ui.wsort = 'name'; m.ui.ewq = ''; soft(); setTimeout(() => document.querySelector('.folw .fsh.fix')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
     case 'wbyteam': m.ui.wsort = 'team'; m.ui.ewq = ''; soft(); setTimeout(() => document.querySelector('.folw .wsrt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
+    case 'wbydiv': m.ui.folW = true; m.ui.wsort = 'div'; soft(); setTimeout(() => document.querySelector('.folw .wsrt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
     case 'wbywt': m.ui.folW = true; m.ui.wsort = 'wt'; soft(); setTimeout(() => document.querySelector('.folw .wsrt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;
     case 'rmf': { const u = m.ui, [t, ...r] = v.split(':'), x = r.join(':');
       if (t === 'fol') { if (x === '*' || !u.fFol) { u.fFol = null; u.nowMode = 'all'; } else { u.fFol = u.fFol.filter(y => y !== x); if (!u.fFol.length) { u.fFol = null; u.nowMode = 'all'; } } }

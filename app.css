@@ -833,3 +833,4 @@ html,body{height:100%;overflow:hidden}
 #app>.body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:28px}
 body.rp #app>.body{padding-bottom:90px}
 #app>.tabs{position:relative;flex:none}
+/* division count under the time · Map line, inside the 110 pt card (2026-12-13) */ .evd:not(.evlv) .evdl>span.evdv{margin-top:1px}.evd .evdl>span.evdv a{color:var(--mut)}

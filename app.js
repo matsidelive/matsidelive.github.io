@@ -7,7 +7,7 @@ var BOOTLOG = { v: (document.querySelector('script[src^="app.js"]')?.getAttribut
 function lsFree() { try {
   for (const k of ['msl_days', 'msl_meta', 'msl_meta2']) localStorage.removeItem(k);
   let ev = {}; try { ev = JSON.parse(localStorage.getItem('msl') || '{}').events || {}; } catch (e) {}
-  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_pace_') && !(k.slice(9) in ev)) localStorage.removeItem(k); if (k && k.startsWith('msl_f_') && !(k.slice(6) in ev)) localStorage.removeItem(k); }
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_pace_') && (!(k.slice(9) in ev) || Date.now() - new Date(ev[k.slice(9)].end || ev[k.slice(9)].start || Date.now()).getTime() > 864e5)) localStorage.removeItem(k); /* pace notes only while an event is current (Previous Events keep no pace) */ if (k && k.startsWith('msl_f_') && !(k.slice(6) in ev)) localStorage.removeItem(k); }
 } catch (e) {} }
 try { let n = 0; const big = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), l = (localStorage.getItem(k) || '').length; n += l; if (l > 20000) big.push(k + ':' + l); } BOOTLOG.ls = n + ' ' + big.join(' '); } catch (e) {}
 lsFree();
@@ -36,11 +36,7 @@ const Store = {
     const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
   remove(id) { const s = this.get(); delete s.events[id]; this.set(s); },
 };
-function prune() { // ended events leave the list 3 days after they end
-  const s = Store.get(); let ch = false;
-  for (const [id, e] of Object.entries(s.events)) { const t = Math.max(new Date(e.end || 0).getTime(), e.added || 0); if (t && Date.now() - t > 3 * 864e5 + 12 * 36e5) { delete s.events[id]; ch = true; } }
-  if (ch) Store.set(s);
-}
+function prune() {} // ended events stay: 24 h in Just ended, then Previous Events (Neil, 2026-12-13); the × still removes one
 
 // ---------------- Formatting ----------------
 const fmtDate = (iso, tz, o = { weekday: 'short', month: 'short', day: 'numeric' }) => { try { return new Date(iso).toLocaleDateString('en-US', o); } catch (e) { return ''; } }; // phone's own clock, like fmtTime
@@ -804,16 +800,19 @@ async function ntestScreen() {
   document.getElementById('bclr').onclick = () => navigator.clearAppBadge?.().then(() => say('Cleared')).catch(e => say('Failed: ' + e.message));
   document.getElementById('nref').onclick = () => ntestScreen();
 }
+let HPREV = false; // Previous Events opened (this visit only)
 function home() {
   stopPolling();
   SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
   const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
   const now = Date.now();
-  const grp = { live: [], today: [], soon: [], ended: [] }, day = new Date().toDateString();
+  const grp = { live: [], today: [], soon: [], ended: [], prev: [] }, day = new Date().toDateString();
   // Live only once the event's first bout is on a mat or done (Neil, 2026-12-09: "Not live until first match starts"); until then it stays in Coming up
   for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5, m = M[e.id], st = m?.info && m.bouts ? evState(m) : null;
     if (st !== 'final' && now >= s - 2 * 36e5 && now <= en) homeStarted(e.id); // event day: ask the Mac whether a bout has started
     (now > en || st === 'final' ? grp.ended : st === 'live' || HSTART[e.id]?.v ? grp.live : grp.soon).push(e); }
+  // Just ended holds an event for 24 h after its end, then it moves to Previous Events, collapsed (Neil, 2026-12-13)
+  const endT = e => new Date(e.end || e.start || 0).getTime(); grp.prev = grp.ended.filter(e => now - endT(e) > 864e5).sort((a, b) => endT(b) - endT(a)); grp.ended = grp.ended.filter(e => !grp.prev.includes(e));
   grp.soon.sort((a, b) => new Date(a.start) - new Date(b.start));
   // today's events that haven't started sit apart from later ones (Neil, 2026-12-11: "Put today's tournament separately from upcoming")
   grp.today = grp.soon.filter(e => new Date(e.start).toDateString() === day); grp.soon = grp.soon.filter(e => !grp.today.includes(e));
@@ -832,7 +831,8 @@ function home() {
   if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + grp.today.map(e => card(e)).join('');
   if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
-  if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('') + `<div class="mut">Ended events leave this list 3 days after they end.</div>`;
+  if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('');
+  if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
   body += `<a class="btn" href="#add">Add an event</a>`;
   // Share MatSide Live, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
@@ -2247,6 +2247,7 @@ document.addEventListener('click', async e => {
     case 'fsopen': m.ui.fsOpen = !m.ui.fsOpen; return soft();
     case 'folt': m.ui.folT = !m.ui.folT; return soft();
     case 'folw': m.ui.folW = m.ui.folW === false; return soft();
+    case 'hprev': HPREV = !HPREV; render(true); return;
     case 'hsec': { const h = document.getElementById('sec-' + v); if (h && SC()) SC().scrollTo({ top: h.getBoundingClientRect().top - SC().getBoundingClientRect().top + scY() - 6, behavior: 'smooth' }); return; }
     case 'wsort': m.ui.wsort = v; return soft();
     case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }

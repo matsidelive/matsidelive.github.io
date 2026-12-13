@@ -837,5 +837,7 @@ body.rp #app>.body{padding-bottom:90px}
 /* Previous Events: collapsed section heading on My Events (Neil, 2026-12-13) */ h3.hpv{display:flex;align-items:center;cursor:pointer;margin-top:18px}h3.hpv span{margin-left:6px;color:var(--mut);font-weight:700}h3.hpv .wgc{display:inline-block;width:7px;height:7px;margin:0 10px 0 2px;border:solid var(--lblue);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}h3.hpv.op .wgc{transform:rotate(45deg) translate(-2px,-2px)}
 /* Add a wrestler: followed list (2026-12-13) */ .hr.adw{cursor:default}.hr.adw .star{color:var(--lblue);margin-right:10px;flex:none}.hr.adw .r{color:var(--mut);font-size:12px;white-space:nowrap}.hr.adw .r.on{color:var(--hi)}
 
-.wrr .ww small{display:block;font-size:9.5px;line-height:1;letter-spacing:.03em;color:var(--dim);margin-top:1px}
-.wrr .ww:has(small){line-height:1.05}
+.wrr .wd{font-style:normal;flex:none;width:auto;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mut);margin-left:auto;white-space:nowrap}
+.wrl.al .wrr .wd{position:absolute;top:50%;left:var(--dc);margin:0;transform:translate(-50%,-50%);text-align:center}
+.wrl.al .wrr:has(.wd) b{max-width:calc(var(--dc) - 98px)}
+.wrl.al .wrr.gt .wd{left:var(--tc)}.wrl.al .wrr.gt:has(.wd) b{max-width:calc(var(--tc) - 119px)} /* grouped by team: division under TEAM, where the code would be */

@@ -1271,7 +1271,7 @@ async function eventRoute(id, page, rest, isSoft) {
   FROMALERT = false; startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
-  const P = { teams: teamsStep, wrestlers: wrestlersStep, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
+  const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
 
@@ -1343,6 +1343,8 @@ function wrestlersStep(id, m) {
 
 // Add a wrestler by name, before Flo lists entries (Neil, 2026-12-13: the old setup page's tag didn't fit; "your followed wrestlers should be listed below
 // letting user know they are already followed in the case they are added to this event"): the name box, then every followed wrestler, Entered or Not entered yet here
+// the old setup steps are retired (2026-12-11); their addresses, still in history or Back, go to the Event tab (Neil's screenshot, 2026-12-13: the tag didn't fit)
+function setupGone(id, m) { setTimeout(() => location.replace(`#e/${id}/event`)); return eventTab(id, m); }
 function addwPage(id, m) {
   const st = Store.get(), f = fol(id), here = new Set(f.wrestlers.filter(w => !w.pending).map(w => w.gk || w.key));
   const L = (st.fw || []).filter(g => !g.pending || g.ev === String(id)).map(g => ({ g, in: here.has(g.key) })).sort((a, b) => b.in - a.in || String(a.g.name).localeCompare(String(b.g.name)));
@@ -1917,7 +1919,7 @@ function weightPage(id, m, rest) {
   if (drawn) body = sw + drawn + body; else { body = sw + body;
   for (const k of keys) body += `<div class="rd">${E(k)}</div>` + `<div class="blist">${groups[k].sort((a, b) => a.num - b.num).map(b => bcard(id, m, b, pos)).join('')}</div>`; // the same card as Bouts (Neil, 2026-12-09: "Should the format of this bout list look like the other bout list screen?")
   }
-  return shell({ ev: m.info.title, title: `${br.weight}${m.divs.length > 1 ? ' · ' + br.div : ''}`, meta: `${bl.length} bouts · ${bl.filter(b => !b.done).length} still to wrestle`, back: [`e/${id}/brackets`, 'Brackets'], tabs: true, id, active: 'brackets', body });
+  return shell({ ev: m.info.title, title: String(br.weight), meta: `${m.divs.length > 1 ? E(br.div) + ' · ' : ''}${bl.length} bouts · ${bl.filter(b => !b.done).length} still to wrestle`, back: [`e/${id}/brackets`, 'Brackets'], tabs: true, id, active: 'brackets', body });
 }
 
 // 14 · Scores

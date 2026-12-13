@@ -158,9 +158,18 @@ function findMat(d) { let mat = ''; (function w(o) { if (!o || mat) return; if (
 // Mat colors (Neil, 2026-12-08: "green and red … mat assignment colors. Green does not indicate win in the app"): Flo assigns each wrestler a color per bout
 // (green/red, or red/blue at some youth events); it comes in the live schedule and in the bout detail. Kept for the day once seen.
 const MATC = { green: '#22c55e', red: '#ef4444', blue: '#3b82f6' };
+// which bracket side (0 top, 1 bottom, -1 unknown) a Flo participant is: Flo personId, then full name, then last name only if the two differ
+// (CVYWA 2026-12-13: Athan Rios vs Hunter Rios came out swapped when matched by last name)
+function sideOf(m, b, name, pid) {
+  const S = [b.top, b.bot], n = x => String(x || '').toLowerCase().replace(/[^a-z]/g, ''), l = x => n(String(x || '').trim().split(/\s+/).pop());
+  if (pid) { const i = S.findIndex(s => s && pidOf(m, s.key) === pid); if (i >= 0) return i; }
+  let i = S.findIndex(s => s && n(s.name) === n(name)); if (i >= 0) return i;
+  const ls = S.map(s => s ? l(s.name) : ''); if (ls[0] !== ls[1]) { i = ls.indexOf(l(name)); if (i >= 0) return i; }
+  return -1;
+}
 function noteColors(m, b, top, bot) {
   if (!b) return; const c = {};
-  for (const [p, s] of [[top, b.top], [bot, b.bot]]) if (p && s && MATC[p.color]) { const ln = String(p.lastName || '').toLowerCase(); const t = [b.top, b.bot].find(x => x && x.name.toLowerCase().endsWith(ln)) || s; c[t.key] = p.color; }
+  for (const [p, s] of [[top, b.top], [bot, b.bot]]) if (p && s && MATC[p.color]) { const i = sideOf(m, b, `${p.firstName || ''} ${p.lastName || ''}`, p.personId || p.eventParticipant?.personId); const t = i >= 0 ? [b.top, b.bot][i] || s : s; c[t.key] = p.color; }
   if (Object.keys(c).length) (m.mcol = m.mcol || {})[b.id] = c;
 }
 function harvestColors(m) { m.matSeen = m.matSeen || {}; for (const a of m.sched) { const d = a.activity?.detail, b = boutForActivity(m, a.activity); if (b && a.activity.area?.name) m.matSeen[b.id] = a.activity.area.name; if (d) noteColors(m, b, d.topEventParticipant, d.bottomEventParticipant); } }
@@ -1993,7 +2002,8 @@ const lvLive = r => r && r.st >= 20 && r.st <= 79;
 function lvBlock(id, m, b, r) {
   const ln = x => nm(x || '').slice(-1)[0] || '';
   // Flo's top/bottom may not be the bracket's: put each wrestler on his own side by last name
-  const sw = !!(b.top && b.bot && r.n && ln(r.n[0]) === ln(b.bot.name) && ln(r.n[1]) === ln(b.top.name));
+  const s0 = b.top && b.bot && r.n ? sideOf(m, b, r.n[0], r.pid?.[0]) : -1, s1 = s0 >= 0 ? -1 : b.top && b.bot && r.n ? sideOf(m, b, r.n[1], r.pid?.[1]) : -1;
+  const sw = s0 === 1 || s1 === 0;
   const I = sw ? [1, 0] : [0, 1], live = lvLive(r) && !b.done;
   const col = i => MATC[r.c?.[I[i]]] || MATC[matCol(m, b, [b.top, b.bot][i])] || 'var(--mut)';
   const pts = e => e && !e[2] && !e[3] ? +e[1] || 0 : 0;

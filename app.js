@@ -1995,7 +1995,7 @@ async function recFill(id, m, p) {
   const pf = `#e/${id}/pf/${encodeURIComponent(p.key)}`; // every record tile opens his profile (Neil, 2026-12-12)
   const t = (val, lab, sub) => `<a href="${pf}"><b>${E(val)}</b><span>${E(lab)}</span>${sub ? `<small>${E(sub)}</small>` : ''}</a>`;
   const tiles = [S.season && t(S.season, S.cur, ''), S.rw && t('#' + S.rw.k, [S.rw.c, S.rw.w].filter(Boolean).join(' · '), 'RankWrestlers'), S.career && t(S.career, 'Career', ''), S.bonus && t(S.bonus, 'Bonus wins', S.cur)].filter(Boolean);
-  if (!tiles.length && !S.ev.length) return;
+  if (!tiles.length && !S.ev.length) { el.innerHTML = `<div class="rkh"><h3>Record</h3><span><a href="${pf}">Profile ›</a></span></div><div class="mut">No results on Flo</div>`; return; }
   let h = `<div class="rkh"><h3>Record</h3><span><a href="${pf}">Profile ›</a></span></div>`;
   if (tiles.length) h += `<div class="rkg" style="--n:${tiles.length}">${tiles.join('')}</div>`;
   if (S.ev.length) h += `<h3>Earlier results</h3>` + S.ev.slice(0, 2).map(e => `<div class="rv"><div class="rvh"><b>${E(e.n)}</b><span>${E(evDate(e.d))}</span></div>${e.r.map(r => `<div class="rr ${r[0] === 'W' ? 'w' : 'l'}"><i>${r[0]}</i><span class="o">${E(r[1] || 'Forfeit')}<small>${E(String(r[2] || '').toUpperCase())}</small></span><span class="h">${E(recHow(r))}</span><span class="rw">${E(r[6])}</span></div>`).join('')}</div>`).join('');
@@ -2030,7 +2030,7 @@ function wrestlerPage(id, m, rest) {
     body += `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/bout/${nx.id}"><div class="k">Next</div><div style="font-size:17px;font-weight:800;margin:4px 0;color:var(--hi)">${E(nx.round || 'Bout')}${nx.n != null && nx.n !== '' ? ' #' + E(nx.n) : ''}${ps ? ' · ' + E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? E(liveTxt(ps.act)) : lineLabel(m, ps.mat, ps.i).toLowerCase()) : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'} · Matchup ›</div>
       <div class="path" style="margin-top:8px"><b>Win</b><span>${E(win)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div></a>`; }
   else if (place) body += `<div class="nb"><div class="k">Finished</div><div style="font-size:17px;font-weight:800;margin-top:4px;color:var(--hi)">${E(place)}</div></div>`;
-  body += `<div id="recbox"></div>`; setTimeout(() => recFill(id, m, p), 0);
+  body += `<div id="recbox"><div class="rkh"><h3>Record</h3><span><a href="#e/${id}/pf/${encodeURIComponent(p.key)}">Profile ›</a></span></div></div>`; setTimeout(() => recFill(id, m, p), 0);
   const done = bl.filter(b => b.done);
   body += `<h3>Today</h3>` + (done.length ? done.map(b => { const me = b.top?.key === k ? b.top : b.bot, o = opp(b, k); return `<a class="hr" href="#e/${id}/bout/${b.id}"><span class="wl ${me.winner ? 'w' : 'l'}">${me.winner ? 'W' : 'L'}</span><span class="o">${E(o?.name || '')} <small>${E(o?.code || '')} · ${E(b.round || '')} #${E(b.n)}</small></span><span class="r">${E(resultText(b))}</span></a>`; }).join('') : '<div class="mut">No bouts wrestled yet</div>');
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followw" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button>`;
@@ -2051,7 +2051,7 @@ function profilePage(id, m, rest) {
   const k = rest[0], p = entrantOf(m, k) || { name: k.split('|')[0], team: k.split('|')[1], key: k }, on = followsW(id, k);
   const v = recNow(id, m, p);
   if (v === undefined) recGet(id, m, p).then(() => { if (route()[2] === 'pf') soft(); });
-  const fl = v?.pid ? `https://www.flowrestling.org/people/${v.pid}` : '', rw = v?.rw, rwl = rw?.id ? `https://www.rankwrestlers.com/wrestler/${rw.id}` : '';
+  const fpid = v?.pid || p.person, fl = fpid ? `https://www.flowrestling.org/people/${fpid}` : '', rw = v?.rw, rwl = rw?.id ? `https://www.rankwrestlers.com/wrestler/${rw.id}` : '';
   const C = v?.c || [], add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0), cur = C[0]?.[0], sea = C.filter(x => x[0] === cur);
   const W = add(C, 2), L = add(C, 3), F = add(C, 4), T = add(C, 5), MJ = add(C, 6), D = add(C, 7), O = Math.max(0, W - F - T - MJ - D);
   const sw = add(sea, 2), sl = add(sea, 3);

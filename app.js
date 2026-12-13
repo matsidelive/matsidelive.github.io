@@ -561,7 +561,7 @@ let HOMECNT = [];
 function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
-  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${l}</a>`).join('')}</div></nav>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
   const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
@@ -1283,6 +1283,7 @@ async function eventRoute(id, page, rest, isSoft) {
   FROMALERT = false; startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
+  const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
   const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }

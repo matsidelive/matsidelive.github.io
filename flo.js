@@ -246,8 +246,9 @@ const FLO = (() => {
         const d = x.detail || {}, e = a.detail || {};
         out.push({ ...x, activityStatus: a.activityStatus || x.activityStatus, order: a.order ?? x.order, updatedAt: a.updatedAt,
           detail: { ...d, matName: e.matName || d.matName, periodName: e.periodName, periodNumber: e.periodNumber, clocks: e.clocks || d.clocks, control: e.control,
-            topEventParticipant: mp(d.topEventParticipant, e.topEventParticipant && { score: e.topEventParticipant.score, color: e.topEventParticipant.color }),
-            bottomEventParticipant: mp(d.bottomEventParticipant, e.bottomEventParticipant && { score: e.bottomEventParticipant.score, color: e.bottomEventParticipant.color }) } }); }
+            topEventParticipant: mp(d.topEventParticipant, e.topEventParticipant && { score: e.topEventParticipant.score, color: e.topEventParticipant.color, team: e.topEventParticipant.team }),
+            bottomEventParticipant: mp(d.bottomEventParticipant, e.bottomEventParticipant && { score: e.bottomEventParticipant.score, color: e.bottomEventParticipant.color, team: e.bottomEventParticipant.team }) },
+          ...(a.dualProgression ? { dualProgression: a.dualProgression } : {}) }); }
       for (const [k, a] of Object.entries(lq)) if (!seen.has(k) && /^(assigned|on-deck|live)$/.test(a.activityStatus || '')) out.push(a);
       q = { ...q0, matches: out };
     }
@@ -260,11 +261,12 @@ const FLO = (() => {
       const d = x.detail || {}, aid = x.ofpId || x.id;
       const area = matOf(x) || where[aid] || '';
       const ls = d.liveState || (x.activityStatus === 'live' || x.activityStatus === 'in-progress' ? { periodNumber: d.periodNumber || d.period || (d.currentPeriod && d.currentPeriod.number) || 1, clocks: d.clocks, at: Date.parse(x.updatedAt) || 0 } : null);
-      return { activity: { id: aid, area: area ? { name: area } : null, activityStatus: x.activityStatus, updatedAt: x.updatedAt, order: x.order, number: x.number ?? x.boutNumber ?? x.matchNumber ?? d.boutNumber ?? d.matchNumber,
+      return { activity: { id: aid, area: area ? { name: area } : null, activityStatus: x.activityStatus, ...(x.dualProgression ? { dual: x.dualProgression } : {}), updatedAt: x.updatedAt, order: x.order, number: x.number ?? x.boutNumber ?? x.matchNumber ?? d.boutNumber ?? d.matchNumber,
         detail: { ...d, bracketId: d.bracketId ?? d.bracketOfpId ?? x.bracketOfpId, roundName: d.roundName ?? d.round, liveState: ls } } };
     });
   }
   // when each bout went live on each mat, measured by the Mac all day (null when not reading through the Mac)
+  async function duals(id) { if (!viaMac) return null; return fbGet(id, 'dm').catch(() => null); } // dual events: every bout of every dual (the Mac, from Flo's results)
   async function pace(id) { if (!viaMac) return null; const p = await fbGet(id, 'pace').catch(() => null); return p && { ...p, starts: normKeys(p.starts), live: normKeys(p.live), past: normKeys(p.past) }; }
   async function schedule(id) { if (viaMac) return macSchedule(id); return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
   async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
@@ -298,5 +300,5 @@ const FLO = (() => {
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
-  return { rec, liveBout, normMat, started, evStatus, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

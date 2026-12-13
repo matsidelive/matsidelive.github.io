@@ -2016,11 +2016,11 @@ function boutPage(id, m, rest) {
   const [win, lose] = nextPath(m, b);
   const lv = lvNow(id, m, b, pos), lvOn = !!lv && (lvLive(lv) || (lv.mv || []).length > 0);
   const nxt = lvOn ? `<h3>Next</h3><div class="lvnx">${b.done ? [b.top, b.bot].map((s, i) => `<div class="${i ? 'r' : ''}"><small>${E(last(s?.name || '').toUpperCase())} NEXT</small>${E(s?.winner ? win : lose)}</div>`).join('') : `<div><small>WINNER</small>${E(win)}</div><div class="r"><small>LOSER</small>${E(lose)}</div>`}</div>` : '';
-  const body = lvOn ? `<div class="lvh">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''}${lv.mat ? ' · ' + E(FLO.normMat(lv.mat)) : ''}</div>${lvBlock(id, m, b, lv)}${nxt}
+  const body = lvOn ? `<div class="lvh">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''}${lv.mat ? ' · ' + E(FLO.normMat(lv.mat)) : ''}</div>${lvBlock(id, m, b, lv)}${nxt}${lvLive(lv) && !b.done ? '' : `
     <div id="mrec"></div>
     <h3>Head to head today</h3>${h2h.length ? `<div class="blist">${h2h.map(x => bcard(id, m, x, position(m))).join('')}</div>` : '<div class="mut">No earlier meeting today</div>'}
     <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
-    <div id="flolinks" class="mut" style="margin-top:14px"></div>` : `<div class="mut">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''} · ${st}</div>
+    <div id="flolinks" class="mut" style="margin-top:14px"></div>`}` : `<div class="mut">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''} · ${st}</div>
     <div class="vs">${nm(b.top)}<div class="x">VS</div>${nm(b.bot, true)}</div>
     <div class="stat">${[[b.top, A], [b.bot, B]].map(([s, X]) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}"><b>${X.r ? X.r.w + '–' + X.r.l : '–'}</b><span>today</span></a>` : '<div><b>–</b><span>today</span></div>').join('')}</div>
     <div id="mrec"></div>

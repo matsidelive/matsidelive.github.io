@@ -844,3 +844,6 @@ body.rp #app>.body{padding-bottom:90px}
 
 /* Group by: DIV, TEAM, WEIGHT narrow so the values under them sit to the right and names get the room (Neil, 2026-12-13: "Abbreviate division where necessary to div. Compress columns so more of the wrestlers name is seen") */
 .wsrt button[data-v=div],.wsrt button.na{flex:none;width:42px}.wsrt button[data-v=team]{flex:none;width:50px}.wsrt button[data-v=wt]{flex:none;width:58px}
+
+/* star narrower, less indent (Neil, 2026-12-13: "There's a lot of space taken up for the star") */
+.wrl .wrr{gap:5px;padding-left:8px;padding-right:8px}.wrr .fs{width:16px;font-size:14px}.wrl.al .wrr[data-g]{padding-left:16px}

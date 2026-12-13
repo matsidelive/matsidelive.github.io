@@ -292,10 +292,11 @@ const FLO = (() => {
   }
   // has the event's first bout gone on a mat or finished? The Mac marks it in /status/<id>/started (Neil, 2026-12-09: "Not live until first match starts")
   async function started(id) { return (await fbJSON(`/status/${id}/started`)) === true; }
+  async function evStatus(id) { const [a, b] = await Promise.all([fbJSON(`/status/${id}/started`), fbJSON(`/status/${id}/over`)]); return { started: a === true, over: !!b }; } // over: the Mac's judgement, nothing left on the mats for 15 min
   // live bout scoring, written by the Mac from Flo's MatCenter feed (tools/matside_live.py): one record per bout, and an index from bout number
   const liveBout = async (id, ids, n) => { if (!viaMac) return null; const v = await versions(id).catch(() => ({}));
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
-  return { rec, liveBout, normMat, started, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { rec, liveBout, normMat, started, evStatus, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

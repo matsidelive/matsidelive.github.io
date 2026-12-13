@@ -607,7 +607,8 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
 }
 function evState(m) {
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
-  if (!REPLAY && ((m.info.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
+  if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); // the Mac's over/started, every 30 s
+  if (!REPLAY && (HSTART[m.id]?.over || (m.info.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
   return done > 0 || m.sched.some(a => a.activity.activityStatus === 'live') || REPLAY ? 'live' : 'pre';
 }
 // One status line on every event screen, ticking every second (Neil, 2026-12-08: "updating in 14s, going 20 --> 0, also consider how that
@@ -713,8 +714,10 @@ function fitNames() { for (const el of $app.querySelectorAll('.bc .p .n[data-ful
 
 // 0 · My events
 const HSTART = {}; // id -> {v: started?, at}
-function homeStarted(id) { const c = HSTART[id]; if (c?.v || (c && Date.now() - c.at < 30000)) return; HSTART[id] = { v: false, at: Date.now() };
-  FLO.started(id).then(v => { HSTART[id] = { v, at: Date.now() }; if (v && route()[0] === 'home') soft(); }).catch(() => {}); }
+function homeStarted(id) { const c = HSTART[id]; if (c && Date.now() - c.at < 30000) return; HSTART[id] = { ...(c || { v: false }), at: Date.now() };
+  // started (Live) and over (Just ended), both from the Mac; asked every 30 s on event day, so an event moves as soon as the mats go quiet (2026-12-13)
+  (FLO.evStatus ? FLO.evStatus(id) : FLO.started(id).then(v => ({ started: v, over: false }))).then(r => { const o = HSTART[id] || {}; HSTART[id] = { v: r.started, over: r.over, at: Date.now() };
+    if (o.v !== r.started || o.over !== r.over) soft(); }).catch(() => {}); }
 setInterval(() => { if (route()[0] === 'home' && Object.keys(HSTART).length) home(); }, 30000); // keeps asking while My Events is open; home() only fires the checks
 // icon badge: count of MatSide alerts still in Notification Center, re-checked when the app opens or comes back (catches alerts cleared while it was closed)
 function syncBadge() { if (!navigator.serviceWorker || !('setAppBadge' in navigator)) return; navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications ? r.getNotifications() : null).then(l => { if (!l) return; l.length ? navigator.setAppBadge(l.length) : navigator.clearAppBadge(); }).catch(() => {}); }
@@ -818,8 +821,8 @@ function home() {
   const grp = { live: [], today: [], soon: [], ended: [], prev: [] }, day = new Date().toDateString();
   // Live only once the event's first bout is on a mat or done (Neil, 2026-12-09: "Not live until first match starts"); until then it stays in Coming up
   for (const e of evs) { const s = new Date(e.start || 0).getTime(), en = new Date(e.end || e.start || 0).getTime() + 3 * 36e5, m = M[e.id], st = m?.info && m.bouts ? evState(m) : null;
-    if (st !== 'final' && now >= s - 2 * 36e5 && now <= en) homeStarted(e.id); // event day: ask the Mac whether a bout has started
-    (now > en || st === 'final' ? grp.ended : st === 'live' || HSTART[e.id]?.v ? grp.live : grp.soon).push(e); }
+    if (now >= s - 2 * 36e5 && now <= en) homeStarted(e.id); // event day: ask the Mac whether a bout has started
+    (now > en || st === 'final' || HSTART[e.id]?.over ? grp.ended : st === 'live' || HSTART[e.id]?.v ? grp.live : grp.soon).push(e); }
   // Just ended holds an event for 24 h after its end, then it moves to Previous Events, collapsed (Neil, 2026-12-13)
   const endT = e => new Date(e.end || e.start || 0).getTime(); grp.prev = grp.ended.filter(e => now - endT(e) > 864e5).sort((a, b) => endT(b) - endT(a)); grp.ended = grp.ended.filter(e => !grp.prev.includes(e));
   grp.soon.sort((a, b) => new Date(a.start) - new Date(b.start));

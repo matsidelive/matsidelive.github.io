@@ -1944,6 +1944,61 @@ function scoresTab(id, m) {
 }
 
 // 15 · Matchup
+// Live bout view (Neil, 2026-12-13: Mockups/Live bout v5, "I don't want the periods to collapse", "Don't put the score along the way"):
+// while a bout is live, and after it if the Mac saw its moves, the Matchup page leads with a scoreboard bar and Flo's moves by period
+const LVC = {};
+function lvNow(id, m, b, pos) {
+  const k = id + '|' + b.id, c = LVC[k] || (LVC[k] = {});
+  if (!c.p && Date.now() - (c.t || 0) > 1500) {
+    c.t = Date.now();
+    c.p = FLO.liveBout?.(id, [pos?.act?.id, b.id, b.actId], b.n).then(v => { const j = JSON.stringify(v || null); if (j !== c.j) { c.j = j; c.v = v; if (route()[2] === 'bout') soft(); } }).catch(() => {}).finally(() => { c.p = null; });
+  }
+  return c.v || null;
+}
+const lvClock = r => clockNow({ clocks: { main: { tick: r.ck, status: r.cs } }, at: r.at });
+const lvLive = r => r && r.st >= 20 && r.st <= 79;
+function lvBlock(id, m, b, r) {
+  const ln = x => nm(x || '').slice(-1)[0] || '';
+  // Flo's top/bottom may not be the bracket's: put each wrestler on his own side by last name
+  const sw = !!(b.top && b.bot && r.n && ln(r.n[0]) === ln(b.bot.name) && ln(r.n[1]) === ln(b.top.name));
+  const I = sw ? [1, 0] : [0, 1], live = lvLive(r) && !b.done;
+  const col = i => MATC[r.c?.[I[i]]] || MATC[matCol(m, b, [b.top, b.bot][i])] || 'var(--mut)';
+  const pts = e => e && !e[2] && !e[3] ? +e[1] || 0 : 0;
+  const ctlI = r.ctl === 'top' ? I.indexOf(0) : r.ctl === 'bottom' ? I.indexOf(1) : -1;
+  const lose = b.done ? (b.top?.winner ? 1 : b.bot?.winner ? 0 : -1) : -1;
+  const side = (s, i) => { const sc = r.s?.[I[i]] ?? 0, right = i === 1, dim = lose === i;
+    const n = `<div class="sbn">${s?.seed ? `<span class="sd">${E(s.seed)}</span>` : ''}<b>${s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}">${E(last(s.name))}</a>` : 'TBD'}</b>${live && ctlI === i ? '<span class="ct">TOP</span>' : ''}</div>`;
+    const sub = `<div class="sbs">${E(s ? s.name.split(' ')[0] : '')}${s?.code ? ' · ' + E(s.code) : ''}</div>`;
+    const t = `<div class="sbt">${n}${sub}</div>`, x = `<div class="sbx" style="color:${col(i)}">${E(sc)}</div>`;
+    return `<div class="sbw ${right ? 'r' : 'l'}${dim ? ' dim' : ''}" style="--c:${col(i)}">${right ? x + t : t + x}</div>`; };
+  const run = live && /^counting-(down|up)$/.test(r.cs || '');
+  const pd = b.done ? E(r.per || 'Final') : live ? (run ? `<b>●</b> ${E(r.per || '')}` : `P${E(r.pn || 1)} · STOPPED`) : E(r.per || '');
+  let h = `<div class="sbar${live ? ' live' : ''}">${side(b.top, 0)}<div class="lmid"><div class="ck${run ? '' : ' stop'}"${live ? ` data-lck='${E(JSON.stringify({ ck: r.ck, cs: r.cs, at: r.at }))}'` : ''}>${E(live ? lvClock(r) : r.ck || '')}</div><div class="pd">${pd}</div></div>${side(b.bot, 1)}</div>`;
+  if (live && r.inj) { const who = [b.top, b.bot][I.indexOf(r.inj[0])]; h += `<div class="lvinj">${E({ injury: 'Injury time', blood: 'Blood time', recovery: 'Recovery time' }[r.inj[1]] || 'Injury time')} · ${E(last(who?.name || ''))} · ${E(r.inj[2] || '')}</div>`; }
+  if (b.done) { const w = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null; h += `<div class="lvfin">${w ? E(last(w.name)) + ' won · ' : ''}${E(resultText(b))}</div>`; }
+  // moves by period, in Flo's order; a +1 paired with the other side's notice (Penalty) shows as one move
+  const per = []; for (const mv of r.mv || []) { let g = per[per.length - 1]; if (!g || g.n !== mv[1]) per.push(g = { n: mv[1], rows: [] }); g.rows.push(mv); }
+  if (live && r.per && (!per.length || per[per.length - 1].n !== r.per)) per.push({ n: r.per, rows: [] });
+  const chip = (e, i, pen) => { const plus = /^\+\d/.test(e[0]), name = pen || (plus ? 'Penalty' : e[0]), p = e[2] || e[3] ? '' : plus ? e[0] : e[1] || '';
+    return `<div class="k ${i ? 'r' : 'l'}${pen || plus || e[2] ? ' pen' : ''}${e[3] ? ' ch' : ''}" style="--c:${col(i)}"><span class="n">${E(name)}</span><span class="p">${E(p)}</span></div>`; };
+  const ck = sec => sec == null ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const all = [0, 0]; (r.mv || []).forEach(mv => { all[I.indexOf(0)] += pts(mv[3]); all[I.indexOf(1)] += pts(mv[4]); });
+  const full = all[0] === (r.s?.[I[0]] ?? 0) && all[1] === (r.s?.[I[1]] ?? 0); // period points only when the moves the Mac saw make up Flo's score
+  for (const g of per) {
+    const tot = [0, 0]; g.rows.forEach(mv => { tot[I.indexOf(0)] += pts(mv[3]); tot[I.indexOf(1)] += pts(mv[4]); });
+    h += `<div class="lvph"><span class="a" style="color:${col(0)}">${full ? tot[0] : ''}</span><span>${E(g.n || '')}</span><span class="b" style="color:${col(1)}">${full ? tot[1] : ''}</span></div>`;
+    for (const mv of g.rows) {
+      const e = [mv[3 + I[0]], mv[3 + I[1]]];
+      let L = '', R = '';
+      if (e[0] && e[1] && /^\+\d/.test(e[0][0]) && e[1][2]) L = chip(e[0], 0, e[1][0]);
+      else if (e[0] && e[1] && /^\+\d/.test(e[1][0]) && e[0][2]) R = chip(e[1], 1, e[0][0]);
+      else { if (e[0]) L = chip(e[0], 0); if (e[1]) R = chip(e[1], 1); }
+      h += `<div class="lvmv">${L || '<div></div>'}<div class="t">${ck(mv[2])}</div>${R || '<div></div>'}</div>`;
+    }
+  }
+  return `<div class="lvb">${h}</div>`;
+}
+setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-lck]').forEach(el => { try { el.textContent = lvClock(JSON.parse(el.dataset.lck)); } catch (e) {} }); }, 250);
 function boutPage(id, m, rest) {
   const b = m.byId[rest[0]]; if (!b) return nowTab(id, m);
   const pos = position(m)[b.id];
@@ -1955,7 +2010,13 @@ function boutPage(id, m, rest) {
   const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:var(--lblue)">${E(ML(pos.mat))} · ${liveTxt(pos.act) ? E(liveTxt(pos.act)) : lineLabel(m, pos.mat, pos.i).toLowerCase()}</span>` : 'waiting for a mat';
   const nm = (s, right) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}" style="color:${wColor(id, s.key) || 'var(--hi)'};font-weight:800;font-size:16px;${right ? 'text-align:right' : ''}">${E(s.name)}${followsW(id, s.key) ? ' ★' : ''}<small style="display:block;font-size:12px;color:var(--mut);font-weight:600">${E(s.code)}${s.seed ? ' · seed ' + s.seed : ''}${b.done ? ' · ' + E(s.score ?? '') : ''}</small></a>` : '<span class="nm">To be decided</span>';
   const [win, lose] = nextPath(m, b);
-  const body = `<div class="mut">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''} · ${st}</div>
+  const lv = lvNow(id, m, b, pos), lvOn = !!lv && (lvLive(lv) || (lv.mv || []).length > 0);
+  const nxt = lvOn ? `<h3>Next</h3><div class="lvnx">${b.done ? [b.top, b.bot].map((s, i) => `<div class="${i ? 'r' : ''}"><small>${E(last(s?.name || '').toUpperCase())} NEXT</small>${E(s?.winner ? win : lose)}</div>`).join('') : `<div><small>WINNER</small>${E(win)}</div><div class="r"><small>LOSER</small>${E(lose)}</div>`}</div>` : '';
+  const body = lvOn ? `<div class="lvh">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''}${lv.mat ? ' · ' + E(FLO.normMat(lv.mat)) : ''}</div>${lvBlock(id, m, b, lv)}${nxt}
+    <div id="mrec"></div>
+    <h3>Head to head today</h3>${h2h.length ? `<div class="blist">${h2h.map(x => bcard(id, m, x, position(m))).join('')}</div>` : '<div class="mut">No earlier meeting today</div>'}
+    <h3>Today</h3><div style="display:flex;gap:10px"><div style="flex:1;min-width:0">${A.today}</div><div style="flex:1;min-width:0">${B.today}</div></div>
+    <div id="flolinks" class="mut" style="margin-top:14px"></div>` : `<div class="mut">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''} · ${st}</div>
     <div class="vs">${nm(b.top)}<div class="x">VS</div>${nm(b.bot, true)}</div>
     <div class="stat">${[[b.top, A], [b.bot, B]].map(([s, X]) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}"><b>${X.r ? X.r.w + '–' + X.r.l : '–'}</b><span>today</span></a>` : '<div><b>–</b><span>today</span></div>').join('')}</div>
     <div id="mrec"></div>

@@ -2038,8 +2038,8 @@ function lvBlock(id, m, b, r) {
 // ready, neutral, who is on top (Flo's control), who won; drawn with green (or blue) on the left and red on the right, mirrored when red is on the left
 // girls' set (Neil, 2026-12-13: "Add them to the app as is"): the bout's division says girls/women, or it says nothing and the event's name does
 function isGirls(m, b) {
-  const G = /\b(girls?|women'?s?|female|ladies)\b/i, B = /\b(boys?|men'?s?|male)\b/i, d = String(b.div || ''), t = String(m.info?.title || '');
-  return G.test(d) ? true : B.test(d) ? false : G.test(t) && !B.test(t);
+  const G = /\b(girls?|women'?s?|female|ladies)\b/i, B = /\b(boys?|men'?s?|male|co-?ed|mixed|open)\b/i, d = String(b.div || ''), t = String(m.info?.title || '');
+  return B.test(d) ? false : G.test(d) ? true : G.test(t) && !B.test(t);
 }
 function lvAvatar(r, b, live, run, ctlI, lose, girl, cname) {
   const c = [cname(0), cname(1)], ri = c.indexOf('red'), oi = 1 - ri;

@@ -1113,9 +1113,38 @@ function nearSection() {
   return h;
 }
 
+// Duals and tri/quad meets by name (the fallback when the Mac's live-data check doesn't answer)
+const isDual = e => /\s@|@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad|\bquint|\bpentagonal\b|\bhex\b/i.test(e.title)
+  || /\btri\b(?![- ]?(county|state|cit|valley|river|lake|area|conference|district|metro|region))/i.test(e.title) // "Franklin Co. Tri", "Tri at Banks", not "Tri County"
+  || /[^/]+\/[^/]+\/[^/]+/.test(e.title) // three or more teams by slash: "Cardinal/Davis County/Moravia/Pekin"
+  || (/\//.test(e.title) && !/\b(invitational|invite|tournament|tourney|classic|championships?|champs|open|scramble|showcase|festival|nationals?|state|regionals?|conference|series|cup|clash|slam|brawl|battle|rumble|bash|war)\b/i.test(e.title)); // "S Davidson/N Stokes", but not "HLV/Tri-County Wrestling Invitational"
+// Only events that will have live data on Flo (Neil, 2026-12-13: "do not show events that will not provide live data"). The Mac checks
+// each result (tools/matside_check.py): brackets posted (b individual, d team = a dual tournament) → shown; started or over with no
+// brackets (x: results only, cancelled) → not; not started and no brackets yet (Flo shows them only once posted) → shown when the name
+// isn't a dual's, tri's or quad's and 3 or more teams are entered (duals have 1-2) or Flo lists none yet. No answer → name test.
+function liveOk(e) {
+  const v = SR.live && SR.live[e.id];
+  if (!v || v[0] === 'u') return !isDual(e);
+  if (v[0] === 'b' || v[0] === 'd') return true;
+  if (v[0] === 'x') return false;
+  return !isDual(e) && (v[1] >= 3 || v[1] < 0);
+}
+async function liveCheck(ids) { // {id: [kind, n]} from the Mac, or null after 12 s
+  const me = typeof ACC !== 'undefined' && ACC.me && ACC.me(); if (!me || FLO.SRC !== 'mac' || !ids.length) return null;
+  try {
+    const w = await ACC.write('PUT', `/chk/${me.uid}`, { ids: ids.slice(0, 120).join(','), at: { '.sv': 'timestamp' } });
+    const at = w && typeof w.at === 'number' ? w.at : await ACC.write('GET', `/chk/${me.uid}/at`);
+    for (const t0 = Date.now(); Date.now() - t0 < 12e3;) {
+      await new Promise(r => setTimeout(r, 600));
+      const r = await ACC.write('GET', `/chkr/${me.uid}`).catch(() => null);
+      if (r && r.at === at) return r.r || {};
+    }
+  } catch (e) {}
+  return null;
+}
 // 1 · Add an event
 let SHARED = null; // follows from a shared link, applied only if the person taps Open
-let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '' };
+let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '', live: null };
 // Add an event is search only: a name search or a pasted Flo link. The automatic nearby list (Flo's whole schedule for up to
 // 14 days, then every event's place, weights and live state) was taken off (Neil, 2026-12-08: "just kind of distracting and
 // creates a load on the app"). loadNear()/nearSection() are kept but no longer called.
@@ -1130,11 +1159,8 @@ function addScreen() {
     // Only live and upcoming tournaments (Neil, 2026-12-08: "It does not need to return events from the past because it is only for
     // live in person or upcoming events that are tournament based"). Kept: not yet ended, or on today's date (Flo often gives no end
     // time). Duals and tri/quad meets by name are left out, the same test flo.js uses (multi-mat tournaments only).
-    const today = new Date().toDateString(), isDual = e => /\s@|@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad|\bquint|\bpentagonal\b|\bhex\b/i.test(e.title)
-      || /\btri\b(?![- ]?(county|state|cit|valley|river|lake|area|conference|district|metro|region))/i.test(e.title) // "Franklin Co. Tri", "Tri at Banks", not "Tri County"
-      || /[^/]+\/[^/]+\/[^/]+/.test(e.title) // three or more teams by slash: "Cardinal/Davis County/Moravia/Pekin"
-      || (/\//.test(e.title) && !/\b(invitational|invite|tournament|tourney|classic|championships?|champs|open|scramble|showcase|festival|nationals?|state|regionals?|conference|series|cup|clash|slam|brawl|battle|rumble|bash|war)\b/i.test(e.title)); // "S Davidson/N Stokes", but not "HLV/Tri-County Wrestling Invitational"
-    const cur = res.filter(e => (new Date(e.end) >= now || new Date(e.start).toDateString() === today) && !isDual(e));
+    const today = new Date().toDateString();
+    const cur = res.filter(e => (new Date(e.end) >= now || new Date(e.start).toDateString() === today) && liveOk(e));
     const hidden = res.length - cur.length;
     let r = cur.filter(e => SR.when === 'all' || new Date(e.start) <= wk);
     if (SR.st) r = r.filter(e => new Date(0) && e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
@@ -1154,7 +1180,7 @@ function addScreen() {
     list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
       <h3>${r.length} tournament${r.length === 1 ? '' : 's'} · live first, then soonest</h3>` +
       r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
-      (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and duals aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
+      (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and events without live scoring on Flo aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
@@ -1190,7 +1216,7 @@ function searchPlan(q) {
 }
 async function doSearch(q) {
   const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
-  SR = { ...SR, q, busy: true, err: '', st: null, need: '' }; draw(addScreen());
+  SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null }; draw(addScreen());
   const plan = searchPlan(q); let res = null, err = '';
   if (!plan.qs.length) err = plan.zip ? 'Flo can’t search by zip code. Type the town instead, or the town with the address.' : 'Add the town to the address, for example “235 Rinehardt Rd, Mooresville”.';
   else try {
@@ -1212,8 +1238,9 @@ async function doSearch(q) {
   // One listing per tournament (Neil, 2026-12-08: "Don't show duplicates, it's confusing"): Flo makes a separate listing for each team
   // that puts a tournament on its season schedule (Battle of the Braids, Jan 9, 2027, Carlisle: three). Same name, day and place ->
   // keep the oldest (the lowest number, normally the host's own).
+  if (res && SR.q === q) { const day0 = new Date(); day0.setHours(0, 0, 0, 0); SR.live = await liveCheck(res.filter(e => new Date(e.end) >= day0).map(e => e.id)); }
   if (res) { const k = e => [String(e.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), String(e.start).slice(0, 10), String(e.place).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()].join('|');
-    const best = {}; for (const e of res) { const x = k(e); if (!best[x] || +e.id < +best[x].id) best[x] = e; } res = res.filter(e => best[k(e)] === e); }
+    const best = {}; for (const e of res) { const x = k(e); if (!best[x] || liveOk(e) > liveOk(best[x]) || (liveOk(e) === liveOk(best[x]) && +e.id < +best[x].id)) best[x] = e; } res = res.filter(e => best[k(e)] === e); }
   if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile
   SR.res = res; SR.err = err; SR.plan = plan; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
 }

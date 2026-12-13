@@ -1975,7 +1975,9 @@ function lvBlock(id, m, b, r) {
   const pd = b.done ? E(r.per || 'Final') : live ? (run ? `<b>●</b> ${E(r.per || '')}` : `P${E(r.pn || 1)} · STOPPED`) : E(r.per || '');
   let h = `<div class="sbar${live ? ' live' : ''}">${side(b.top, 0)}<div class="lmid"><div class="ck${run ? '' : ' stop'}"${live ? ` data-lck='${E(JSON.stringify({ ck: r.ck, cs: r.cs, at: r.at }))}'` : ''}>${E(live ? lvClock(r) : r.ck || '')}</div><div class="pd">${pd}</div></div>${side(b.bot, 1)}</div>`;
   if (live && r.inj) { const who = [b.top, b.bot][I.indexOf(r.inj[0])]; h += `<div class="lvinj">${E({ injury: 'Injury time', blood: 'Blood time', recovery: 'Recovery time' }[r.inj[1]] || 'Injury time')} · ${E(last(who?.name || ''))} · ${E(r.inj[2] || '')}</div>`; }
-  if (b.done) { const w = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null; h += `<div class="lvfin">${w ? E(last(w.name)) + ' won · ' : ''}${E(resultText(b))}</div>`; }
+  if (b.done) { const w = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null; const HOW = { F: 'by fall', FALL: 'by fall', DEC: 'by decision', D: 'by decision', MD: 'by major decision', TF: 'by tech fall', SV: 'in sudden victory', TB: 'in tiebreaker', UTB: 'in tiebreaker', FOR: 'by forfeit', FF: 'by forfeit', 'M FOR': 'by medical forfeit', DQ: 'by disqualification', INJ: 'by injury default', DFF: 'by default' };
+    const wt = String(b.winType || '').toUpperCase().trim(), rt = resultText(b).replace(/^\S+\s*/, '');
+    h += `<div class="lvfin">${w ? `${E(last(w.name))} won${HOW[wt] ? ' ' + HOW[wt] : ''}${rt && HOW[wt] ? ' · ' + E(rt) : ''}` : E(resultText(b))}</div>`; }
   // moves by period, in Flo's order; a +1 paired with the other side's notice (Penalty) shows as one move
   const per = []; for (const mv of r.mv || []) { let g = per[per.length - 1]; if (!g || g.n !== mv[1]) per.push(g = { n: mv[1], rows: [] }); g.rows.push(mv); }
   if (live && r.per && (!per.length || per[per.length - 1].n !== r.per)) per.push({ n: r.per, rows: [] });

@@ -883,3 +883,4 @@ body.rp #app>.body{padding-bottom:90px}
 .lvnx{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
 .lvnx div{border:1px solid var(--line,#1f2a44);background:var(--card,#111a2e);border-radius:12px;padding:8px 10px;font-size:12.5px;color:var(--hi);font-weight:600}
 .lvnx div.r{text-align:right}.lvnx small{display:block;font:italic 700 11px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--mut);margin-bottom:2px}
+.lvnx{margin-bottom:14px}

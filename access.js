@@ -187,9 +187,10 @@ const ACC = (() => {
     const msg = t => { S.err = t; const m = document.getElementById('accmsg'); if (m) m.textContent = t; };
     if (!r.first || !r.last) return msg('Enter your first and last name.');
     { const d = r.contact.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length !== 10) return msg('Enter your 10-digit mobile number.'); if (!have && r.how.length < 2) return msg('Tell Neil who referred you.'); r.contact = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; } // a mobile number only, so Neil can text the link (Neil, 2026-12-09)
-    S.busy = true; S.err = ''; rerender();
-    try { await db('PUT', `/req/${T.uid}`, { ...r, ...(have ? { dev: devName } : {}), at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
-    catch (e) { S.err = 'Couldn\'t send. Check your signal and try again.'; }
+    S.req = { ...(S.req || {}), ...r }; S.busy = true; S.err = ''; rerender(); // keeps what was typed if the request is refused
+    try { await db('PUT', `/req/${T.uid}`, { ...r, ...(have ? { dev: devName, m: r.contact.replace(/\D/g, '') } : {}), at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
+    // the database takes an Already approved request only when its mobile number is an approved person's (/mob); anything else is refused (Neil, 2026-12-14: wrong number "to see if the gate worked")
+    catch (e) { S.err = have && /^(401|403)\b/.test(e.message) ? 'No approved MatSide for that mobile number.' : 'Couldn\'t send. Check your signal and try again.'; }
     S.busy = false; rerender();
   }
   document.addEventListener('submit', e => { if (e.target.closest('[data-acc="send"]')) { e.preventDefault(); send(); } });
@@ -242,7 +243,7 @@ const ACC = (() => {
   const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   async function act(patch) { await db('PATCH', '/', patch); await pull(); swAt = 0; sweepReq(); rerender(); }
   const OWN = {
-    approve: a => { const u = a.dataset.u, r = P.req[u] || {}; return act({ [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' } }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
+    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact); return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' } }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
     decline: a => act({ [`acc/${a.dataset.u}`]: { s: 'declined', at: { '.sv': 'timestamp' } } }),
     off: a => { if (P.confirm !== a.dataset.u) { P.confirm = a.dataset.u; return rerender(); } P.confirm = null; return act({ [`acc/${a.dataset.u}`]: { s: 'off', at: { '.sv': 'timestamp' } } }); },
     offno: () => { P.confirm = null; rerender(); },

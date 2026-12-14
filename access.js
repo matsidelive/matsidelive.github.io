@@ -93,8 +93,53 @@ const ACC = (() => {
       const [a, r, o] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null)]);
       S.acc = a; S.req = r; S.owner = !!o && o === T.uid;
     } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
+    if (S.acc?.s === 'approved') { const ch = await pfPull(); if (ch.a) return pfQuiet(); } // the person's profile is on this device before its first screen
     decide(); listen(); rerender();
   }
+
+  // ---------- One profile per person (Neil, 2026-12-14: "the entire profile settings, filters, et cetera, are all ready to move to new devices when approved") ----------
+  // /prof/<person>: My Events and follows (localStorage msl), each event's filters (msl_f_<id>) and alert choices (types, skip; on/off stays per device).
+  // Every approved device of a person reads and saves the same one. Person = /acc/<me>.of (a second device, set on Approve), else this device.
+  // Saved 1.5 s after a change; read at start and on every return to the app; the newest save wins. A device's first link adds what it had.
+  const PF = { base: null, at: 0, t: null, busy: false, ready: false };
+  const pfPath = () => `/prof/${S.acc?.of || T.uid}`;
+  function pfSnap() { const f = {}; let m = '{"events":{}}';
+    try { m = localStorage.getItem('msl') || m; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('msl_f_')) f[k.slice(6)] = localStorage.getItem(k); } } catch (e) {}
+    const p = ls.get('msl_push') || {}; return { msl: m, f: JSON.stringify(f), a: JSON.stringify({ types: p.types || {}, skip: p.skip || {} }) }; }
+  const pfSame = (x, y) => x.msl === y.msl && x.f === y.f && x.a === y.a;
+  function pfPut(o) { try { localStorage.setItem('msl', o.msl); const f = JSON.parse(o.f || '{}');
+      for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_f_') && !(k.slice(6) in f)) localStorage.removeItem(k); }
+      for (const [k, v] of Object.entries(f)) localStorage.setItem('msl_f_' + k, v);
+      const a = JSON.parse(o.a || '{}'), p = ls.get('msl_push') || {}; ls.set('msl_push', { ...p, types: a.types || p.types || {}, skip: a.skip || p.skip || {} }); } catch (e) {} }
+  function pfUnion(loc, rem) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
+    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) if (!R.fw.some(x => x.key === w.key)) R.fw.pfPush(w);
+    R.ft = [...(R.ft || [])]; for (const t of L.ft || []) if (!R.ft.includes(t)) R.ft.pfPush(t); if (L.gf) R.gf = 1;
+    let f = {}; try { f = { ...JSON.parse(loc.f || '{}'), ...JSON.parse(rem.f || '{}') }; } catch (e) {}
+    return { msl: JSON.stringify(R), f: JSON.stringify(f), a: rem.a || loc.a }; }
+  async function pfPull() { // what changed on this device: {any, a (alert choices)}
+    const none = { any: false, a: false };
+    const r = await db('GET', pfPath()).catch(() => undefined); if (r === undefined) { PF.ready = true; return none; }
+    const loc = pfSnap(), linked = ls.get('msl_plink') === pfPath();
+    if (!r || !r.msl) { PF.base = null; PF.ready = true; await pfPush(true); ls.set('msl_plink', pfPath()); return none; }
+    if (PF.at && (r.at || 0) <= PF.at) { PF.ready = true; return none; }
+    const want = linked ? { msl: r.msl, f: r.f || '{}', a: r.a || loc.a } : pfUnion(loc, r);
+    PF.at = r.at || 0; PF.base = want; ls.set('msl_plink', pfPath()); PF.ready = true;
+    const ch = { any: !pfSame(want, loc), a: want.a !== loc.a };
+    if (ch.any) pfPut(want);
+    if (!linked && !pfSame(want, { msl: r.msl, f: r.f || '{}', a: r.a || '' })) { PF.base = null; pfPush(true); } // the first link's additions go up for the other devices
+    return ch; }
+  async function pfPush(now) {
+    if (!PF.ready || S.acc?.s !== 'approved') return; clearTimeout(PF.t);
+    if (!now) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
+    const o = pfSnap(); if (PF.base && pfSame(o, PF.base)) return; if (PF.busy) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
+    PF.busy = true;
+    try { await db('PUT', pfPath(), { ...o, by: T.uid, at: { '.sv': 'timestamp' } }); PF.base = o; const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; } catch (e) {}
+    PF.busy = false; }
+  function pfQuiet() { try { sessionStorage.setItem('mslUpd', '0'); } catch (e) {} location.reload(); } // the app's own update reload: no splash, no checklist pacing
+  setInterval(() => { if (on && S.st === 'ready' && PF.ready && !(PF.base && pfSame(pfSnap(), PF.base))) pfPush(); }, 2000);
+  document.addEventListener('visibilitychange', async () => { if (!on || S.st !== 'ready') return;
+    if (document.hidden) { if (PF.ready) pfPush(true); return; }
+    const ch = await pfPull(); if (ch.any) pfQuiet(); });
   function listen() { // the answer arrives by itself: Approve on Neil's phone opens this one within a second or two
     if (es) es.close();
     if (typeof EventSource === 'undefined') return;
@@ -246,11 +291,11 @@ const ACC = (() => {
   const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   async function act(patch) { await db('PATCH', '/', patch); await pull(); swAt = 0; sweepReq(); rerender(); }
   const OWN = {
-    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact); return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' } }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
-    decline: a => act({ [`acc/${a.dataset.u}`]: { s: 'declined', at: { '.sv': 'timestamp' } } }),
-    off: a => { if (P.confirm !== a.dataset.u) { P.confirm = a.dataset.u; return rerender(); } P.confirm = null; return act({ [`acc/${a.dataset.u}`]: { s: 'off', at: { '.sv': 'timestamp' } } }); },
+    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact), of = r.dev ? matchOf(u) : null; return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' }, ...(of ? { of } : {}) }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
+    decline: a => act({ [`acc/${a.dataset.u}/s`]: 'declined', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }),
+    off: a => { if (P.confirm !== a.dataset.u) { P.confirm = a.dataset.u; return rerender(); } P.confirm = null; return act({ [`acc/${a.dataset.u}/s`]: 'off', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }); },
     offno: () => { P.confirm = null; rerender(); },
-    onagain: a => act({ [`acc/${a.dataset.u}`]: { s: 'approved', at: { '.sv': 'timestamp' } } }),
+    onagain: a => act({ [`acc/${a.dataset.u}/s`]: 'approved', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }),
     undo: a => act({ [`acc/${a.dataset.u}`]: { s: 'off', at: { '.sv': 'timestamp' } }, qa: null }).then(() => { location.hash = 'people'; }),
     qastart: async () => { await db('PUT', '/qa', { at: { '.sv': 'timestamp' }, by: T.uid }); await pull(); location.hash = 'people/qa'; rerender(); },
     qacancel: async () => { await db('DELETE', '/qa'); await pull(); location.hash = 'people'; rerender(); },

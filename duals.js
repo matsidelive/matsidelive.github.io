@@ -116,6 +116,11 @@ const DUALS = (() => {
         rows += `<div class="wr up${dk ? ' dk' : ''}"><span class="w">${E(w)}</span><div class="p"><div class="n">${E(wn(tp))}</div></div><div class="r"><small>${dk ? 'ON DECK' : ''}</small></div><div class="p b"><div class="n">${E(wn(bp))}</div></div></div>`; }
     }
     const fin = b.state === 'completed', mt = mat(x || xs[0]);
+    // team points outside the bouts (criteria, deductions): when every weight is in and the sum differs from Flo's team score, one row shows the
+    // difference so the running score ends on Flo's final (NDI 7th place 2026-12-13: weights 16-16, Flo Rutgers 17-16)
+    if (W.length && done === W.length && (ta !== +t[0].score || tb !== +t[1].score) && t[0].score != null && t[1].score != null) {
+      const da = +t[0].score - ta, db = +t[1].score - tb, sg = v => v ? (v > 0 ? '+' : '') + v : '';
+      rows += `<div class="wr up"><span class="w">ADJ</span><div class="p"><div class="tp" style="--c:${R}">${E(sg(da))}</div></div><div class="r"><small>Team points</small><div class="run">${E(t[0].score)}-${E(t[1].score)}</div></div><div class="p b"><div class="tp" style="--c:${G}">${E(sg(db))}</div></div></div>`; }
     const prog = x?.dual ? `${x.dual.currentMatch} of ${x.dual.totalBouts}` : xs[0]?.dual ? `${Math.max(0, xs[0].dual.currentMatch - 1)} of ${xs[0].dual.totalBouts}` : `${done} of ${W.length || 10}`;
     const lo = i => fin && t[i].score < t[1 - i].score ? ' lo' : '';
     let h = `<div class="lbh">${[b.roundName, mt, fin ? 'Final' : ''].filter(Boolean).map(E).join(' · ')}</div>`;

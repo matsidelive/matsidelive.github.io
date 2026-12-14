@@ -80,7 +80,7 @@ const ACC = (() => {
   let rerender = () => {}, es = null;
   function decide() {
     const a = S.acc, r = S.req;
-    if (a?.s === 'approved') { S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); ownerCheck(); return; }
+    if (a?.s === 'approved') { if (a.of && !ls.get('msl_in')) ls.set('msl_in', 1); /* another device of someone already in: straight to their My Events, no "You're in" (Neil, 2026-12-14) */ S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); ownerCheck(); return; }
     if (S.fix) { S.st = 'ask'; return; } // fixing a request, or asking again after a No
     if ((a?.s === 'declined' || a?.s === 'off') && !(r && r.at > (a.at || 0))) { S.st = 'no'; return; }
     // a device request sent before the mobile-number check (2026-12-14 11:51) has no `m`: a blank form, so it goes through the check (Neil: "Pre-populated")
@@ -91,7 +91,7 @@ const ACC = (() => {
     try { await fresh(); } catch (e) { S.st = e.code === 'nokey' ? 'nokey' : 'neterr'; return rerender(); }
     try {
       const [a, r, o] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null)]);
-      S.acc = a; S.req = r; S.owner = !!o && o === T.uid;
+      S.acc = a; S.req = r; S.owner = !!o && o === T.uid; S.ownerU = o || '';
       S.ownDev = !!o && (o === T.uid || a?.of === o); // one of Neil's own devices (his phone, or a device linked to him): wide screens turn on by themselves (2026-12-14)
     } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
     if (S.acc?.s === 'approved') await pfPull(); // never reloads at start (2026-12-14: a reload here looped on Neil's phone) // the person's profile is on this device before its first screen
@@ -146,8 +146,11 @@ const ACC = (() => {
     if (es) es.close();
     if (typeof EventSource === 'undefined') return;
     es = new EventSource(`${FB}/acc/${T.uid}.json${q()}`);
-    es.addEventListener('put', ev => { try { const d = JSON.parse(ev.data); if (d.path === '/') S.acc = d.data; else { S.acc = { ...(S.acc || {}) }; S.acc[d.path.replace(/^\//, '')] = d.data; } } catch (e) { return; } const was = S.st; decide(); if (S.st !== was) rerender(); });
-    es.addEventListener('patch', ev => { try { const d = JSON.parse(ev.data); S.acc = { ...(S.acc || {}), ...(d.data || {}) }; } catch (e) { return; } const was = S.st; decide(); if (S.st !== was) rerender(); });
+    const accIn = async wasA => { /* Approve arriving while this device waits: the person's profile (My Events, follows) comes down before the first screen (Neil, 2026-12-14) */
+      if (!wasA && S.acc?.s === 'approved') { S.ownDev = !!S.ownerU && (S.ownerU === T.uid || S.acc.of === S.ownerU); await pfPull().catch(() => {}); }
+      const was = S.st; decide(); if (S.st !== was) rerender(); };
+    es.addEventListener('put', ev => { const wasA = S.acc?.s === 'approved'; try { const d = JSON.parse(ev.data); if (d.path === '/') S.acc = d.data; else { S.acc = { ...(S.acc || {}) }; S.acc[d.path.replace(/^\//, '')] = d.data; } } catch (e) { return; } accIn(wasA); });
+    es.addEventListener('patch', ev => { const wasA = S.acc?.s === 'approved'; try { const d = JSON.parse(ev.data); S.acc = { ...(S.acc || {}), ...(d.data || {}) }; } catch (e) { return; } accIn(wasA); });
     es.addEventListener('auth_revoked', () => listen());
   }
   tokenFns.push(() => { if (es) listen(); });

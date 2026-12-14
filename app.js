@@ -789,7 +789,7 @@ ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0
 let FROMALERT = false;
 const SPLASH = '<div class="splash"><img src="img/wordmark.png" alt="MatSideLIVE"></div>';
 let GOUSED = 0; // the time of the alert tap already followed, so one tap isn't followed twice
-function goTo(d, how) { if (!d || !d.url || d.at === GOUSED || Date.now() - d.at > 60000) return false; const h = String(d.url).split('#')[1]; if (!h) return false; GOUSED = d.at; BOOTLOG.how = how; FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; }
+function goTo(d, how) { if (!d || !d.url || d.at === GOUSED || Date.now() - d.at > 60000) return false; const h = String(d.url).split('#')[1]; if (!h) return false; GOUSED = d.at; try { localStorage.setItem('msl_goAt', String(Date.now())); } catch (e) {} BOOTLOG.how = how; FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; }
 function askWorker(ms) { // the background worker keeps the last tapped alert in memory too
   return new Promise(res => { const sw = navigator.serviceWorker; if (!sw?.controller) return res(null); const t = setTimeout(() => { sw.removeEventListener('message', f); res(null); }, ms);
     const f = e => { if (e.data && 'lastgo' in e.data) { clearTimeout(t); sw.removeEventListener('message', f); res(e.data.lastgo); } }; sw.addEventListener('message', f); try { sw.controller.postMessage({ q: 'go' }); } catch (x) { res(null); } }); }
@@ -797,7 +797,17 @@ async function alertGo(boot) {
   try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (r) { const d = await r.json(); await c.delete('/go'); if (goTo(d, 'cache')) return true; } } catch (e) {}
   if (goTo(await askWorker(boot ? 400 : 250), 'worker')) return true;
   if (boot) { await new Promise(r => setTimeout(r, 150)); try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (r) { const d = await r.json(); await c.delete('/go'); if (goTo(d, 'cache2')) return true; } } catch (e) {} } // a late note
-  return false; }
+  return goTo(await recentTap(), 'recent'); }
+// no note of the tap at all (Neil, 2026-12-14: a request alert tapped 3 s after it came opened My Events; the iPhone's trace had no note): an alert that
+// arrived in the last minute and has already left Notification Center was the one tapped, so its page opens; each alert at most once
+async function recentTap() {
+  try { const c = await caches.open('msl-alerts'), ks = await c.keys(); let best = null;
+    for (const k of ks) { const r = await c.match(k); const a = r && await r.json(); if (a && a.url && Date.now() - a.at < 60000 && (!best || a.at > best.at)) best = a; }
+    if (!best || localStorage.getItem('msl_lastgo') === best.id || Date.now() - (+localStorage.getItem('msl_goAt') || 0) < 60000) return null; // a tap already followed
+    const reg = await navigator.serviceWorker?.getRegistration(); const still = reg ? await reg.getNotifications() : [];
+    if (still.some(n => n.tag === best.id)) return null;
+    localStorage.setItem('msl_lastgo', best.id); return { url: best.url, at: best.at };
+  } catch (e) { return null; } }
 // TEMPORARY trace of alert taps while the app is open (Neil, 2026-12-09: "every notification was taking me to" the page already open): what arrived, when, and where it went; sent to /push/<uid>/diag2
 const WARM = []; let warmT = null;
 function warm(ev, x) { WARM.push([new Date().toTimeString().slice(0, 8), ev, document.hidden ? 'hidden' : 'shown', location.hash.slice(0, 34), x == null ? '' : String(x).slice(0, 60)]); if (WARM.length > 40) WARM.shift();

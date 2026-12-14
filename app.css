@@ -967,3 +967,46 @@ body.rp #app>.body{padding-bottom:90px}
 .acckv b .accok2{color:#93c5fd;text-decoration:none}.acckv b .accwarn{color:#fb923c}
 
 .inp.accbad{color:#f87171}
+
+/* ===== Wide screens: iPad, Mac, PC with ?wide=1 (wide.js; Neil, 2026-12-14). Every rule starts html.wide: phones never match ===== */
+html.wide #app:has(>nav.tabs){max-width:none;padding-left:84px}
+html.wide #app>nav.tabs{position:fixed;left:0;top:0;bottom:0;width:84px;z-index:6;flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 14px) 0 calc(env(safe-area-inset-bottom,0px) + 12px);overflow-y:auto}
+html.wide #app>nav.tabs>div{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;max-width:none}
+html.wide .tabs .tab{flex:none;min-width:0;padding:10px 2px 9px;font-size:11px;line-height:1.15}
+html.wide .tabs .tab.home{border-right:0;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:6px}
+html.wide .tabs .tab.on::after{left:0;right:auto;top:8px;bottom:8px;width:3px;height:auto;border-radius:0 2px 2px 0}
+html.wide .tabs .wrsep{display:block;height:1px;background:var(--line);margin:8px 12px}
+html.wide .tabs .tab.wcc{white-space:normal}
+html.wide .mdrop{right:14px}
+html.wide .brfsb.brfl{position:static;width:36px;height:36px;margin:0}
+html.wide .wbrb{display:flex;justify-content:flex-end;gap:8px;margin:0 0 8px}
+html.wide .wfit{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--chip);color:var(--hi);font-weight:700;font-size:13px}
+html.wide.brfull .brsc:not(.fsone){display:none}
+/* one centered column where a screen stands alone */
+html.wide #app:has(>nav.tabs)>.body:not(.wsplit){padding-left:max(18px,calc((100% - 640px) / 2));padding-right:max(18px,calc((100% - 640px) / 2))}
+/* panes: each scrolls up and down on its own */
+html.wide #app>.body.wsplit{display:flex;overflow:hidden;padding:0;align-items:stretch}
+html.wide .wp{overflow-y:auto;overflow-x:hidden;min-width:0;padding:14px 16px 28px;overscroll-behavior:contain}
+html.wide .wp+.wp{border-left:1px solid var(--line)}
+html.wide .wp.L{flex:0 1 480px;min-width:380px}
+html.wide .wp.Lw{flex:0 0 300px}
+html.wide .wp.Lg{flex:1 1 600px}
+html.wide .wp.R{flex:1 1 520px;min-width:320px}
+html.wide .wp.R>.wpi{max-width:720px;margin:0 auto}
+html.wide .wp.Rbr>.wpi{max-width:none}
+html.wide .wp [data-wsel]{outline:2px solid #3b82f6;outline-offset:2px;border-radius:12px}
+html.wide .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:0 18px;align-items:start}
+html.wide .mgrid>:not(.mgrp){grid-column:1/-1}
+/* Control Center: a row of panes, shrunk to fit before the row scrolls sideways */
+html.wide .wsplit.cc{overflow-x:auto;scroll-snap-type:x proximity}
+html.wide .wp.C{flex:1 0 400px;max-width:640px;padding-top:0;scroll-snap-align:start}
+html.wide .wp.C.tmp{background:#0c1424}
+html.wide .wph{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;margin:0 -16px 10px;padding:10px 12px 10px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+html.wide .wp.C.tmp .wph{background:#0c1424}
+html.wide .wph b{flex:1;min-width:0;font:italic 800 15px/1.2 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--hi);white-space:nowrap;overflow:hidden}
+html.wide .wpx{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:none;color:var(--mut);display:grid;place-items:center;font-size:13px;text-decoration:none}
+html.wide .wpin{height:30px;padding:0 12px;border-radius:8px;border:1px solid #3b82f6;background:#3b82f622;color:var(--lblue);font-weight:700;font-size:12px}
+html.wide .wp.wadd{flex:0 0 150px;display:flex;align-items:flex-start;justify-content:center;padding-top:40px}
+html.wide .waddb{display:flex;flex-direction:column;align-items:center;gap:6px;width:118px;padding:22px 8px;border:1.5px dashed var(--border);border-radius:14px;background:none;color:var(--mut);font-weight:700;font-size:13px}
+html.wide .waddb b{font-size:26px;line-height:1;color:var(--lblue)}
+html.wide .evh.bnd .evb>b{width:auto!important;min-width:100px;white-space:nowrap}

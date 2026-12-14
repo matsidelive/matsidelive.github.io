@@ -578,7 +578,7 @@ let HOMECNT = [];
 function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
-  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}</div></nav>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}${typeof WIDE !== 'undefined' && WIDE.on && id ? WIDE.railExtra(id, active) : ''}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
   const lg = logo || ev === 'MatSideLIVE' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSideLIVE">` : `<div class="ev">${E(ev)}</div>`;
@@ -714,7 +714,7 @@ function draw(html, after) { if (html === LASTHTML && DRAWN === location.hash &&
       [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); });
       for (const a of [...ob.attributes]) if (!nb.hasAttribute(a.name) && a.name !== 'style') ob.removeAttribute(a.name); for (const a of [...nb.attributes]) ob.setAttribute(a.name, a.value);
       ob.replaceChildren(...nb.childNodes); if (ob.scrollTop !== y) ob.scrollTop = y; }
-    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); after && after(); }
+    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1328,6 +1328,7 @@ async function eventRoute(id, page, rest, isSoft) {
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
   const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
+  const WP = typeof WIDE !== 'undefined' && WIDE.on ? WIDE.page(id, m, page, rest) : null; if (WP) return draw(WP); // iPad, Mac, PC with ?wide=1 only (wide.js); null on phones
   const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
@@ -2539,7 +2540,7 @@ window.addEventListener('resize', () => fitSets());
   const W = () => window.innerWidth || 390;
   const set = (x, ms) => { if (!el) return; el.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : 'none'; el.style.transform = x ? `translateX(${x}px)` : ''; el.style.opacity = x ? String(Math.max(0.55, 1 - Math.abs(x) / W() * 0.6)) : ''; };
   document.addEventListener('touchstart', e => {
-    x0 = null; lock = null; dx = 0; if (e.touches.length !== 1 || sheetOpen || document.documentElement.classList.contains('brfull')) return;
+    x0 = null; lock = null; dx = 0; if (e.touches.length !== 1 || sheetOpen || document.documentElement.classList.contains('brfull') || document.documentElement.classList.contains('wide')) return; // wide screens: panes swipe sideways, not tabs
     const r = route(); if (r[0] !== 'e' || r.length !== 3 || !TABS.some(t => t[0] === r[2])) return;
     if (e.target.closest?.('.brsc,.tabs,.top,input,textarea,select') || sideScroll(e.target)) return;
     el = document.querySelector('.body'); if (!el) return;

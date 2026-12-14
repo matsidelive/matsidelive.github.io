@@ -93,7 +93,7 @@ const ACC = (() => {
       const [a, r, o] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null)]);
       S.acc = a; S.req = r; S.owner = !!o && o === T.uid;
     } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
-    if (S.acc?.s === 'approved') { const ch = await pfPull(); if (ch.a) return pfQuiet(); } // the person's profile is on this device before its first screen
+    if (S.acc?.s === 'approved') await pfPull(); // never reloads at start (2026-12-14: a reload here looped on Neil's phone) // the person's profile is on this device before its first screen
     decide(); listen(); rerender();
   }
 
@@ -106,23 +106,24 @@ const ACC = (() => {
   function pfSnap() { const f = {}; let m = '{"events":{}}';
     try { m = localStorage.getItem('msl') || m; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('msl_f_')) f[k.slice(6)] = localStorage.getItem(k); } } catch (e) {}
     const p = ls.get('msl_push') || {}; return { msl: m, f: JSON.stringify(f), a: JSON.stringify({ types: p.types || {}, skip: p.skip || {} }) }; }
+  const pfHasA = x => { try { return Object.keys(JSON.parse(x || '{}').types || {}).length > 0; } catch (e) { return false; } }; // empty alert choices never replace real ones
   const pfSame = (x, y) => x.msl === y.msl && x.f === y.f && x.a === y.a;
   function pfPut(o) { try { localStorage.setItem('msl', o.msl); const f = JSON.parse(o.f || '{}');
       for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_f_') && !(k.slice(6) in f)) localStorage.removeItem(k); }
       for (const [k, v] of Object.entries(f)) localStorage.setItem('msl_f_' + k, v);
       const a = JSON.parse(o.a || '{}'), p = ls.get('msl_push') || {}; ls.set('msl_push', { ...p, types: a.types || p.types || {}, skip: a.skip || p.skip || {} }); } catch (e) {} }
   function pfUnion(loc, rem) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
-    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) if (!R.fw.some(x => x.key === w.key)) R.fw.pfPush(w);
-    R.ft = [...(R.ft || [])]; for (const t of L.ft || []) if (!R.ft.includes(t)) R.ft.pfPush(t); if (L.gf) R.gf = 1;
+    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) if (!R.fw.some(x => x.key === w.key)) R.fw.push(w);
+    R.ft = [...(R.ft || [])]; for (const t of L.ft || []) if (!R.ft.includes(t)) R.ft.push(t); if (L.gf) R.gf = 1;
     let f = {}; try { f = { ...JSON.parse(loc.f || '{}'), ...JSON.parse(rem.f || '{}') }; } catch (e) {}
-    return { msl: JSON.stringify(R), f: JSON.stringify(f), a: rem.a || loc.a }; }
+    return { msl: JSON.stringify(R), f: JSON.stringify(f), a: pfHasA(rem.a) ? rem.a : loc.a }; }
   async function pfPull() { // what changed on this device: {any, a (alert choices)}
     const none = { any: false, a: false };
     const r = await db('GET', pfPath()).catch(() => undefined); if (r === undefined) { PF.ready = true; return none; }
     const loc = pfSnap(), linked = ls.get('msl_plink') === pfPath();
     if (!r || !r.msl) { PF.base = null; PF.ready = true; await pfPush(true); ls.set('msl_plink', pfPath()); return none; }
     if (PF.at && (r.at || 0) <= PF.at) { PF.ready = true; return none; }
-    const want = linked ? { msl: r.msl, f: r.f || '{}', a: r.a || loc.a } : pfUnion(loc, r);
+    const want = linked ? { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a } : pfUnion(loc, r);
     PF.at = r.at || 0; PF.base = want; ls.set('msl_plink', pfPath()); PF.ready = true;
     const ch = { any: !pfSame(want, loc), a: want.a !== loc.a };
     if (ch.any) pfPut(want);
@@ -135,7 +136,7 @@ const ACC = (() => {
     PF.busy = true;
     try { await db('PUT', pfPath(), { ...o, by: T.uid, at: { '.sv': 'timestamp' } }); PF.base = o; const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; } catch (e) {}
     PF.busy = false; }
-  function pfQuiet() { try { sessionStorage.setItem('mslUpd', '0'); } catch (e) {} location.reload(); } // the app's own update reload: no splash, no checklist pacing
+  function pfQuiet() { try { const t = +sessionStorage.getItem('mslPfR') || 0; if (Date.now() - t < 60000) return; sessionStorage.setItem('mslPfR', String(Date.now())); sessionStorage.setItem('mslUpd', '0'); } catch (e) { return; } location.reload(); } // at most once a minute // the app's own update reload: no splash, no checklist pacing
   setInterval(() => { if (on && S.st === 'ready' && PF.ready && !(PF.base && pfSame(pfSnap(), PF.base))) pfPush(); }, 2000);
   document.addEventListener('visibilitychange', async () => { if (!on || S.st !== 'ready') return;
     if (document.hidden) { if (PF.ready) pfPush(true); return; }

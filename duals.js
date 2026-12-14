@@ -55,6 +55,9 @@ const DUALS = (() => {
   // where a dual stands: the bout on the mat (live) or bouts done. Flo's counter can lag between bouts (NDI final: "3 of 10" with 4 results in),
   // so never fewer than the results in hand
   const where = (x, D, did) => { const k = Object.keys(D[did]?.b || {}).length, c = x?.dual?.currentMatch || 1; return isLive(x) ? Math.max(c, k + 1) : Math.max(c - 1, k); };
+  // a dual is over once every weight has a result and none of its bouts are left on the mats, even before Flo's bracket says so
+  // (NDI final 2026-12-13: Flo's schedule emptied at 10:14 PM while its bracket still had the dual open, so it sat under Coming up)
+  const over = (b, D, A) => b.state === 'completed' || (!(A[b.id] || []).length && Object.keys(D[b.id]?.b || {}).length >= Math.max(1, new Set(Object.values(D).flatMap(d => Object.keys(d.b || {}))).size));
   function src(m, b, top) { // "OKST or ISU" / "Loser OKST / ISU" until Flo fills a later round
     const all = raw(m); for (const y of all) for (const [k, w] of [['winnerTo', 1], ['loserTo', 0]]) if (y[k] === b.id && !!y[k + 'Top'] === top) {
       const a = codeOf(m, y.top?.name), c = codeOf(m, y.bottom?.name); if (a && c) return w ? `${a} or ${c}` : `Loser ${a} / ${c}`; }
@@ -93,14 +96,14 @@ const DUALS = (() => {
     const D = dm(id), A = acts(m), all = raw(m);
     const liveOf = b => (A[b.id] || []).find(isLive) || (A[b.id] || []).find(x => x.dual);
     const row = b => {
-      const x = liveOf(b), live = !!x && b.state !== 'completed', fin = b.state === 'completed';
+      const x = liveOf(b), fin = over(b, D, A), live = !!x && !fin;
       if (!b.top?.name && !b.bottom?.name) { const pl = /place/i.test(b.roundName || '') ? String(b.roundName).split(' ')[0].toUpperCase() : '';
         return `<a class="dl up" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2"><div><span class="cd2 pl">${E(pl)}</span><i>${E(src(m, b, true))}</i></div><div><span class="cd2"></span><i>${E(src(m, b, false))}</i></div></div><div class="bx"><b>#${E(b.matchNumber)}</b><span>LATER</span></div></a>`; }
       const t = teamsOf(m, b, x, D), lo = (a, c) => fin && a < c ? ' lo' : '';
       const box = live ? `<div class="bx live"><b>${x.dual ? `${where(x, D, b.id)} of ${x.dual.totalBouts}` : ''}</b><span>LIVE</span></div>` : fin ? `<div class="bx"><b>FINAL</b><span>#${E(b.matchNumber)}</span></div>` : `<div class="bx"><b>#${E(b.matchNumber)}</b><span>NEXT</span></div>`;
       return `<a class="dl${live ? ' lv' : ''}" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2">${t.map((s, i) => `<div class="${lo(s.score, t[1 - i].score)}"><span class="cd2">${E(s.code)}</span><span class="tn">${E(s.name)}</span><em>${E(s.score)}</em></div>`).join('')}</div>${box}</a>`; };
     const rounds = []; for (const b of all) { let g = rounds.find(r => r.n === b.roundName); if (!g) rounds.push(g = { n: b.roundName, xs: [] }); g.xs.push(b); }
-    const st = b => b.state === 'completed' ? 'done' : liveOf(b) ? 'live' : 'up';
+    const st = b => over(b, D, A) ? 'done' : liveOf(b) ? 'live' : 'up';
     const sec = (title, which, rev) => { let h = ''; const rs = rev ? [...rounds].reverse() : rounds;
       const place = which === 'up' ? rs.filter(r => /place/i.test(r.n || '')) : [];
       for (const r of rs) { if (place.includes(r)) continue; const xs = r.xs.filter(b => st(b) === which); if (xs.length) h += `<div class="rh">${E(r.n)}</div><div class="dg">${xs.map(row).join('')}</div>`; }
@@ -132,7 +135,7 @@ const DUALS = (() => {
       else { const dk = y && y.activityStatus === 'on-deck', d = y?.detail || {}, tp = d.topEventParticipant, bp = d.bottomEventParticipant, wn = p => p?.lastName ? sn(`${p.firstName || ''} ${p.lastName}`) : 'TBD';
         rows += `<div class="wr up${dk ? ' dk' : ''}"><span class="w">${E(w)}</span><div class="p"><div class="n">${E(wn(tp))}</div></div><div class="r"><small>${dk ? 'ON DECK' : ''}</small></div><div class="p b"><div class="n">${E(wn(bp))}</div></div></div>`; }
     }
-    const fin = b.state === 'completed', mt = mat(x || xs[0]), tc = teamCols(t, x || xs[0], dd);
+    const fin = b.state === 'completed' || (!xs.length && W.length > 0 && done >= W.length), mt = mat(x || xs[0]), tc = teamCols(t, x || xs[0], dd);
     // team points outside the bouts (criteria, deductions): when every weight is in and the sum differs from Flo's team score, one row shows the
     // difference so the running score ends on Flo's final (NDI 7th place 2026-12-13: weights 16-16, Flo Rutgers 17-16)
     if (W.length && done === W.length && (ta !== +t[0].score || tb !== +t[1].score) && t[0].score != null && t[1].score != null) {

@@ -133,7 +133,11 @@ const WIDE = (() => {
     if (!W.on) return;
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1], m = id && M[id];
-    if (act === 'brfs') { document.querySelectorAll('.brsc.fsone').forEach(x => x.classList.remove('fsone')); a.closest('.wp, .body')?.querySelector('.brsc')?.classList.add('fsone'); return; } // only this pane's bracket goes full screen
+    if (act === 'brfs') { document.querySelectorAll('.brsc.fsone').forEach(x => x.classList.remove('fsone')); a.closest('.wp, .body')?.querySelector('.brsc')?.classList.add('fsone');
+      /* a bracket shrunk by Fit grows to the full screen's width (never past 100%) */
+      setTimeout(() => { const sc = document.querySelector('.brsc.fsone'), row = sc?.querySelector('.brrow'); if (!row) return;
+        row.style.zoom = ''; const z = Math.min(1, (sc.clientWidth - 24) / row.scrollWidth * 0.98); if (z > BRZ) BRZ = z; brZoomApply(); sc.scrollLeft = 0; }, 60);
+      return; } // only this pane's bracket goes full screen
     if (!['ccadd', 'ccpick', 'ccx', 'ccpin', 'brfit'].includes(act)) return;
     e.preventDefault(); e.stopPropagation();
     if (act === 'ccadd' && m) return openSheet(ccSheet(id, m));

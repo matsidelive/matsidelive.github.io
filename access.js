@@ -106,36 +106,37 @@ const ACC = (() => {
   const pfPath = () => `/prof/${S.acc?.of || T.uid}`;
   function pfSnap() { const f = {}; let m = '{"events":{}}';
     try { m = localStorage.getItem('msl') || m; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('msl_f_')) f[k.slice(6)] = localStorage.getItem(k); } } catch (e) {}
-    const p = ls.get('msl_push') || {}; return { msl: m, f: JSON.stringify(f), a: JSON.stringify({ types: p.types || {}, skip: p.skip || {} }) }; }
+    const p = ls.get('msl_push') || {}; return { msl: m, f: JSON.stringify(f), a: JSON.stringify({ types: p.types || {}, skip: p.skip || {} }), c: localStorage.getItem('msl_cc') || '' }; } // c: Control Center panes (iPad, Mac; 2026-12-14)
   const pfHasA = x => { try { return Object.keys(JSON.parse(x || '{}').types || {}).length > 0; } catch (e) { return false; } }; // empty alert choices never replace real ones
-  const pfSame = (x, y) => x.msl === y.msl && x.f === y.f && x.a === y.a;
+  const pfSame = (x, y) => x.msl === y.msl && x.f === y.f && x.a === y.a && (x.c || '') === (y.c || '');
   function pfPut(o) { try { localStorage.setItem('msl', o.msl); const f = JSON.parse(o.f || '{}');
       for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('msl_f_') && !(k.slice(6) in f)) localStorage.removeItem(k); }
       for (const [k, v] of Object.entries(f)) localStorage.setItem('msl_f_' + k, v);
+      if (o.c) localStorage.setItem('msl_cc', o.c);
       const a = JSON.parse(o.a || '{}'), p = ls.get('msl_push') || {}; ls.set('msl_push', { ...p, types: a.types || p.types || {}, skip: a.skip || p.skip || {} }); } catch (e) {} }
   function pfUnion(loc, rem) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
     R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) if (!R.fw.some(x => x.key === w.key)) R.fw.push(w);
     R.ft = [...(R.ft || [])]; for (const t of L.ft || []) if (!R.ft.includes(t)) R.ft.push(t); if (L.gf) R.gf = 1;
     let f = {}; try { f = { ...JSON.parse(loc.f || '{}'), ...JSON.parse(rem.f || '{}') }; } catch (e) {}
-    return { msl: JSON.stringify(R), f: JSON.stringify(f), a: pfHasA(rem.a) ? rem.a : loc.a }; }
+    return { msl: JSON.stringify(R), f: JSON.stringify(f), a: pfHasA(rem.a) ? rem.a : loc.a, c: rem.c || loc.c || '' }; }
   async function pfPull() { // what changed on this device: {any, a (alert choices)}
     const none = { any: false, a: false };
     const r = await db('GET', pfPath()).catch(() => undefined); if (r === undefined) { PF.ready = true; return none; }
     const loc = pfSnap(), linked = ls.get('msl_plink') === pfPath();
     if (!r || !r.msl) { PF.base = null; PF.ready = true; await pfPush(true); ls.set('msl_plink', pfPath()); return none; }
     if (PF.at && (r.at || 0) <= PF.at) { PF.ready = true; return none; }
-    const want = linked ? { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a } : pfUnion(loc, r);
+    const want = linked ? { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a, c: r.c || loc.c || '' } : pfUnion(loc, r);
     PF.at = r.at || 0; PF.base = want; ls.set('msl_plink', pfPath()); PF.ready = true;
     const ch = { any: !pfSame(want, loc), a: want.a !== loc.a };
     if (ch.any) pfPut(want);
-    if (!linked && !pfSame(want, { msl: r.msl, f: r.f || '{}', a: r.a || '' })) { PF.base = null; pfPush(true); } // the first link's additions go up for the other devices
+    if (!linked && !pfSame(want, { msl: r.msl, f: r.f || '{}', a: r.a || '', c: r.c || '' })) { PF.base = null; pfPush(true); } // the first link's additions go up for the other devices
     return ch; }
   async function pfPush(now) {
     if (!PF.ready || S.acc?.s !== 'approved') return; clearTimeout(PF.t);
     if (!now) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
     const o = pfSnap(); if (PF.base && pfSame(o, PF.base)) return; if (PF.busy) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
     PF.busy = true;
-    try { await db('PUT', pfPath(), { ...o, by: T.uid, at: { '.sv': 'timestamp' } }); PF.base = o; const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; } catch (e) {}
+    try { const b = { ...o, by: T.uid, at: { '.sv': 'timestamp' } }; if (!b.c) delete b.c; await db('PUT', pfPath(), b); PF.base = o; const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; } catch (e) {}
     PF.busy = false; }
   function pfQuiet() { try { const t = +sessionStorage.getItem('mslPfR') || 0; if (Date.now() - t < 60000) return; sessionStorage.setItem('mslPfR', String(Date.now())); sessionStorage.setItem('mslUpd', '0'); } catch (e) { return; } location.reload(); } // at most once a minute // the app's own update reload: no splash, no checklist pacing
   setInterval(() => { if (on && S.st === 'ready' && PF.ready && !(PF.base && pfSame(pfSnap(), PF.base))) pfPush(); }, 2000);
@@ -290,6 +291,12 @@ const ACC = (() => {
   // a device request's person: the approved person (not itself a second device) with the same mobile number
   const matchOf = u => { const d = digits(P.req[u]?.contact); if (d.length !== 10) return null; const m = Object.entries(P.people).find(([w, p]) => w !== u && !p.of && P.acc[w]?.s === 'approved' && digits(p.contact) === d); return m ? m[0] : null; };
   const devsOf = w => Object.entries(P.people).filter(([u, p]) => p.of === w && P.acc[u]?.s === 'approved');
+  // Devices (Neil, 2026-12-14: "should just be Devices and highlight the one that is active"): the person's own device first, then the
+  // devices linked to them; one in use now (checked in within 2.5 min) is highlighted; this device is marked
+  const isAct = x => x?.seen && Date.now() - x.seen < 150e3;
+  const devList = w => [[w, P.people[w] || {}], ...devsOf(w)];
+  const devChips = (w, link) => devList(w).map(([u, x]) => { const t = `${E(x.phone || 'Device')}${u === T.uid ? ' (this)' : ''}`; const c = `accdev${isAct(x) ? ' on' : ''}`;
+    return link ? `<a class="${c}" href="#people/p/${E(u)}">${t}</a>` : `<span class="${c}">${t}</span>`; }).join('');
   const nm = p => `${p.first || ''} ${p.last || ''}`.trim() || 'Someone';
   const ago = t => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
   const visit = t => { if (!t) return '—'; const d = new Date(t), n = new Date(), y = new Date(n - 864e5), tm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return d.toDateString() === n.toDateString() ? `Today ${tm}` : d.toDateString() === y.toDateString() ? `Yesterday ${tm}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${tm}`; }; // People cards (Neil, 2026-12-10)
@@ -314,17 +321,18 @@ const ACC = (() => {
     if (!P.at) { pull().then(rerender); return shellP('People', '', `<div class="accc"><div class="spin"></div></div>`); }
     if (r[1] === 'qa') { location.hash = 'people'; return null; } // Quick add is off (Neil, 2026-12-09)
     if (r[1] === 'p') return personScreen(r[2]);
-    if (r[1] === 'r') return requestScreen(r[2]); // opened from the new-request alert (Neil, 2026-12-09: "have it open up the actual request")
+    if (r[1] === 'r') return requestScreen(r[2]);
+    if (r[1] === 'an') return anaScreen(); // opened from the new-request alert (Neil, 2026-12-09: "have it open up the actual request")
     const reqs = waiting();
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s })).sort((x, y) => (y.seen || 0) - (x.seen || 0)); // most recent visit first (Neil, 2026-12-12)
     const active = all.filter(p => p.s === 'approved' && !(p.of && P.acc[p.of]?.s === 'approved')), offs = all.filter(p => p.s === 'off');
-    const more = p => { const d = devsOf(p.u).map(([, x]) => x.phone || 'Device'); return d.length ? ` · + ${E(d.join(', '))}` : ''; };
+    const last = p => Math.max(...devList(p.u).map(([, x]) => x.seen || 0)); // the person's latest visit on any device
     // tag: Approved, or Active while they're in the app (checked in within 2.5 min) (Neil, 2026-12-10)
-    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === T.uid ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : p.seen && Date.now() - p.seen < 150e3 ? '<span class="acctag act">Active</span>' : '<span class="acctag">Approved</span>'}</div><div class="mut">${p.u === T.uid ? 'This phone' : `Last visit ${E(visit(p.seen))}`}${more(p)}</div></a>`;
+    const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === S.ownerU ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : devList(p.u).some(([, x]) => isAct(x)) ? '<span class="acctag act">Active</span>' : '<span class="acctag">Approved</span>'}</div><div class="mut">${devList(p.u).some(([u]) => u === T.uid) ? 'This device' : `Last visit ${E(visit(last(p)))}`}</div>${devsOf(p.u).length ? `<div class="accdevs"><span>Devices</span>${devChips(p.u, false)}</div>` : ''}</a>`;
     const body = `<h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">${q.dev ? 'Device' : 'New'}</span></div><div class="mut">${q.dev ? `${E(q.dev)} · ` : ''}${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
       <h3>Approved</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
       <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;
-    return shellP('People', `${active.length} approved · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body);
+    return shellP('People', `${active.length} approved · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body, 'home', `<a class="accan" href="#people/an"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V9M6 14V5M10 14V7M14 14V2"/></svg>Analytics</a>`);
   }
   function qaScreen() {
     const qa = P.qa;
@@ -365,11 +373,43 @@ const ACC = (() => {
       : `<button class="btn red" data-acc="off" data-u="${E(u)}">Turn off access</button>`;
     if (P.logFor !== u) { P.logFor = u; P.log = null; db('GET', `/log/${u}`, undefined, '&orderBy="$key"&limitToLast=40').then(d => { if (P.logFor === u) { P.log = d || {}; rerender(); } }).catch(() => { P.log = {}; }); }
     const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E([r.action, r.title || r.event, r.detail].filter(Boolean).join(' · '))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
-    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${sms(p.contact)}${kv('Device', p.phone || '—')}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).map(([w, x]) => `<div class="acckv"><span>Also on</span><b><a href="#people/p/${E(w)}">${E(x.phone || 'Device')}</a></b></div>`).join('')}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('Referred by', p.how) : ''}
+    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${sms(p.contact)}${devsOf(u).length ? '' : kv('Device', p.phone || '—')}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).length ? `<div class="accdevs pg"><span>Devices</span>${devChips(u, true)}</div>` : ''}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('Referred by', p.how) : ''}
       ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div><h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
-  function shellP(title, meta, body, back = 'home') {
-    return `<header class="top accph"><a class="hbk hbt" href="#${back}"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>${E(title.toUpperCase())}</b></a><span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
+  function shellP(title, meta, body, back = 'home', mid = '') {
+    return `<header class="top accph"><a class="hbk hbt" href="#${back}"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>${E(title.toUpperCase())}</b></a>${mid}<span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
+  }
+  // Analytics (Neil, 2026-12-14: "a analytics button here, where we can start breaking down some of the usage and other details from users"):
+  // the Mac's summary of the usage log (tools/matside_analytics.py → /ana, owner's devices only), rebuilt every 5 minutes
+  const ALN = { deck: 'On deck', result: 'Results', mat: 'Mat assigned', team: 'Team standings', brackets: 'Brackets posted', request: 'Access requests', place: 'Placements', start: 'Event starting', sent: 'Sent events', test: 'Tests' };
+  function anaScreen() {
+    if (!P.ana || Date.now() - (P.anaAt || 0) > 60000) { P.anaAt = Date.now(); db('GET', '/ana').then(d => { P.ana = d; if (/^#people\/an/.test(location.hash)) rerender(); }).catch(() => {}); }
+    const A = P.ana;
+    if (!A) return shellP('Analytics', '', `<div class="accc"><div class="spin"></div></div>`, 'people');
+    const T = A.tot || {}, n = x => (x || 0).toLocaleString();
+    const tile = (v, l, href) => `<${href ? `a href="${href}"` : 'div'} class="antile"><b>${n(v)}</b><span>${l}</span></${href ? 'a' : 'div'}>`;
+    const bars = (rows, lab, val, max = Math.max(1, ...rows.map(val))) => rows.map(r => `<div class="anbr"><span class="anl">${E(lab(r))}</span><span class="anb"><i style="width:${Math.max(2, val(r) / max * 100).toFixed(1)}%"></i></span><b>${n(val(r))}</b></div>`).join('');
+    const d0 = (A.days || []).findIndex(d => d[1] > 0), days = (A.days || []).slice(Math.max(d0 < 0 ? 0 : d0, (A.days || []).length - 14)), dmax = Math.max(1, ...days.map(d => d[1]));
+    const dl = d => { const t = new Date(d[0] + 'T12:00:00'); return ['S', 'M', 'T', 'W', 'T', 'F', 'S'][t.getDay()]; };
+    const cols = `<div class="ancols">${days.map(d => `<div class="ancol" title="${E(d[0])}"><em>${d[1] || ''}</em><i style="height:${(d[1] / dmax * 100).toFixed(1)}%"></i><span>${dl(d)}</span><small>${+d[0].slice(8)}</small></div>`).join('')}</div>`;
+    const hrs = A.hours || [], hmax = Math.max(1, ...hrs);
+    const hcols = `<div class="ancols hr">${hrs.map((v, h) => `<div class="ancol"><i style="height:${(v / hmax * 100).toFixed(1)}%"></i><span>${h % 6 === 0 ? (h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? h + 'a' : (h - 12) + 'p') : ''}</span></div>`).join('')}</div>`;
+    const ppl = (A.people || []).map(p => `<a class="anp" href="#people/p/${E(p.u)}"><span class="ann"><i class="nf">${E(p.n)}</i><i class="ns">${E(p.n.replace(/^(\S+)\s+(\S).*$/, '$1 $2.'))}</i>${p.own ? ' <em>you</em>' : ''}</span><b>${n(p.o7)}</b><b>${n(p.v7)}</b><b>${n(p.d30)}</b><b>${n(p.ev)}</b><b>${n((p.fw || 0) + (p.ft || 0))}</b><b class="${p.al ? 'on' : ''}">${p.al ? 'On' : '—'}</b></a>`).join('');
+    const evs = (A.ev7 || []).map(e => `<div class="anev"><span>${E(e[1] || 'Event ' + e[0])}</span><b>${n(e[3])}</b><b>${n(e[2])}</b></div>`).join('');
+    const who = u => { const p = (A.people || []).find(x => x.u === u); return p ? p.n.split(' ')[0] : ''; };
+    const srch = (A.srch || []).slice(0, 12).map(s => `<div class="anev"><span>${E(s[1])}</span><small>${E(who(s[2]))} · ${E(new Date(s[0]).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</small></div>`).join('');
+    const dev = Object.entries(T.dev || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${E(k)} ${v}`).join(' · ');
+    const body = `<div class="antiles">${tile(T.people, 'People')}${tile(T.today, 'Active today')}${tile(T.d7, 'Active 7 days')}${tile(T.alertsOn, 'Alerts on')}${tile(T.o7, 'Opens 7 days')}${tile(T.v7, 'Screens 7 days')}${tile(T.devices, 'Devices')}${tile(T.new7, 'Joined 7 days')}</div>
+      <div class="mut ansub">${dev}</div>
+      <h3>People active by day</h3>${cols}
+      <h3>Opens by time of day · 30 days</h3>${hcols}
+      <h3>People · 7 days</h3><div class="anp hd"><span class="ann"></span><b>Opens</b><b>Screens</b><b>Days</b><b>Events</b><b>Follows</b><b>Alerts</b></div>${ppl}
+      <h3>Screens · 7 days</h3>${bars(A.scr7 || [], r => r[0], r => r[1])}
+      <h3>Events · 7 days</h3><div class="anev hd"><span></span><b>People</b><b>Screens</b></div>${evs || '<div class="mut">None</div>'}
+      <h3>Alerts sent · 7 days</h3>${(A.alerts7 || []).length ? bars(A.alerts7, r => ALN[r[0]] || r[0], r => r[1]) : '<div class="mut">None</div>'}
+      <h3>Actions · 30 days</h3>${bars((A.acts || []).filter(r => r[0] && r[0] !== 'joined'), r => r[0][0].toUpperCase() + r[0].slice(1), r => r[1])}
+      <h3>Searches</h3>${srch || '<div class="mut">None</div>'}`;
+    return shellP('Analytics', `Updated ${ago(A.at)}`, body, 'people');
   }
   // The ☰ menu on My Events (Neil, 2026-12-09: "i want all of these things put into a menu icon at the top right"): owner rows and the request count
   function menu() {

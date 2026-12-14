@@ -224,7 +224,7 @@ function position(m) { // boutId -> {mat, i, act}
 }
 const POSL = ['On the mat', 'On deck', 'In the hole'];
 const ML = mat => /^\d+$/.test(String(mat ?? '')) ? 'Mat ' + mat : String(mat ?? ''); // Flo names some mats just "1" (Glynn County)
-const liveTxt = act => { const d = act?.detail || {}, t = d.topEventParticipant, u = d.bottomEventParticipant; return act?.activityStatus === 'live' && t && u ? `live · ${t.lastName} ${t.score ?? 0}, ${u.lastName} ${u.score ?? 0}` : ''; }; // live score with names, so it never depends on which side Flo lists first
+const liveTxt = act => { const d = act?.detail || {}, t = d.topEventParticipant, u = d.bottomEventParticipant; if (act?.activityStatus !== 'live' || !t || !u) return ''; return t.lastName && u.lastName ? `live · ${t.lastName} ${t.score ?? 0}, ${u.lastName} ${u.score ?? 0}` : `live · ${t.score ?? 0}-${u.score ?? 0}`; }; // names missing from Flo's feed: score only (was "undefined 1") // live score with names, so it never depends on which side Flo lists first
 const lineLabel = (m, mat, i) => { if (queue(m)[mat]?.[i]?.activityStatus === 'held') return 'Not live'; const lv = queue(m)[mat]?.[0]?.activityStatus === 'live'; return !lv && i === 0 ? 'Up now' : i <= 2 ? POSL[i] : `${ord(i + 1)} in line`; }; // mat between bouts: Up now, On deck, In the hole, as the table's scoreboard (Neil, 2026-12-11) // place in line = bouts ahead + 1, like N AHEAD
 const slot = (m, mat, i) => i + (queue(m)[mat]?.[0]?.activityStatus === 'live' ? 0 : 1); // with nothing live on a mat, the first in line is on deck (Neil, 2026-12-08: "Can't have two on decks")
 const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
@@ -1178,8 +1178,9 @@ let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '', live: 
 function addScreen() {
   const res = SR.res;
   let list = '';
-  if (SR.busy) list = `<div class="load">Searching FloWrestling…</div>`;
+  if (SR.busy) list = `<div class="load">${SR.mode ? E(SR.step || 'Finding events live now…') : 'Searching FloWrestling…'}</div>`;
   else if (SR.err) list = `<div class="err">${E(SR.err)}</div>`;
+  else if (res && (SR.mode === 'live' || SR.mode === 'local')) list = liveNowList(res);
   else if (res) {
     const now = Date.now(), wk = now + 7 * 864e5;
     const states = [...new Set(res.filter(e => new Date(e.end) >= now - 864e5).map(e => (e.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort();
@@ -1210,7 +1211,7 @@ function addScreen() {
       (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and events without live scoring on Flo aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
-    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : ''}
+    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `<div class="lnrow"><button class="btn sec lnow" data-act="livenow"><i></i>Live now</button><button class="btn sec lnow" data-act="localev"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Local events</button></div>${SR.zipOn ? `<form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button></form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}` : ''}`}
     ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type a tournament name (all or part of it), a venue, a town or an address, or paste the event’s Flo link or number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
   return shell({ title: 'Add an event', meta: 'Find your tournament', back: ['home', 'My Events'], body });
 }
@@ -1243,7 +1244,7 @@ function searchPlan(q) {
 }
 async function doSearch(q) {
   const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
-  SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null }; draw(addScreen());
+  SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null, mode: '' }; draw(addScreen());
   const plan = searchPlan(q); let res = null, err = '';
   if (!plan.qs.length) err = plan.zip ? 'Flo can’t search by zip code. Type the town instead, or the town with the address.' : 'Add the town to the address, for example “235 Rinehardt Rd, Mooresville”.';
   else try {
@@ -1270,6 +1271,80 @@ async function doSearch(q) {
     const best = {}; for (const e of res) { const x = k(e); if (!best[x] || liveOk(e) > liveOk(best[x]) || (liveOk(e) === liveOk(best[x]) && +e.id < +best[x].id)) best[x] = e; } res = res.filter(e => best[k(e)] === e); }
   if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile
   SR.res = res; SR.err = err; SR.plan = plan; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
+}
+
+// Live now and Search local events (Neil, 2026-12-14: "a search button that says live now on the add event page … try the app before an
+// event they are at"; "could be 'search local events' that prompts location services to be turned on"). Both read the Mac's event index
+// (tools/event_index.py: NC, SC, VA, TN, GA and every event anyone searched for) from /evx/<date>: {id: [title, place, start, end, kind, n, lat, lon]}.
+// The phone's position stays on the phone (distance worked out here, never sent).
+const LOCAL_MI = 150, LOCAL_DAYS = 14;
+const ymdOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+async function evxDays(from, n) { // every indexed event on those days, once each
+  const out = {}; const days = [...Array(n).keys()].map(k => ymdOf(from + k * 864e5));
+  const got = await Promise.all(days.map(d => ACC.write('GET', `/evx/${d}`).catch(() => null)));
+  if (got.every(g => g == null)) return null;
+  for (const g of got) for (const [id, r] of Object.entries(g || {})) if (Array.isArray(r) && !out[id])
+    out[id] = { id, title: r[0], place: r[1], start: r[2], end: r[3] || r[2], k: r[4], n: r[5], g: r[6] != null ? [r[6], r[7]] : null };
+  return Object.values(out);
+}
+const ixMiles = (a, b) => { const R = 3958.8, r = x => x * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const hasLive = e => e.k === 'b' || e.k === 'd';
+const idxOk = e => hasLive(e) || (e.k === 'x' ? false : e.k === '0' ? !isDual(e) && (e.n >= 3 || e.n < 0) : !isDual(e)); // liveOk's test on the index's answer
+const ixStarted = e => new Date(e.start) <= Date.now() && (new Date(e.end) >= Date.now() || new Date(e.start).toDateString() === new Date().toDateString());
+function zipGo() { // Search under the ZIP box (iPhone's number pad has no return key) or Enter
+  const z = (document.getElementById('zip')?.value || '').replace(/\D/g, ''); document.activeElement?.blur();
+  if (z.length !== 5) { SR.err = 'Enter a 5-digit ZIP code.'; return draw(addScreen()); }
+  localStorage.setItem('msl_zip', z); LOG('searched', { detail: 'Local events ' + z }); return doLiveNow(z);
+}
+async function zipPos(z) { // [lat, lon] of a ZIP from the Mac (Apple's geocoder), kept on the phone; 0 = not found, null = no answer
+  let c = {}; try { c = JSON.parse(localStorage.getItem('msl_zipg') || '{}'); } catch (e) {}
+  if (c[z]) return c[z];
+  const me = typeof ACC !== 'undefined' && ACC.me && ACC.me(); if (!me) return null;
+  try {
+    const w = await ACC.write('PUT', `/chk/${me.uid}`, { ids: '', z, at: { '.sv': 'timestamp' } });
+    const at = w && typeof w.at === 'number' ? w.at : await ACC.write('GET', `/chk/${me.uid}/at`);
+    for (const t0 = Date.now(); Date.now() - t0 < 12e3;) {
+      await new Promise(r => setTimeout(r, 500));
+      const r = await ACC.write('GET', `/chkr/${me.uid}`).catch(() => null);
+      if (r && r.at === at) { if (Array.isArray(r.z)) { c[z] = r.z; localStorage.setItem('msl_zipg', JSON.stringify(c)); return r.z; } return 0; }
+    }
+  } catch (e) {}
+  return null;
+}
+function liveNowList(res) {
+  const states = [...new Set(res.map(e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1]).filter(Boolean))].sort();
+  let r = SR.st ? res.filter(e => new RegExp(',\\s*' + SR.st + '\\s*$').test(e.place)) : res;
+  const pos = SR.pos, far = e => pos && e.g ? ixMiles(pos, e.g) : null;
+  r = r.map(e => ({ ...e, mi: far(e) }));
+  r.sort(pos ? (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9) : SR.mode === 'live' ? (a, b) => a.place.localeCompare(b.place) || a.title.localeCompare(b.title) : (a, b) => new Date(a.start) - new Date(b.start));
+  const today = new Date().toDateString();
+  const when = e => { const s = new Date(e.start); return s.toDateString() === today ? 'Today' : s.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+  const mi = e => e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
+  const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip} · next ${LOCAL_DAYS} days`;
+  return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
+    <h3>${head}</h3>` +
+    r.slice(0, 100).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
+    (r.length ? '' : `<div class="mut" style="margin-top:8px">${SR.mode === 'live' ? 'No tournament with live data right now.' : 'No tournaments found nearby.'}</div>`);
+}
+async function doLiveNow(local) {
+  const t = Date.now(); SR = { ...SR, q: '', res: null, busy: true, err: '', st: null, live: null, mode: local ? 'local' : 'live', zip: local || '', step: local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
+  const redraw = () => { if (route()[0] === 'add' && !route()[1]) draw(addScreen()); };
+  if (local) { SR.pos = await zipPos(local); if (SR.t !== t) return;
+    if (!SR.pos) { SR.busy = false; SR.res = null; SR.mode = null; SR.zipOn = true; SR.err = SR.pos === 0 ? `ZIP ${local} wasn’t found.` : 'Couldn’t reach MatSideLIVE. Check the connection and try again.'; return redraw(); }
+    SR.step = 'Finding tournaments near you…'; redraw(); }
+  let res = null, err = '';
+  try {
+    const all = await evxDays(Date.now() - 864e5, local ? LOCAL_DAYS + 2 : 2);
+    if (SR.t !== t) return;
+    if (!all) err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.';
+    else if (local) res = all.filter(e => new Date(e.end) >= Date.now() && idxOk(e) && e.g && ixMiles(SR.pos, e.g) <= LOCAL_MI);
+    else res = all.filter(e => ixStarted(e) && hasLive(e));
+    if (res) { const k = e => [String(e.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), new Date(e.start).toDateString(), String(e.place).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()].join('|'), seen = new Set();
+      res = res.sort((a, b) => +a.id - +b.id).filter(e => !seen.has(k(e)) && seen.add(k(e))); } // one listing per tournament, the host's
+  } catch (e) { err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.'; }
+  if (SR.t !== t) return;
+  SR.res = res; SR.err = err; SR.busy = false; redraw();
 }
 
 // 2 · Confirm the event
@@ -2004,7 +2079,7 @@ function scoresTab(id, m) {
   const cur = g.find(x => x.id === u.scoreGroup);
   const seg = g.length > 1 ? `<div class="seg">${g.map(x => `<button class="${x.id === u.scoreGroup ? 'on' : ''}" data-act="scoregroup" data-v="${E(x.id)}">${E(x.title)}</button>`).join('')}</div>` : '';
   const rows = cur.items.map(t => `<tr class="tap${followsT(id, t.teamName) ? ' me' : ''}" data-href="#e/${id}/t/${encodeURIComponent(t.teamName)}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)} <span class="mut">${E(teamCode(m, t.teamName))}</span></td><td class="p">${E(t.score)}</td></tr>`).join('');
-  return shell({ ev: m.info.title, title: 'Scores', meta: REPLAY ? 'Replay: these are the final team scores' : E(cur.title), tabs: true, id, active: 'scores', body: filterBar(id, m, 'scores') + seg + `<table>${rows}</table><div class="mut" style="margin-top:10px">Tap a team for its wrestlers.</div>` });
+  return shell({ ev: m.info.title, title: 'Scores', meta: REPLAY ? 'Replay: these are the final team scores' : E(cur.title), tabs: true, id, active: 'scores', body: filterBar(id, m, 'scores') + seg + `<table>${rows}</table>` });
 }
 
 // 15 · Matchup
@@ -2389,7 +2464,10 @@ document.addEventListener('click', async e => {
       if (v === 'w' && DAYS() > (NB.daysLoaded || 0)) { if (NB.busy) NB.again = true; else { NB.live = null; NB.soon = null; loadNear(); } } // a longer range needs more of Flo's schedule
       if (v === 'd') { if (NB.busy) NB.again = true; else { NB.live = null; NB.soon = null; loadNear(); } } // a new distance means a new search
       return draw(addScreen()); }
-    case 'clearsearch': SR = { ...SR, q: '', res: null, err: '' }; return draw(addScreen());
+    case 'clearsearch': SR = { ...SR, q: '', res: null, err: '', mode: '', t: 0, zipOn: false }; return draw(addScreen());
+    case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
+    case 'zipgo': return zipGo();
+    case 'localev': SR.zipOn = !SR.zipOn; SR.err = ''; draw(addScreen()); if (SR.zipOn) setTimeout(() => { const z = document.getElementById('zip'); if (z && !z.value) z.focus(); }, 50); return;
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
@@ -2482,6 +2560,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('submit', e => {
   e.preventDefault(); const act = e.target.dataset.act;
   if (act === 'gate') { document.activeElement.blur(); return gateGo(); }
+  if (act === 'zip') return zipGo();
   if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) { doSearch(q); LOG('searched', { detail: q }); } document.activeElement.blur(); }
   if (act === 'pendw') {
     const r = route(), id = r[1], f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');

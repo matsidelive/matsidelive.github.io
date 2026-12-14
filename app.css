@@ -1010,3 +1010,29 @@ html.wide .wp.wadd{flex:0 0 150px;display:flex;align-items:flex-start;justify-co
 html.wide .waddb{display:flex;flex-direction:column;align-items:center;gap:6px;width:118px;padding:22px 8px;border:1.5px dashed var(--border);border-radius:14px;background:none;color:var(--mut);font-weight:700;font-size:13px}
 html.wide .waddb b{font-size:26px;line-height:1;color:var(--lblue)}
 html.wide .evh.bnd .evb>b{width:auto!important;min-width:100px;white-space:nowrap}
+/* Live now on Add an event (2026-12-14): a plain button, the yellow live dot before the words */
+.btn.lnow{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px}.btn.lnow i{width:8px;height:8px;border-radius:50%;background:var(--live,#facc15);box-shadow:0 0 8px var(--live,#facc15)}
+/* People: Devices line, the device in use now highlighted (2026-12-14) */
+.accdevs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.accdevs>span{font-size:12px;color:var(--t3);margin-right:2px}.accdevs.pg{margin:10px 0}
+.accdev{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--t2);text-decoration:none}.accdev.on{border-color:var(--accent);color:#93c5fd;background:rgba(59,130,246,.14)}
+.lnrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.lnrow .btn.lnow{margin-top:0}.btn.lnow svg{color:var(--accent)}
+/* Analytics (owner, People › Analytics; 2026-12-14) */
+.accan{display:flex;align-items:center;gap:6px;margin:0 auto;padding:5px 12px;border:1px solid var(--border);border-radius:999px;font-size:13px;font-weight:600;color:var(--t1);text-decoration:none}.accan svg{width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round}
+.accph .accan+span{margin-left:0}
+.antiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}.antile{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 6px;text-align:center;text-decoration:none}.antile b{display:block;font-size:20px;color:var(--t1);font-variant-numeric:tabular-nums}.antile span{display:block;font-size:11px;color:var(--t2);margin-top:2px;line-height:1.2}
+.ansub{font-size:12px;margin-top:8px;text-align:center}
+.ancols{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:16px}.ancol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;position:relative}.ancol i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;opacity:.85}.ancol em{font-style:normal;font-size:11px;color:var(--t2);margin-bottom:2px}.ancol span{font-size:10px;color:var(--t3);margin-top:4px;height:12px}.ancol small{font-size:9px;color:var(--t3)}
+.ancols.hr{height:90px;gap:2px}.ancols.hr .ancol span{white-space:nowrap}
+.anp{display:grid;grid-template-columns:minmax(0,1fr) 40px 50px 34px 42px 46px 40px;align-items:center;gap:2px;padding:8px 0;border-bottom:1px solid var(--border);text-decoration:none;color:var(--t1);font-size:13px}.anp b{text-align:center;font-weight:600;font-variant-numeric:tabular-nums}.anp b.on{color:#93c5fd}.anp .ann{overflow:hidden;white-space:nowrap}.anp .ann em{font-style:normal;font-size:10px;color:var(--t3);border:1px solid var(--border);border-radius:6px;padding:0 4px;margin-left:4px}
+.anp.hd,.anev.hd{border-bottom:none;padding:0;font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:0}.anp.hd b,.anev.hd b{font-weight:600}
+.anbr{display:grid;grid-template-columns:136px 1fr 40px;align-items:center;gap:8px;padding:4px 0;font-size:13px}.anbr .anl{color:var(--t2);overflow:hidden;white-space:nowrap}.anb{height:10px;background:var(--chip);border-radius:5px;overflow:hidden}.anb i{display:block;height:100%;background:var(--accent);border-radius:5px}.anbr b{text-align:right;font-variant-numeric:tabular-nums}
+.anev{display:grid;grid-template-columns:minmax(0,1fr) 54px 60px;align-items:center;gap:4px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}.anev span{overflow:hidden;white-space:nowrap}.anev b{text-align:center;font-variant-numeric:tabular-nums}.anev small{grid-column:2/4;text-align:right;color:var(--t3);font-size:11px;white-space:nowrap}
+.anp .ann i{font-style:normal}.anp .ann .nf{display:none}@media (min-width:700px){.anp .ann .nf{display:inline}.anp .ann .ns{display:none}}
+/* Wide Event tab in two columns (2026-12-14, Claude's review: one 640 px column left ~360 px empty each side on a Mac): event card,
+   followed wrestlers and Latest on the left, the wrestler list on the right; iPad portrait and phones unchanged */
+@media (min-width:1100px){
+html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-content:start;align-items:start;padding-left:max(24px,calc((100% - 1200px) / 2));padding-right:max(24px,calc((100% - 1200px) / 2))}
+html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>*{grid-column:1;min-width:0}
+html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw{grid-column:2;grid-row:1 / span 60;margin-top:0}
+}
+.zrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}.zrow .inp{margin:0;letter-spacing:.08em}.zrow .btn{margin:0;padding:0 18px}

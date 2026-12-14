@@ -38,7 +38,19 @@ const DUALS = (() => {
     return [['top', 'topEventParticipant', 't'], ['bottom', 'bottomEventParticipant', 'u']].map(([s, p, k]) => {
       const name = short(b[s]?.name || d[p]?.team?.name || dd?.[k]?.[0]);
       const live = d[p]?.team && short(d[p].team.name) === name ? d[p].team.score : null;
-      return { name, code: codeOf(m, name, D), score: live ?? b[s]?.score ?? dd?.[k]?.[2] ?? 0, won: !!b[s]?.winner }; });
+      const ns = [b[s]?.score, dd?.[k]?.[2]].filter(v => typeof v === 'number');   // the bracket or the results feed, whichever is further along
+      return { name, code: codeOf(m, name, D), score: live ?? (ns.length ? Math.max(...ns) : b[s]?.score ?? dd?.[k]?.[2] ?? 0), won: !!b[s]?.winner }; });
+  }
+  // each team's mat color: its wrestler's in the bout shown, else in a finished bout of this dual (the Mac adds Flo's colors per bout to /r/dm);
+  // Flo sets colors per bout, never per side of the bracket (NDI final 2026-12-13: Oklahoma State wore green). '' until known
+  const NEU = 'var(--t1)', RING = '--c:transparent;box-shadow:inset 0 0 0 1.5px #6b7280';
+  function teamCols(t, x, dd) {
+    const d = x?.detail || {}, P = [d.topEventParticipant, d.bottomEventParticipant];
+    const c = t.map(s => { const p = P.find(p => (p?.team?.name && short(p.team.name) === s.name) || (p?.team?.abbreviation && s.code && p.team.abbreviation.toUpperCase() === String(s.code).toUpperCase())); return MATC[p?.color] || ''; });
+    if (c[0] && c[1]) return c;
+    const r = Object.values(dd?.b || {}).find(r => MATC[r[5]?.[0]] && MATC[r[5]?.[1]]); if (!r) return c;
+    const sw = dd.t && t[1].name && short(dd.t[0]) === t[1].name;
+    return [c[0] || MATC[r[5][sw ? 1 : 0]], c[1] || MATC[r[5][sw ? 0 : 1]]];
   }
   function src(m, b, top) { // "OKST or ISU" / "Loser OKST / ISU" until Flo fills a later round
     const all = raw(m); for (const y of all) for (const [k, w] of [['winnerTo', 1], ['loserTo', 0]]) if (y[k] === b.id && !!y[k + 'Top'] === top) {
@@ -62,11 +74,11 @@ const DUALS = (() => {
       h += `<div class="mh"><span>${E(mat(x) || matN(mt))}</span><span>${live ? 'Live now' : `Between bouts${left != null ? ` · ${left} to go` : ''}`}</span></div>`;
       h += `<div class="dc${live ? ' live' : ''}"><a class="dca" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="dct"><span>${E(d.roundName || '')}</span><span><i>${E(pr)}</i></span></div>`;
       // each team's dot is its wrestler's mat color in the bout shown (Flo sets colors per bout: NDI final 165, OKST green); grey ring until known
-      const tcol = s => { const p = [d.topEventParticipant, d.bottomEventParticipant].find(p => (p?.team?.name && short(p.team.name) === s.name) || (p?.team?.abbreviation && s.code && p.team.abbreviation.toUpperCase() === String(s.code).toUpperCase())); return MATC[p?.color] || ''; };
-      t.forEach((s, i) => { const c = tcol(s); h += `<div class="dr"><div class="t"><span class="dot" style="${c ? `--c:${c}` : '--c:transparent;box-shadow:inset 0 0 0 1.5px #6b7280'}"></span><span class="cd">${E(s.code)}</span><span class="nm">${E(s.name)}</span></div><div class="sc">${E(s.score)}</div></div>`; }); h += '</a>';
+      const tc = teamCols(t, x, D[b.id]);
+      t.forEach((s, i) => { const c = tc[i]; h += `<div class="dr"><div class="t"><span class="dot" style="${c ? `--c:${c}` : RING}"></span><span class="cd">${E(s.code)}</span><span class="nm">${E(s.name)}</span></div><div class="sc">${E(s.score)}</div></div>`; }); h += '</a>';
       const tp = d.topEventParticipant || {}, bp = d.bottomEventParticipant || {}, wn = p => p?.lastName ? sn(`${p.firstName || ''} ${p.lastName}`) : 'TBD';
       if (live) { const ls = d.liveState;
-        h += `<a class="dlb" href="#e/${id}/lb/${encodeURIComponent(x.id)}"><span class="w">${E(d.weightClassName || '')}</span><span class="a">${E(wn(tp))}</span><span class="x"><span style="color:${MATC[tp.color] || R}">${E(tp.score ?? 0)}</span> - <span style="color:${MATC[bp.color] || G}">${E(bp.score ?? 0)}</span><small>LIVE P${E(ls?.periodNumber || d.periodNumber || 1)}${ls ? ' ' + E(clockNow(ls)) : ''}</small></span><span class="b">${E(wn(bp))}</span></a>`; }
+        h += `<a class="dlb" href="#e/${id}/lb/${encodeURIComponent(x.id)}"><span class="w">${E(d.weightClassName || '')}</span><span class="a">${E(wn(tp))}</span><span class="x"><span style="color:${MATC[tp.color] || NEU}">${E(tp.score ?? 0)}</span> - <span style="color:${MATC[bp.color] || NEU}">${E(bp.score ?? 0)}</span><small>LIVE P${E(ls?.periodNumber || d.periodNumber || 1)}${ls ? ' ' + E(clockNow(ls)) : ''}</small></span><span class="b">${E(wn(bp))}</span></a>`; }
       else h += `<span class="dlb up"><span class="w">${E(d.weightClassName || '')}</span><span class="a">${E(wn(tp))}</span><span class="x"><b>Up now</b></span><span class="b">${E(wn(bp))}</span></span>`;
       h += '</div>';
     }
@@ -104,29 +116,29 @@ const DUALS = (() => {
     let rows = '', ta = 0, tb = 0, done = 0;
     for (const w of W) {
       const r = dd.b?.[w], y = xs.find(z => z.detail?.weightClassName === w);
-      if (r) { const [ws, wt, a, c, bid] = r; ta += a[1] || 0; tb += c[1] || 0; done++;
+      if (r) { const [ws, wt, a, c, bid, col] = r, ca = MATC[col?.[0]] || '', cc = MATC[col?.[1]] || ''; ta += a[1] || 0; tb += c[1] || 0; done++;
         const sc = /^(F|FALL|FOR|FF|INJ|DQ|DFF|M FOR)$/i.test(wt || '') || a[2] == null ? '' : ` ${Math.max(a[2], c[2])}-${Math.min(a[2], c[2])}`;
         rows += `<a class="wr" href="#e/${id}/lb/${encodeURIComponent(bid || '')}"><span class="w">${E(w)}</span>`
-          + `<div class="p"><div class="n${ws === 0 ? '' : ' lo'}">${E(sn(a[0]))}</div><div class="tp" style="--c:${R}">${a[1] ? '+' + E(a[1]) : ''}</div></div>`
-          + `<div class="r" style="color:${ws === 0 ? R : G}">${E(wt || '')}${E(sc)}<div class="run">${ta}-${tb}</div></div>`
-          + `<div class="p b"><div class="n${ws === 1 ? '' : ' lo'}">${E(sn(c[0]))}</div><div class="tp" style="--c:${G}">${c[1] ? '+' + E(c[1]) : ''}</div></div></a>`; }
+          + `<div class="p"><div class="n${ws === 0 ? '' : ' lo'}">${E(sn(a[0]))}</div><div class="tp" style="--c:${ca || NEU}">${a[1] ? '+' + E(a[1]) : ''}</div></div>`
+          + `<div class="r" style="color:${(ws === 0 ? ca : ws === 1 ? cc : '') || NEU}">${E(wt || '')}${E(sc)}<div class="run">${ta}-${tb}</div></div>`
+          + `<div class="p b"><div class="n${ws === 1 ? '' : ' lo'}">${E(sn(c[0]))}</div><div class="tp" style="--c:${cc || NEU}">${c[1] ? '+' + E(c[1]) : ''}</div></div></a>`; }
       else if (y && isLive(y)) { const d = y.detail, tp = d.topEventParticipant || {}, bp = d.bottomEventParticipant || {}, ls = d.liveState;
         rows += `<a class="wr live" href="#e/${id}/lb/${encodeURIComponent(y.id)}"><span class="w">${E(w)}</span><div class="p"><div class="n">${E(sn(`${tp.firstName || ''} ${tp.lastName || ''}`))}</div></div>`
-          + `<div class="r"><span style="color:${MATC[tp.color] || R}">${E(tp.score ?? 0)}</span> - <span style="color:${MATC[bp.color] || G}">${E(bp.score ?? 0)}</span><small>LIVE P${E(ls?.periodNumber || d.periodNumber || 1)}${ls ? ' ' + E(clockNow(ls)) : ''}</small></div>`
+          + `<div class="r"><span style="color:${MATC[tp.color] || NEU}">${E(tp.score ?? 0)}</span> - <span style="color:${MATC[bp.color] || NEU}">${E(bp.score ?? 0)}</span><small>LIVE P${E(ls?.periodNumber || d.periodNumber || 1)}${ls ? ' ' + E(clockNow(ls)) : ''}</small></div>`
           + `<div class="p b"><div class="n">${E(sn(`${bp.firstName || ''} ${bp.lastName || ''}`))}</div></div></a>`; }
       else { const dk = y && y.activityStatus === 'on-deck', d = y?.detail || {}, tp = d.topEventParticipant, bp = d.bottomEventParticipant, wn = p => p?.lastName ? sn(`${p.firstName || ''} ${p.lastName}`) : 'TBD';
         rows += `<div class="wr up${dk ? ' dk' : ''}"><span class="w">${E(w)}</span><div class="p"><div class="n">${E(wn(tp))}</div></div><div class="r"><small>${dk ? 'ON DECK' : ''}</small></div><div class="p b"><div class="n">${E(wn(bp))}</div></div></div>`; }
     }
-    const fin = b.state === 'completed', mt = mat(x || xs[0]);
+    const fin = b.state === 'completed', mt = mat(x || xs[0]), tc = teamCols(t, x || xs[0], dd);
     // team points outside the bouts (criteria, deductions): when every weight is in and the sum differs from Flo's team score, one row shows the
     // difference so the running score ends on Flo's final (NDI 7th place 2026-12-13: weights 16-16, Flo Rutgers 17-16)
     if (W.length && done === W.length && (ta !== +t[0].score || tb !== +t[1].score) && t[0].score != null && t[1].score != null) {
       const da = +t[0].score - ta, db = +t[1].score - tb, sg = v => v ? (v > 0 ? '+' : '') + v : '';
-      rows += `<div class="wr up"><span class="w">ADJ</span><div class="p"><div class="tp" style="--c:${R}">${E(sg(da))}</div></div><div class="r"><small>Team points</small><div class="run">${E(t[0].score)}-${E(t[1].score)}</div></div><div class="p b"><div class="tp" style="--c:${G}">${E(sg(db))}</div></div></div>`; }
+      rows += `<div class="wr up"><span class="w">ADJ</span><div class="p"><div class="tp" style="--c:${tc[0] || NEU}">${E(sg(da))}</div></div><div class="r"><small>Team points</small><div class="run">${E(t[0].score)}-${E(t[1].score)}</div></div><div class="p b"><div class="tp" style="--c:${tc[1] || NEU}">${E(sg(db))}</div></div></div>`; }
     const prog = x?.dual ? `${x.dual.currentMatch} of ${x.dual.totalBouts}` : xs[0]?.dual ? `${Math.max(0, xs[0].dual.currentMatch - 1)} of ${xs[0].dual.totalBouts}` : `${done} of ${W.length || 10}`;
     const lo = i => fin && t[i].score < t[1 - i].score ? ' lo' : '';
     let h = `<div class="lbh">${[b.roundName, mt, fin ? 'Final' : ''].filter(Boolean).map(E).join(' · ')}</div>`;
-    h += `<div class="dsb${x ? ' live' : ''}">${t.map((s, i) => `<div class="s ${i ? 'r' : 'l'}${lo(i)}" style="--c:${i ? G : R}"><div class="tx"><b>${E(s.name)}</b><span>${E(s.code)}</span></div><span class="n">${E(s.score)}</span></div>${i ? '' : `<div class="m">${fin ? `<b>FINAL</b><span>${E(prog)}</span>` : `<b>${E(prog)}</b><span>${x ? '<i>●</i> ' : ''}${E(mt)}</span>`}</div>`}`).join('')}</div>`;
+    h += `<div class="dsb${x ? ' live' : ''}">${t.map((s, i) => `<div class="s ${i ? 'r' : 'l'}${lo(i)}" style="--c:${tc[i] || '#64748b'}"><div class="tx"><b>${E(s.name)}</b><span>${E(s.code)}</span></div><span class="n">${E(s.score)}</span></div>${i ? '' : `<div class="m">${fin ? `<b>FINAL</b><span>${E(prog)}</span>` : `<b>${E(prog)}</b><span>${x ? '<i>●</i> ' : ''}${E(mt)}</span>`}</div>`}`).join('')}</div>`;
     if (fin) { const w = t[0].score > t[1].score ? t[0] : t[1]; h += `<div class="dfin">${E(w.name)} won ${E(Math.max(t[0].score, t[1].score))}-${E(Math.min(t[0].score, t[1].score))}</div>`; }
     return head(id, m, 'Dual', { back: ['back', 'Back'], body: h + (rows || '<div class="card mut">No bouts yet.</div>') });
   }

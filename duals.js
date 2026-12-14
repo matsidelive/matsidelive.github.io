@@ -52,6 +52,9 @@ const DUALS = (() => {
     const sw = dd.t && t[1].name && short(dd.t[0]) === t[1].name;
     return [c[0] || MATC[r[5][sw ? 1 : 0]], c[1] || MATC[r[5][sw ? 0 : 1]]];
   }
+  // where a dual stands: the bout on the mat (live) or bouts done. Flo's counter can lag between bouts (NDI final: "3 of 10" with 4 results in),
+  // so never fewer than the results in hand
+  const where = (x, D, did) => { const k = Object.keys(D[did]?.b || {}).length, c = x?.dual?.currentMatch || 1; return isLive(x) ? Math.max(c, k + 1) : Math.max(c - 1, k); };
   function src(m, b, top) { // "OKST or ISU" / "Loser OKST / ISU" until Flo fills a later round
     const all = raw(m); for (const y of all) for (const [k, w] of [['winnerTo', 1], ['loserTo', 0]]) if (y[k] === b.id && !!y[k + 'Top'] === top) {
       const a = codeOf(m, y.top?.name), c = codeOf(m, y.bottom?.name); if (a && c) return w ? `${a} or ${c}` : `Loser ${a} / ${c}`; }
@@ -69,8 +72,8 @@ const DUALS = (() => {
     for (const mt of names) {
       const xs = q[mt] || [], x = xs.find(isLive) || xs.find(y => y.activityStatus === 'on-deck') || xs[0]; if (!x) continue;
       const d = x.detail || {}, b = byId[d.dualEventActivityOfpId] || { id: d.dualEventActivityOfpId }, t = teamsOf(m, b, x, D), live = isLive(x);
-      const pr = x.dual ? `${live ? x.dual.currentMatch : Math.max(0, (x.dual.currentMatch || 1) - 1)} of ${x.dual.totalBouts}${live ? '' : ' done'}` : '';
-      const left = x.dual ? x.dual.totalBouts - (x.dual.currentMatch || 1) + (live ? 0 : 1) : null;
+      const wh = where(x, D, b.id), pr = x.dual ? `${wh} of ${x.dual.totalBouts}${live ? '' : ' done'}` : '';
+      const left = x.dual ? Math.max(0, x.dual.totalBouts - wh) : null;
       h += `<div class="mh"><span>${E(mat(x) || matN(mt))}</span><span>${live ? 'Live now' : `Between bouts${left != null ? ` · ${left} to go` : ''}`}</span></div>`;
       h += `<div class="dc${live ? ' live' : ''}"><a class="dca" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="dct"><span>${E(d.roundName || '')}</span><span><i>${E(pr)}</i></span></div>`;
       // each team's dot is its wrestler's mat color in the bout shown (Flo sets colors per bout: NDI final 165, OKST green); grey ring until known
@@ -94,7 +97,7 @@ const DUALS = (() => {
       if (!b.top?.name && !b.bottom?.name) { const pl = /place/i.test(b.roundName || '') ? String(b.roundName).split(' ')[0].toUpperCase() : '';
         return `<a class="dl up" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2"><div><span class="cd2 pl">${E(pl)}</span><i>${E(src(m, b, true))}</i></div><div><span class="cd2"></span><i>${E(src(m, b, false))}</i></div></div><div class="bx"><b>#${E(b.matchNumber)}</b><span>LATER</span></div></a>`; }
       const t = teamsOf(m, b, x, D), lo = (a, c) => fin && a < c ? ' lo' : '';
-      const box = live ? `<div class="bx live"><b>${x.dual ? `${isLive(x) ? x.dual.currentMatch : Math.max(0, (x.dual.currentMatch || 1) - 1)} of ${x.dual.totalBouts}` : ''}</b><span>LIVE</span></div>` : fin ? `<div class="bx"><b>FINAL</b><span>#${E(b.matchNumber)}</span></div>` : `<div class="bx"><b>#${E(b.matchNumber)}</b><span>NEXT</span></div>`;
+      const box = live ? `<div class="bx live"><b>${x.dual ? `${where(x, D, b.id)} of ${x.dual.totalBouts}` : ''}</b><span>LIVE</span></div>` : fin ? `<div class="bx"><b>FINAL</b><span>#${E(b.matchNumber)}</span></div>` : `<div class="bx"><b>#${E(b.matchNumber)}</b><span>NEXT</span></div>`;
       return `<a class="dl${live ? ' lv' : ''}" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2">${t.map((s, i) => `<div class="${lo(s.score, t[1 - i].score)}"><span class="cd2">${E(s.code)}</span><span class="tn">${E(s.name)}</span><em>${E(s.score)}</em></div>`).join('')}</div>${box}</a>`; };
     const rounds = []; for (const b of all) { let g = rounds.find(r => r.n === b.roundName); if (!g) rounds.push(g = { n: b.roundName, xs: [] }); g.xs.push(b); }
     const st = b => b.state === 'completed' ? 'done' : liveOf(b) ? 'live' : 'up';
@@ -135,7 +138,7 @@ const DUALS = (() => {
     if (W.length && done === W.length && (ta !== +t[0].score || tb !== +t[1].score) && t[0].score != null && t[1].score != null) {
       const da = +t[0].score - ta, db = +t[1].score - tb, sg = v => v ? (v > 0 ? '+' : '') + v : '';
       rows += `<div class="wr up"><span class="w">ADJ</span><div class="p"><div class="tp" style="--c:${tc[0] || NEU}">${E(sg(da))}</div></div><div class="r"><small>Team points</small><div class="run">${E(t[0].score)}-${E(t[1].score)}</div></div><div class="p b"><div class="tp" style="--c:${tc[1] || NEU}">${E(sg(db))}</div></div></div>`; }
-    const prog = x?.dual ? `${x.dual.currentMatch} of ${x.dual.totalBouts}` : xs[0]?.dual ? `${Math.max(0, xs[0].dual.currentMatch - 1)} of ${xs[0].dual.totalBouts}` : `${done} of ${W.length || 10}`;
+    const px = x || xs[0], prog = px?.dual ? `${where(px, D, did)} of ${px.dual.totalBouts}` : `${done} of ${W.length || 10}`;
     const lo = i => fin && t[i].score < t[1 - i].score ? ' lo' : '';
     let h = `<div class="lbh">${[b.roundName, mt, fin ? 'Final' : ''].filter(Boolean).map(E).join(' · ')}</div>`;
     h += `<div class="dsb${x ? ' live' : ''}">${t.map((s, i) => `<div class="s ${i ? 'r' : 'l'}${lo(i)}" style="--c:${tc[i] || '#64748b'}"><div class="tx"><b>${E(s.name)}</b><span>${E(s.code)}</span></div><span class="n">${E(s.score)}</span></div>${i ? '' : `<div class="m">${fin ? `<b>FINAL</b><span>${E(prog)}</span>` : `<b>${E(prog)}</b><span>${x ? '<i>●</i> ' : ''}${E(mt)}</span>`}</div>`}`).join('')}</div>`;

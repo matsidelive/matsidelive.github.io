@@ -1039,3 +1039,7 @@ html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw{gri
 /* Wrestler lookup (2026-12-14) */
 .wlnm{font-size:22px;font-weight:800;color:var(--hi);margin-bottom:4px}
 .hr .r .wlrc{display:block;font-size:15px;color:var(--hi);text-align:right}.hr .r .wlrk{display:block;font-size:11px;color:var(--accent);font-weight:700;text-align:right}
+/* Analytics: tappable numbers (2026-12-14) */
+a.antile,a.ancol,a.anev{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+a.antile:active,a.anev:active{background:var(--chip)}a.ancol:active i{opacity:.7}
+.anev .anyou{font-style:normal;font-size:11px;color:var(--t3);border:1px solid var(--border);border-radius:8px;padding:0 6px;margin-left:6px}

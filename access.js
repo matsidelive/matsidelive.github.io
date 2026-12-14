@@ -322,7 +322,7 @@ const ACC = (() => {
     if (r[1] === 'qa') { location.hash = 'people'; return null; } // Quick add is off (Neil, 2026-12-09)
     if (r[1] === 'p') return personScreen(r[2]);
     if (r[1] === 'r') return requestScreen(r[2]);
-    if (r[1] === 'an') return anaScreen(); // opened from the new-request alert (Neil, 2026-12-09: "have it open up the actual request")
+    if (r[1] === 'an') return r[2] ? anaList(r[2], r[3]) : anaScreen(); // opened from the new-request alert (Neil, 2026-12-09: "have it open up the actual request")
     const reqs = waiting();
     const all = Object.entries(P.people).map(([u, p]) => ({ u, ...p, s: P.acc[u]?.s })).sort((x, y) => (y.seen || 0) - (x.seen || 0)); // most recent visit first (Neil, 2026-12-12)
     const active = all.filter(p => p.s === 'approved' && !(p.of && P.acc[p.of]?.s === 'approved')), offs = all.filter(p => p.s === 'off');
@@ -391,15 +391,15 @@ const ACC = (() => {
     const bars = (rows, lab, val, max = Math.max(1, ...rows.map(val))) => rows.map(r => `<div class="anbr"><span class="anl">${E(lab(r))}</span><span class="anb"><i style="width:${Math.max(2, val(r) / max * 100).toFixed(1)}%"></i></span><b>${n(val(r))}</b></div>`).join('');
     const d0 = (A.days || []).findIndex(d => d[1] > 0), days = (A.days || []).slice(Math.max(d0 < 0 ? 0 : d0, (A.days || []).length - 14)), dmax = Math.max(1, ...days.map(d => d[1]));
     const dl = d => { const t = new Date(d[0] + 'T12:00:00'); return ['S', 'M', 'T', 'W', 'T', 'F', 'S'][t.getDay()]; };
-    const cols = `<div class="ancols">${days.map(d => `<div class="ancol" title="${E(d[0])}"><em>${d[1] || ''}</em><i style="height:${(d[1] / dmax * 100).toFixed(1)}%"></i><span>${dl(d)}</span><small>${+d[0].slice(8)}</small></div>`).join('')}</div>`;
+    const cols = `<div class="ancols">${days.map(d => `<${d[1] ? `a href="#people/an/day/${d[0]}"` : 'div'} class="ancol"><em>${d[1] || ''}</em><i style="height:${(d[1] / dmax * 100).toFixed(1)}%"></i><span>${dl(d)}</span><small>${+d[0].slice(8)}</small></${d[1] ? 'a' : 'div'}>`).join('')}</div>`;
     const hrs = A.hours || [], hmax = Math.max(1, ...hrs);
     const hcols = `<div class="ancols hr">${hrs.map((v, h) => `<div class="ancol"><i style="height:${(v / hmax * 100).toFixed(1)}%"></i><span>${h % 6 === 0 ? (h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? h + 'a' : (h - 12) + 'p') : ''}</span></div>`).join('')}</div>`;
     const ppl = (A.people || []).map(p => `<a class="anp" href="#people/p/${E(p.u)}"><span class="ann"><i class="nf">${E(p.n)}</i><i class="ns">${E(p.n.replace(/^(\S+)\s+(\S).*$/, '$1 $2.'))}</i>${p.own ? ' <em>you</em>' : ''}</span><b>${n(p.o7)}</b><b>${n(p.v7)}</b><b>${n(p.d30)}</b><b>${n(p.ev)}</b><b>${n((p.fw || 0) + (p.ft || 0))}</b><b class="${p.al ? 'on' : ''}">${p.al ? 'On' : '—'}</b></a>`).join('');
-    const evs = (A.ev7 || []).map(e => `<div class="anev"><span>${E(e[1] || 'Event ' + e[0])}</span><b>${n(e[3])}</b><b>${n(e[2])}</b></div>`).join('');
+    const evs = (A.ev7 || []).map(e => `<a class="anev" href="#people/an/ev/${E(e[0])}"><span>${E(e[1] || 'Event ' + e[0])}</span><b>${n(e[3])}</b><b>${n(e[2])}</b></a>`).join('');
     const who = u => { const p = (A.people || []).find(x => x.u === u); return p ? p.n.split(' ')[0] : ''; };
     const srch = (A.srch || []).slice(0, 12).map(s => `<div class="anev"><span>${E(s[1])}</span><small>${E(who(s[2]))} · ${E(new Date(s[0]).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</small></div>`).join('');
     const dev = Object.entries(T.dev || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${E(k)} ${v}`).join(' · ');
-    const body = `<div class="antiles">${tile(T.people, 'People')}${tile(T.today, 'Active today')}${tile(T.d7, 'Active 7 days')}${tile(T.alertsOn, 'Alerts on')}${tile(T.o7, 'Opens 7 days')}${tile(T.v7, 'Screens 7 days')}${tile(T.devices, 'Devices')}${tile(T.new7, 'Joined 7 days')}</div>
+    const body = `<div class="antiles">${tile(T.people, 'People', '#people/an/all')}${tile(T.today, 'Active today', '#people/an/today')}${tile(T.d7, 'Active 7 days', '#people/an/d7')}${tile(T.alertsOn, 'Alerts on', '#people/an/al')}${tile(T.o7, 'Opens 7 days', '#people/an/o7')}${tile(T.v7, 'Screens 7 days', '#people/an/v7')}${tile(T.devices, 'Devices', '#people/an/dev')}${tile(T.new7, 'Joined 7 days', '#people/an/new7')}</div>
       <div class="mut ansub">${dev}</div>
       <h3>People active by day</h3>${cols}
       <h3>Opens by time of day · 30 days</h3>${hcols}
@@ -410,6 +410,29 @@ const ACC = (() => {
       <h3>Actions · 30 days</h3>${bars((A.acts || []).filter(r => r[0] && r[0] !== 'joined'), r => r[0][0].toUpperCase() + r[0].slice(1), r => r[1])}
       <h3>Searches</h3>${srch || '<div class="mut">None</div>'}`;
     return shellP('Analytics', `Updated ${ago(A.at)}`, body, 'people');
+  }
+  // Analytics: every number opens the people behind it (Neil, 2026-12-14); each row opens that person's page
+  function anaList(k, arg) {
+    if (!P.ana) { anaScreen(); return shellP('Analytics', '', `<div class="accc"><div class="spin"></div></div>`, 'people/an'); }
+    const A = P.ana, PP = A.people || [], days = A.days || [], n = x => (x || 0).toLocaleString(), wk = Date.now() - 7 * 864e5;
+    const of = us => { const S = new Set(us || []); return PP.filter(p => S.has(p.u)); };
+    const seenT = p => p.seen ? ago(p.seen) : '—';
+    const dt = t => t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '—';
+    let t = '', rows = [], col = '';
+    if (k === 'all') { t = 'People'; col = 'Last visit'; rows = [...PP].sort((a, b) => (b.seen || 0) - (a.seen || 0)).map(p => [p, seenT(p)]); }
+    else if (k === 'today') { t = 'Active today'; col = 'Last visit'; rows = of((days[days.length - 1] || [])[4]).sort((a, b) => (b.seen || 0) - (a.seen || 0)).map(p => [p, seenT(p)]); }
+    else if (k === 'd7') { t = 'Active 7 days'; col = 'Days'; const c = {}; days.slice(-7).forEach(d => (d[4] || []).forEach(u => c[u] = (c[u] || 0) + 1)); rows = of(Object.keys(c)).sort((a, b) => c[b.u] - c[a.u]).map(p => [p, c[p.u]]); }
+    else if (k === 'al') { t = 'Alerts on'; col = 'Sent 7 days'; rows = PP.filter(p => p.al).sort((a, b) => (b.a7 || 0) - (a.a7 || 0)).map(p => [p, n(p.a7)]); }
+    else if (k === 'o7') { t = 'Opens 7 days'; col = 'Opens'; rows = PP.filter(p => p.o7).sort((a, b) => b.o7 - a.o7).map(p => [p, n(p.o7)]); }
+    else if (k === 'v7') { t = 'Screens 7 days'; col = 'Screens'; rows = PP.filter(p => p.v7).sort((a, b) => b.v7 - a.v7).map(p => [p, n(p.v7)]); }
+    else if (k === 'dev') { t = 'Devices'; col = 'Devices'; rows = [...PP].sort((a, b) => (b.dev || []).length - (a.dev || []).length).map(p => [p, E((p.dev || []).join(', '))]); }
+    else if (k === 'new7') { t = 'Joined 7 days'; col = 'Joined'; rows = PP.filter(p => (p.j || 0) >= wk).sort((a, b) => b.j - a.j).map(p => [p, dt(p.j)]); }
+    else if (k === 'day') { const d = days.find(x => x[0] === arg) || []; t = new Date(arg + 'T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); col = 'Last visit'; rows = of(d[4]).map(p => [p, seenT(p)]); }
+    else if (k === 'ev') { const e = (A.ev7 || []).find(x => x[0] === arg) || []; t = e[1] || 'Event ' + arg; col = 'Last visit'; rows = of(e[4]).map(p => [p, seenT(p)]); }
+    const list = rows.map(([p, v]) => `<a class="anev" href="#people/p/${E(p.u)}"><span>${E(p.n)}${p.own ? ' <em class="anyou">you</em>' : ''}</span><b></b><b>${v}</b></a>`).join('');
+    const head = `<div class="anev hd"><span>${n(rows.length)} ${rows.length === 1 ? 'person' : 'people'}${k === 'dev' ? ` · ${n(A.tot && A.tot.devices)} devices` : ''}</span><b></b><b>${E(col)}</b></div>`;
+    const ev = k === 'ev' ? `<a class="btn sec" style="margin-top:14px" href="#e/${E(arg)}">Open event</a>` : '';
+    return shellP(t, '', head + (list || '<div class="mut">None</div>') + ev, 'people/an');
   }
   // The ☰ menu on My Events (Neil, 2026-12-09: "i want all of these things put into a menu icon at the top right"): owner rows and the request count
   function menu() {

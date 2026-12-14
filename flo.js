@@ -198,7 +198,7 @@ const FLO = (() => {
   async function event(id) {
     const d = await evData(id);
     const a = d.location?.address || {};
-    return { id: String(d.coreId || id), hubId: d.id || d.eventId, title: d.title, status: d.status || d.eventStatus, start: d.startDate, end: d.endDate,
+    return { id: String(d.coreId || id), hubId: d.id || d.eventId, title: d.title, status: d.status || d.eventStatus, start: d.startDate, end: d.endDate, days: +d.numberOfDays || 0,
       tz: d.timeZone || 'America/New_York', venue: d.location?.name || '', line1: a.line1 || '', city: a.city || '', state: a.state || '', zip: a.zipCode || '' };
   }
   async function divisions(id) {

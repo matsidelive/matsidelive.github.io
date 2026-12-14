@@ -41,7 +41,8 @@ function prune() {} // ended events stay: 24 h in Just ended, then Previous Even
 // ---------------- Formatting ----------------
 const fmtDate = (iso, tz, o = { weekday: 'short', month: 'short', day: 'numeric' }) => { try { return new Date(iso).toLocaleDateString('en-US', o); } catch (e) { return ''; } }; // phone's own clock, like fmtTime
 // a multi-day event shows its days, "Sat–Sun, Dec 12–13" (National Duals 2026-12-13: the header said Sat, Dec 12 on day two); one day as before
-const fmtSpan = (a, b, tz) => { const d0 = new Date(a), d1 = b ? new Date(new Date(b).getTime() - 60000) : d0; if (isNaN(d0) || isNaN(d1) || d1.toDateString() === d0.toDateString() || d1 < d0) return fmtDate(a, tz);
+// Flo's own day count wins over its end time (NDI: numberOfDays 2, endDate moved to Monday night during the final)
+const fmtSpan = (a, b, tz, days) => { const d0 = new Date(a), d1 = days > 0 ? new Date(d0.getTime() + (days - 1) * 864e5) : b ? new Date(new Date(b).getTime() - 60000) : d0; if (isNaN(d0) || isNaN(d1) || d1.toDateString() === d0.toDateString() || d1 < d0) return fmtDate(a, tz);
   const W = d => d.toLocaleDateString('en-US', { weekday: 'short' }), M = d => d.toLocaleDateString('en-US', { month: 'short' });
   return M(d0) === M(d1) ? `${W(d0)}–${W(d1)}, ${M(d0)} ${d0.getDate()}–${d1.getDate()}` : `${fmtDate(a, tz)} – ${fmtDate(d1.toISOString(), tz)}`; };
 const fmtTime = iso => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }; // always the phone's own clock: Flo's event time zone is sometimes wrong (Greenville SC listed as Central)
@@ -357,7 +358,7 @@ async function loadEvent(id, force) {
     await Promise.all([refreshSched(m), refreshScores(m)]);
     await pace(4); step('done'); await pace(4); // all four ticked, held a moment before the screen
     m.loaded = true; m.loadedAt = Date.now(); m.err = '';
-    if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
+    if (Store.ev(id)) Store.saveEv(id, { title: info.title, start: info.start, end: info.end, days: info.days, venue: info.venue, city: info.city, state: info.state, tz: info.tz });
   } catch (e) { m.err = READ_FAIL(); }
   return m;
 }
@@ -594,7 +595,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     const fm = body.match(/<div class="fchips one">[\s\S]*?<\/div>/); if (fm) { body = body.replace(fm[0], ''); var fstrip = fm[0].replace('class="fchips one"', 'class="fchips one fstrip"'); }
   }
   if (inf) {
-    const when = inf.start ? fmtSpan(inf.start, inf.end, inf.tz) : '';
+    const when = inf.start ? fmtSpan(inf.start, inf.end, inf.tz, inf.days) : '';
     const where = [inf.venue, inf.city && inf.state ? `${inf.city}, ${inf.state}` : inf.city].filter(Boolean)[0] || '';
     // the venue opens Google Maps (Neil, 2026-12-11: "does clicking on the location in the title open google maps?" → "yes")
     const whereI = where ? `<a class="evmap" href="${E(gmap(inf))}" target="_blank" rel="noopener">${E(where)}</a>` : '';
@@ -847,7 +848,7 @@ function home() {
   // Every event card is the same compact size: one line each for name, date and place, and who is followed (Neil, 2026-12-07)
   const card = (e, live) => `<div class="${live ? 'nb' : 'card'} evc"><button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>
     <a href="#e/${e.id}/auto"><div class="t">${live ? '<span class="pill live">● Live</span> ' : ''}${E(e.title || 'Event ' + e.id)}</div>
-    <div class="mut">${E(fmtSpan(e.start, e.end, e.tz))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
+    <div class="mut">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
   if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;

@@ -2345,17 +2345,23 @@ async function wlAsk(o) { // the Mac's answer, or null after 12 s
   return null;
 }
 async function wlSearch(q) {
-  const t = Date.now(); WL = { ...WL, q, res: null, busy: true, err: '', t }; draw(wlScreen());
+  const t = Date.now(); WL = { ...WL, q, res: WL.res, busy: !WL.res, err: '', t }; wlShow();
   const r = await wlAsk({ q }); if (WL.t !== t) return;
   WL.busy = false; if (r) WL.res = r.r || []; else WL.err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.';
-  if (route()[0] === 'wl' && !route()[1]) draw(wlScreen());
+  wlShow();
 }
-function wlScreen() {
+function wlShow() { if (route()[0] !== 'wl' || route()[1]) return; const el = document.getElementById('wlres'); if (el) { el.innerHTML = wlList(); fadeCut(); } else draw(wlScreen()); }
+let wlTimer = 0; // search as you type (Neil's 2026-12-14 screenshot: a name typed, nothing searched until Search was pressed)
+function wlTyped(v) { clearTimeout(wlTimer); const q = v.trim(); if (q.length < 3 || q === WL.q) return; wlTimer = setTimeout(() => wlSearch(q), 450); }
+function wlList() {
   let list = '';
   if (WL.busy) list = `<div class="load">Searching…</div>`;
   else if (WL.err) list = `<div class="err">${E(WL.err)}</div>`;
   else if (WL.res) list = `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('') + (WL.res.length ? '' : `<div class="mut" style="margin-top:8px">No wrestler found.</div>`);
-  const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off"></form>${list}`;
+  return list;
+}
+function wlScreen() {
+  const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off"></form><div id="wlres">${wlList()}</div>`;
   return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
 async function wlPageLoad(k) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); }
@@ -2636,7 +2642,7 @@ document.addEventListener('submit', e => {
   e.preventDefault(); const act = e.target.dataset.act;
   if (act === 'gate') { document.activeElement.blur(); return gateGo(); }
   if (act === 'zip') return zipGo();
-  if (act === 'wls') { const q = (document.getElementById('wlq').value || '').trim(); document.activeElement.blur(); if (q) { wlSearch(q); LOG('searched', { detail: 'Wrestler ' + q }); } return; }
+  if (act === 'wls') { const q = (document.getElementById('wlq').value || '').trim(); document.activeElement.blur(); clearTimeout(wlTimer); if (q) { wlSearch(q); LOG('searched', { detail: 'Wrestler ' + q }); } return; }
   if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) { doSearch(q); LOG('searched', { detail: q }); } document.activeElement.blur(); }
   if (act === 'pendw') {
     const r = route(), id = r[1], f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');
@@ -2648,6 +2654,7 @@ document.addEventListener('submit', e => {
   if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'wlq') return wlTyped(e.target.value);
   if (e.target.id === 'tq') { // filter the team list in place, so the keyboard stays open
     const r = route(), m = model(r[1]), q = e.target.value.trim().toLowerCase(); m.ui.tq = e.target.value; let n = 0;
     document.querySelectorAll('.teams:not(.mine) [data-act=pickteam]').forEach(b => { const on = !q || b.dataset.k.includes(q); b.hidden = !on; n += on; });

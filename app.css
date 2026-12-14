@@ -960,3 +960,8 @@ body.rp #app>.body{padding-bottom:90px}
 
 /* iPad and computer screens (2026-12-14): the app stays a 560 px column in the middle; the ☰ menu and the bracket expand button sit at the column's edge, not the window's */
 @media (min-width:600px){.mdrop{right:calc((100vw - 560px) / 2 + 14px)}.brfsb.brfl{right:calc((100vw - 560px) / 2 + 14px)}}
+
+/* Already approved | New to MatSide, and device requests on Neil's side (2026-12-14) */
+.accsw{margin:10px 0 4px}.accsw button{font-size:13px;padding:9px 6px}
+.accdv{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#93c5fd;border:1px solid #1e3a8a;background:var(--nb);border-radius:6px;padding:3px 8px;margin-bottom:12px}
+.acckv b .accok2{color:#93c5fd;text-decoration:none}.acckv b .accwarn{color:#fb923c}

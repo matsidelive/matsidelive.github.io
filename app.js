@@ -680,6 +680,7 @@ function render(isSoft) {
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
+  if (r[0] === 'wl') return draw(r[1] ? wlPage(r[1]) : wlScreen());
   if (r[0] === 'notif') return draw(NOTIFY.screen());
   if (r[0] === 'sent' && r[1]) { INBOX.done(r[1]); location.replace('#' + (Store.get().events[r[1]] ? `e/${r[1]}/auto` : `add/${r[1]}`)); return; } // a sent event (Neil, 2026-12-09)
   if (r[0] === 'alerts') { // opening Alerts marks every alert read (Neil, 2026-12-11: "Unread notifications should be marked as read once the notification screen is opened"); this visit still lists them under New
@@ -873,7 +874,7 @@ function home() {
   if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('');
   if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
-  body += `<a class="btn" href="#add">Add an event</a>`;
+  body += `<a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" style="margin-top:10px" onclick="WL.from='home'">Wrestler lookup</a>`;
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });
@@ -2326,6 +2327,75 @@ function profilePage(id, m, rest) {
   return shell({ ev: m.info.title, title: p.name, label: 'Profile', back: ['back', 'Back'], tabs: true, id, active: 'brackets', body: `<div class="pf">${b}</div>` });
 }
 
+// Wrestler lookup: any wrestler in the wrestler index, no event needed (Neil, 2026-12-14: "Can we also create a wrestler look up? That won't
+// require loading an event and can just leverage the wrestler index"). The index stays on the Mac (matside_lookup.py): the phone writes
+// /wl/<uid> {q} or {id} and the Mac answers in /wlr/<uid> within about a second. Pages are kept for this visit.
+let WL = { q: '', res: null, busy: false, err: '', t: 0, pg: {}, open: {}, from: '' };
+async function wlAsk(o) { // the Mac's answer, or null after 12 s
+  const me = typeof ACC !== 'undefined' && ACC.me && ACC.me(); if (!me) return null;
+  try {
+    const w = await ACC.write('PUT', `/wl/${me.uid}`, { ...o, at: { '.sv': 'timestamp' } });
+    const at = w && typeof w.at === 'number' ? w.at : await ACC.write('GET', `/wl/${me.uid}/at`);
+    for (const t0 = Date.now(); Date.now() - t0 < 12e3;) {
+      await new Promise(r => setTimeout(r, 400));
+      const r = await ACC.write('GET', `/wlr/${me.uid}`).catch(() => null);
+      if (r && r.at === at) return r;
+    }
+  } catch (e) {}
+  return null;
+}
+async function wlSearch(q) {
+  const t = Date.now(); WL = { ...WL, q, res: null, busy: true, err: '', t }; draw(wlScreen());
+  const r = await wlAsk({ q }); if (WL.t !== t) return;
+  WL.busy = false; if (r) WL.res = r.r || []; else WL.err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.';
+  if (route()[0] === 'wl' && !route()[1]) draw(wlScreen());
+}
+function wlScreen() {
+  let list = '';
+  if (WL.busy) list = `<div class="load">Searching…</div>`;
+  else if (WL.err) list = `<div class="err">${E(WL.err)}</div>`;
+  else if (WL.res) list = `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('') + (WL.res.length ? '' : `<div class="mut" style="margin-top:8px">No wrestler found.</div>`);
+  const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name, add a team to narrow" value="${E(WL.q)}" autocomplete="off"></form>${list}`;
+  return shell({ title: 'Wrestler lookup', meta: 'Find a wrestler', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
+}
+async function wlPageLoad(k) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); }
+function wlPage(k) {
+  const v = WL.pg[k];
+  if (v === undefined) { WL.pg[k] = undefined; wlPageLoad(k); }
+  const back = ['wl', 'Lookup'];
+  if (!v) return shell({ title: 'Wrestler lookup', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
+  const st = Store.get(), fk = key(v.n, v.t), on = (st.fw || []).some(x => (v.pid && x.pid === v.pid) || x.key === fk);
+  const fl = v.pid ? `https://www.flowrestling.org/people/${v.pid}` : '', rwl = v.rw ? `https://www.rankwrestlers.com/wrestler/${v.rw}` : '';
+  const C = v.career || [], add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0), cur = seaOf(new Date().toISOString().slice(0, 10)), sea = C.filter(x => x[0] === cur);
+  const W = add(C, 2), L = add(C, 3);
+  const g = v.rank?.gr ? GRD[v.rank.gr] || v.rank.gr : v.gr ? GRD[v.gr] || v.gr : '';
+  let b = `<div class="pfid"><div class="l1">${[E(schoolName(v.t)), g && E(g), v.y && `Class of ${v.y}`].filter(Boolean).join(' · ')}</div>${v.h ? `<div class="l2">${E(v.h)}</div>` : ''}
+    <div class="src">${fl ? `<a href="${fl}" target="_blank" rel="noopener">FLO PROFILE</a>` : '<span class="no">FLO PROFILE</span>'}${rwl ? `<a href="${rwl}" target="_blank" rel="noopener">RANKWRESTLERS</a>` : ''}</div>
+    <div class="pfb"><button class="${on ? 'on' : ''}" data-act="wlfol" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button></div></div>`;
+  const tl = [];
+  if (v.rec) tl.push(`<a href="#" data-act="pfgo" data-v="wl-s-${cur}"><b>${E(v.rec.replace('-', '–'))}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · ') || 'This season')}</small></a>`);
+  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="wl-sea"><b>${W}–${L}</b><span>Career</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
+  if (v.rank?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(v.rank.r)}</b><span>NC ${E(String(v.rank.wt || ''))}</span><small>RankWrestlers</small></a>`);
+  if (v.rank?.rec && !v.rec) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(v.rank.rec.replace('-', '–'))}</b><span>This season</span><small>HS</small></a>`);
+  if (tl.length) b += `<div class="pfsec"><b>Record</b></div><div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
+  if (C.length) b += `<div class="pfsec pfa" id="wl-sea"><b>Season by season</b></div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="wl-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
+  // every bout in the index, by season, then event (newest first); an event's bouts open with a tap, the latest two open to start
+  const evs = new Map(); for (const r of v.b || []) { const ek = r[0] + '|' + r[1]; if (!evs.has(ek)) evs.set(ek, { d: r[0], n: (v.ev[r[1]] || [r[1]])[0], r: [] }); evs.get(ek).r.push(r); }
+  const list = [...evs.entries()], op = WL.open[k] || (WL.open[k] = Object.fromEntries(list.slice(0, 2).map(([ek]) => [ek, true])));
+  if (list.length) {
+    b += `<div class="pfsec"><b>Bouts</b><span>${v.nb} in the index${v.nb > (v.b || []).length ? `, latest ${(v.b || []).length}` : ''}</span></div>`;
+    const groups = new Map(); for (const x of list) { const s0 = seaOf(x[1].d); if (!groups.has(s0)) groups.set(s0, []); groups.get(s0).push(x); }
+    for (const [s0, L0] of groups) { const n0 = L0.reduce((t, x) => t + x[1].r.length, 0), w0 = L0.reduce((t, x) => t + x[1].r.filter(r => r[7] === 'W').length, 0), l0 = L0.reduce((t, x) => t + x[1].r.filter(r => r[7] === 'L').length, 0);
+      b += `<div class="pfsea pfa" id="wl-s-${E(s0)}">${E(s0)}<span>${L0.length} event${L0.length > 1 ? 's' : ''} · ${w0}–${l0}</span></div>`;
+      for (const [ek, e] of L0) { const o = !!op[ek], dt = e.d ? new Date(e.d + 'T12:00:00') : null, w = e.r.filter(r => r[7] === 'W').length, l = e.r.filter(r => r[7] === 'L').length, wt = e.r[0][2];
+        b += `<div class="pfe"><button data-act="wlev" data-v="${E(ek)}" class="eh"><span class="d">${dt ? dt.toLocaleDateString('en-US', { month: 'short' }) : ''}<b>${dt ? dt.getDate() : ''}</b></span><span class="n">${E(e.n)}${wt ? `<small>${E(wt)}${e.r[0][10] ? ' · ' + E(e.r[0][10]) : ''}</small>` : ''}</span><span class="x"><span class="prc">${w}–${l}</span></span><span class="ch">${o ? '▾' : '›'}</span></button>`;
+        if (o) b += e.r.map(r => `<div class="pfr ${r[7] === 'W' ? 'w' : 'l'}"><i>${r[7] || '–'}</i><span class="o">${r[4] && !/^(forfeit|bye)$/i.test(r[5]) ? `<a href="#wl/${encodeURIComponent(r[4])}">${E(r[5])}</a>` : E(r[5] || 'Forfeit')}<small>${E(String(r[6] || '').toUpperCase())}</small>${r[3] ? `<em>${E(r[3])}</em>` : ''}</span><span class="h">${E([WTX[r[8]] || r[8], r[9]].filter(Boolean).join(' '))}</span></div>`).join('');
+        b += '</div>'; } }
+  }
+  if (!C.length && !list.length && !v.rank) b += `<div class="mut" style="text-align:center;margin-top:18px">No history found yet</div>`;
+  return shell({ title: v.n, label: 'Wrestler', back, body: `<div class="pf">${b}</div>` });
+}
+
 // 17 · Team
 function teamPage(id, m, rest) {
   const t = rest[0], on = followsT(id, t);
@@ -2361,7 +2431,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', 'To someone on MatSideLIVE', '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', 'To someone on MatSideLIVE', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', 'Any wrestler in the index', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
 // ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
@@ -2467,6 +2537,11 @@ document.addEventListener('click', async e => {
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '', mode: '', t: 0, zipOn: false }; return draw(addScreen());
     case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
     case 'zipgo': return zipGo();
+    case 'wlev': { const k = route()[1], o = WL.open[k] || (WL.open[k] = {}); o[v] = !o[v]; const y = scY(); draw(wlPage(k)); scTo(y); return; }
+    case 'wlfol': { const p = WL.pg[v]; if (!p) return; const st = Store.get(), fk = key(p.n, p.t); st.fw = st.fw || [];
+      const i = st.fw.findIndex(x => (p.pid && x.pid === p.pid) || x.key === fk);
+      if (i >= 0) { st.fw.splice(i, 1); LOG('unfollowed wrestler', { detail: p.n }); } else { st.fw.push({ key: fk, name: p.n, team: p.t, ...(p.pid ? { pid: p.pid } : {}) }); LOG('followed wrestler', { detail: `${p.n} (lookup)` }); }
+      Store.set(st); const y = scY(); draw(wlPage(v)); scTo(y); return; }
     case 'localev': SR.zipOn = !SR.zipOn; SR.err = ''; draw(addScreen()); if (SR.zipOn) setTimeout(() => { const z = document.getElementById('zip'); if (z && !z.value) z.focus(); }, 50); return;
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
@@ -2547,7 +2622,7 @@ document.addEventListener('click', async e => {
       // placed from the ☰ button's real spot on this phone, so it never runs into the top of the screen (Neil, 2026-12-09), with the ☰ drawn above the dimming
       const r = a.getBoundingClientRect(), dr = sheetOpen.querySelector('.mdrop'); dr.style.top = Math.round(r.bottom + 8) + 'px'; dr.style.right = Math.round(innerWidth - r.right) + 'px';
       const k = a.cloneNode(true); k.className = 'hs hmenu mkey' + (a.classList.contains('bmn') ? ' mkb' : ''); { const sv = a.querySelector('svg')?.getBoundingClientRect(), ks = k.querySelector('svg'); if (sv && ks) { ks.style.width = sv.width + 'px'; ks.style.height = sv.height + 'px'; } if (a.closest('.hmb')) k.classList.add('mkh'); } k.dataset.act = 'closesheet'; k.querySelector('.mdot')?.remove(); Object.assign(k.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px' }); sheetOpen.appendChild(k); } return; // drops down under the ☰, no swipe sheet
-    case 'mgo': closeSheet(); location.hash = a.dataset.h; return;
+    case 'mgo': closeSheet(); if (a.dataset.h === 'wl' && !route()[0].startsWith('wl')) WL.from = location.hash.slice(1) || 'home'; location.hash = a.dataset.h; return; // the lookup's back returns to where it was opened (an event, or My Events)
     case 'mqa': closeSheet(); return ACC.quickAdd();
     case 'sendlink': { const d = { url: APP_URL }; // the link only, no text (Neil, 2026-12-09)
       if (navigator.share) { try { await navigator.share(d); LOG('sent app link'); } catch (err) {} return; }
@@ -2561,6 +2636,7 @@ document.addEventListener('submit', e => {
   e.preventDefault(); const act = e.target.dataset.act;
   if (act === 'gate') { document.activeElement.blur(); return gateGo(); }
   if (act === 'zip') return zipGo();
+  if (act === 'wls') { const q = (document.getElementById('wlq').value || '').trim(); document.activeElement.blur(); if (q) { wlSearch(q); LOG('searched', { detail: 'Wrestler ' + q }); } return; }
   if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) { doSearch(q); LOG('searched', { detail: q }); } document.activeElement.blur(); }
   if (act === 'pendw') {
     const r = route(), id = r[1], f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');

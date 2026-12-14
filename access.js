@@ -28,6 +28,12 @@ const ACC = (() => {
   const android = /Android/i.test(ua);
   const phone = iphone || (android && /Mobile/.test(ua)); // Android tablets leave "Mobile" out
   const os = iphone ? 'ios' : android ? 'android' : 'other';
+  // iPads and computers: only Neil's own for now (Neil, 2026-12-14: "can we make it so its only available to me for now?"). A browser tab on one
+  // shows "for phones" unless the private link (?desk=1, kept on that browser; ?desk=0 clears it) was opened there; an installed MatSide on any
+  // device goes on to the request, which still needs Neil's Approve.
+  const ipad = iPadOS && !iphone || /iPad/.test(ua);
+  const desk = (() => { try { const q = new URLSearchParams(location.search).get('desk'); if (q === '1') localStorage.setItem('msl_desk', '1'); if (q === '0') localStorage.removeItem('msl_desk'); return localStorage.getItem('msl_desk') === '1'; } catch (e) { return false; } })();
+  const dk = /Edg\//.test(ua) ? 'Edge' : (/CriOS|Chrome\//.test(ua) && !/OPR\/|SamsungBrowser|YaBrowser|Vivaldi/.test(ua) && !navigator.brave) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Version\/[\d.]+.*Safari\//.test(ua) ? 'Safari' : '';
   const INAPP = [[/FBAN|FBAV|FB_IAB|FBIOS/, 'Facebook'], [/Instagram/, 'Instagram'], [/GSA\//, 'the Google app'], [/\bLine\//, 'LINE'], [/Snapchat/, 'Snapchat'], [/Twitter|TwitterAndroid/, 'X'], [/LinkedInApp/, 'LinkedIn'], [/GoogleGmail|Gmail/, 'Gmail'], [/Outlook/, 'Outlook'], [/Pinterest/, 'Pinterest'], [/musical_ly|TikTok|BytedanceWebview/, 'TikTok'], [/MicroMessenger/, 'WeChat']];
   const BROWSERS = [[/CriOS/, 'Chrome'], [/FxiOS/, 'Firefox'], [/EdgiOS|EdgA/, 'Edge'], [/OPiOS|OPT\/|OPR\//, 'Opera'], [/DuckDuckGo|Ddg\//, 'DuckDuckGo'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox/, 'Firefox'], [/YaBrowser/, 'Yandex'], [/UCBrowser/, 'UC Browser'], [/MiuiBrowser/, 'Mi Browser'], [/Vivaldi/, 'Vivaldi']];
   const browser = (() => {
@@ -107,15 +113,15 @@ const ACC = (() => {
 
   // Android Chrome: our own Install button (Chrome hands the page its install prompt once it has a manifest and a service worker)
   let installEv = null;
-  window.addEventListener('beforeinstallprompt', e => { if (!on) return; e.preventDefault(); installEv = e; if (on && S.st === 'browser') rerender(); });
+  window.addEventListener('beforeinstallprompt', e => { if (!on) return; e.preventDefault(); installEv = e; if (on && (S.st === 'browser' || S.st === 'deskadd')) rerender(); });
   window.addEventListener('appinstalled', () => { installEv = null; if (on) rerender(); });
 
   function init(fn) {
     rerender = fn;
     if (!on) return;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-    if (!phone) { S.st = 'pc'; return; }
-    if (!standalone()) { S.st = 'browser'; return; }
+    if (!phone && !standalone() && !desk) { S.st = 'pc'; return; }
+    if (!standalone()) { S.st = phone ? 'browser' : 'deskadd'; return; }
     load();
   }
 
@@ -131,6 +137,16 @@ const ACC = (() => {
     if (st === 'check' && ls.get('msl_in')) return '<div class="splash"><img src="img/wordmark.png" alt="MatSide Live"></div>';
     if (st === 'check') return page(`<div class="accc"><div class="spin"></div><div class="mut">Checking this phone…</div></div>`);
     if (st === 'pc') return page(`<div class="accc"><div class="acct">MatSide Live is for phones</div><div class="mut">Open matsidelive.github.io on your iPhone or Android phone.</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">Scan with your phone's camera.</div></div>`); // A4
+    if (st === 'deskadd') { // Neil's iPad or computer, through the private link
+      const done = (where) => `<div class="card accbox">${where}</div>`;
+      if (ipad) return dk === 'Safari'
+        ? page(`<div class="accc"><div class="acct">Add MatSide to your Home Screen</div><div class="mut accp">From <b>Safari</b></div>${done('<b>Share › Add to Home Screen</b><span>Leave “Open as Web App” on</span><span>Then open MatSide from your Home Screen</span>')}</div>`)
+        : page(`<div class="accc"><div class="acct">Open this in Safari</div><div class="mut accp">MatSide can only be added from Safari.</div>${copyBtn(true)}<div id="accmsg" class="accn"></div></div>`);
+      if (android) return page(`<div class="accc"><div class="acct">Install MatSide</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSide</button>` : ''}${done('<b>Pick Install, not Create shortcut</b><span>Then open MatSide from your Home Screen</span>')}</div>`);
+      if (dk === 'Safari') return page(`<div class="accc"><div class="acct">Add MatSide to your Dock</div><div class="mut accp">From <b>Safari</b></div>${done('<b>File › Add to Dock</b><span>Then open MatSide from the Dock</span>')}</div>`);
+      if (dk === 'Chrome' || dk === 'Edge') return page(`<div class="accc"><div class="acct">Install MatSide</div><div class="mut accp">From <b>${dk}</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSide</button>` : ''}${done(installEv ? '<span>Then open MatSide from its own icon</span>' : '<b>Install icon at the right of the address bar</b><span>Then open MatSide from its own icon</span>')}</div>`);
+      return page(`<div class="accc"><div class="acct">Open this in Safari, Chrome or Edge</div><div class="mut accp">MatSide can't be installed from ${E(dk || 'this browser')}.</div>${copyBtn(true)}<div id="accmsg" class="accn"></div></div>`);
+    }
     if (st === 'browser') {
       const app = os === 'android' ? 'Chrome' : 'Safari';
       if (!browser.ok) { // A3: any other browser or app
@@ -176,8 +192,9 @@ const ACC = (() => {
     e.preventDefault(); e.stopPropagation();
     const k = a.dataset.acc;
     if (k === 'copy') {
-      let ok = false; try { await navigator.clipboard.writeText(SITE); ok = true; } catch (x) {}
-      const m = document.getElementById('accmsg'); if (m) m.textContent = ok ? 'Copied: ' + SITE : SITE;
+      const u = S.st === 'deskadd' ? SITE + '?desk=1' : SITE; // the private link travels with it to the other browser
+      let ok = false; try { await navigator.clipboard.writeText(u); ok = true; } catch (x) {}
+      const m = document.getElementById('accmsg'); if (m) m.textContent = ok ? 'Copied: ' + u : u;
       if (a.classList.contains('btn')) { a.textContent = ok ? 'Copied ✓' : 'Copy link'; }
     }
     if (k === 'install' && installEv) { installEv.prompt(); installEv.userChoice.finally(() => { installEv = null; rerender(); }); }

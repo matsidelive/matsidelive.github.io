@@ -2568,6 +2568,15 @@ window.addEventListener('resize', () => fitSets());
   document.addEventListener('touchcancel', () => { if (x0 != null && lock === 'x') set(0, 180); x0 = null; }, { passive: true });
 })();
 
+// Left and right arrow keys move between event tabs on a computer, in place of the swipe (2026-12-14)
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || sheetOpen || document.documentElement.classList.contains('brfull')) return;
+  if (e.target.closest?.('input,textarea,select,[contenteditable],.brsc')) return;
+  const r = route(), i = TABS.findIndex(t => t[0] === r[2]), j = i + (e.key === 'ArrowRight' ? 1 : -1);
+  if (r[0] !== 'e' || r.length !== 3 || i < 0 || j < 0 || j >= TABS.length) return;
+  e.preventDefault(); location.hash = `#e/${encodeURIComponent(r[1])}/${TABS[j][0]}`;
+});
+
 // Newest version without closing the app (Carl's phone at Tri County MS, 2026-12-11, still ran a version from before 4:50 at 6:03: a Home Screen app
 // left open keeps the files it started with). Checks the published index on return to the app and every 3 min; a newer version reloads at once on
 // return, or while open after 20 s with no touch. The page, filters and follows survive a reload.

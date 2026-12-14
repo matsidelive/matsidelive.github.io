@@ -957,3 +957,6 @@ body.rp #app>.body{padding-bottom:90px}
 
 /* live bout avatar (2026-12-13) */
 .lvb .lvav{margin:8px 0 2px;height:150px;display:flex;justify-content:center;align-items:flex-end;border:1px solid var(--line,#1f2a44);border-radius:12px;background:radial-gradient(ellipse at 50% 92%,#1a2d4f 0,#0d1526 62%);overflow:hidden}.lvb .lvav img{height:146px;display:block}.lvb .lvav img.fl{transform:scaleX(-1)}
+
+/* iPad and computer screens (2026-12-14): the app stays a 560 px column in the middle; the ☰ menu and the bracket expand button sit at the column's edge, not the window's */
+@media (min-width:600px){.mdrop{right:calc((100vw - 560px) / 2 + 14px)}.brfsb.brfl{right:calc((100vw - 560px) / 2 + 14px)}}

@@ -769,10 +769,10 @@ function alertsScreen() {
   const S = ALSEEN || new Set(), L = ALERTS.list, nw = L.filter(r => S.has(r.id)), old = L.filter(r => !S.has(r.id));
   const it = r => { const [lab, c] = alertTag(r), ev = alertEv(r); return `<button class="ai${S.has(r.id) ? '' : ' seen'}" data-act="alertgo" data-id="${E(r.id)}" data-v="${E(r.url)}"><span class="ic ${c}">${lab}</span><span class="tx"><b>${E(r.body).replace(/\n/g, '<br>')}</b><small>${E(ev)}${ev ? ' · ' : ''}${E(alertWhen(r.at))}</small></span><i class="ud"></i></button>`; };
   let body = '';
-  if (!L.length) body = `<div class="card"><b>No alerts yet</b><div class="mut" style="margin-top:6px">Alerts for the wrestlers and teams you follow show up here, and stay for 7 days.</div></div>`;
+  if (!L.length) body = `<div class="card"><b>No alerts yet</b></div>`;
   // one list, newest first, unread marked with the dot (Neil, 2026-12-11: "the most current notifications need to be at top"; an older unread alert sat above the newer one)
   if (L.length) body += `<div class="al">${[...L].sort((a, b) => b.at - a.at).map(it).join('')}</div>`;
-  body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a><div class="mut" style="margin:12px 2px">Tap an alert to open its wrestler, bracket or team. Alerts you clear on your phone show as read here too.</div>`;
+  body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a>`;
   return `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' new' : ''}</span></header><main class="body acc">${body}</main>`;
 }
 function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (r === 'alerts' || r === 'home') render(); }); }
@@ -1611,8 +1611,8 @@ function nowTab(id, m) {
   const card = (mat, x, i, showMat) => { const b = boutForActivity(m, x); return b ? bcard(id, m, b, P) : `<div class="mat">${row(mat, x, i, showMat)}</div>`; };
   let body = fb;
   if (!mats.length) {
-    body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b><div class="mut" style="margin-top:4px">Final results are on the Event tab.</div></div>`
-      : `<div class="card"><b>No bouts on the mats yet.</b><div class="mut" style="margin-top:4px">The lineup appears here as soon as the event puts bouts on mats in FloWrestling. Checking every 20 s.</div></div>`;
+    body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b></div>`
+      : `<div class="card"><b>No bouts on the mats yet.</b></div>`; // no explaining lines (no-filler rule, 2026-12-13)
   } else {
     // Every mat of the event always has a card (Neil, 2026-12-08). With a filter, mats with a matching bout move to the top and their
     // collapsed card is the next matching bout; the rest stay, greyed, still showing what's on them now.
@@ -1770,7 +1770,7 @@ function boutsTab(id, m) {
   fetchColors(m, done.slice(0, capD)); // finished bouts on screen without a color yet (replay too, so it looks like a real event; Neil, 2026-12-08: "formatting should match mats page")
   let body = fb;
   if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
-  else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b><div class="mut" style="margin-top:4px">Bouts appear here as soon as FloWrestling publishes the brackets.</div></div>`;
+  else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b></div>`;
   else {
     if (!evOver(m)) body += `<div class="bsh"><b>Coming up</b><span>${cards.length} bout${cards.length === 1 ? '' : 's'} · soonest first</span></div>`
       + (cards.length ? `<div class="blist">${cards.slice(0, capU).map(c => c.h).join('')}${cards.length > capU ? `<button class="bmore" data-act="bmore" data-v="bUpAll">Show all ${cards.length} ›</button>` : ''}</div>` : `<div class="card mut">Nothing still to wrestle${nf ? ' for this filter' : ''}.</div>`);
@@ -1985,7 +1985,7 @@ function scoresTab(id, m) {
   const cur = g.find(x => x.id === u.scoreGroup);
   const seg = g.length > 1 ? `<div class="seg">${g.map(x => `<button class="${x.id === u.scoreGroup ? 'on' : ''}" data-act="scoregroup" data-v="${E(x.id)}">${E(x.title)}</button>`).join('')}</div>` : '';
   const rows = cur.items.map(t => `<tr class="tap${followsT(id, t.teamName) ? ' me' : ''}" data-href="#e/${id}/t/${encodeURIComponent(t.teamName)}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)} <span class="mut">${E(teamCode(m, t.teamName))}</span></td><td class="p">${E(t.score)}</td></tr>`).join('');
-  return shell({ ev: m.info.title, title: 'Scores', meta: REPLAY ? 'Replay: these are the final team scores' : `Team scores from FloWrestling · ${E(cur.title)}`, tabs: true, id, active: 'scores', body: filterBar(id, m, 'scores') + seg + `<table>${rows}</table><div class="mut" style="margin-top:10px">Tap a team for its wrestlers.</div>` });
+  return shell({ ev: m.info.title, title: 'Scores', meta: REPLAY ? 'Replay: these are the final team scores' : E(cur.title), tabs: true, id, active: 'scores', body: filterBar(id, m, 'scores') + seg + `<table>${rows}</table><div class="mut" style="margin-top:10px">Tap a team for its wrestlers.</div>` });
 }
 
 // 15 · Matchup
@@ -2314,7 +2314,6 @@ const INBOX = { list: [], dir: {}, at: 0,
     return `<div class="anew sndb"><a href="#sent/${E(x.ev)}"><span class="sndt">${E(who)} sent you ${E(x.t || 'an event')}${has ? '<small>It\'s in My Events</small>' : ''}</span><span class="g">${has ? 'Open' : 'Add'} ›</span></a><button class="sndx" data-act="inbx" data-v="${E(x.ev)}" aria-label="Dismiss">×</button></div>`; }).join(''); } };
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
-    <div class="mut">Have them scan this with their phone camera, or send them the link. They add MatSide to their Home Screen and send a request, and Neil approves it.</div>
     <div class="qrc"><img src="img/qr-app.png" alt="QR code for ${APP_URL}"></div>
     <input class="inp" style="font-size:13px;text-align:center" readonly value="${APP_URL}" id="shareurl">
     <button class="btn" data-act="sendlink">Send link…</button><button class="btn sec" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;

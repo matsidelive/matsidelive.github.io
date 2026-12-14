@@ -1,6 +1,6 @@
 {
-  "name": "MatSide Live",
-  "short_name": "MatSide",
+  "name": "MatSideLIVE",
+  "short_name": "MatSideLIVE",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0b1120",

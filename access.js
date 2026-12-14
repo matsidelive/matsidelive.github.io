@@ -7,7 +7,7 @@
 'use strict';
 const ACC = (() => {
   const ACCESS_ON = true; // switch on only after Neil turns on Anonymous sign-in and the access rules are deployed (Event Tracker/CLAUDE.md)
-  const KEY = 'AIzaSyBJMA-YWD8Z-26xBVsluAbWZ2h3bhj2RaA'; // Firebase Web API key (web app "MatSide", registered by Neil 2026-12-09); public by design, safe in the page
+  const KEY = 'AIzaSyBJMA-YWD8Z-26xBVsluAbWZ2h3bhj2RaA'; // Firebase Web API key (web app "MatSideLIVE", registered by Neil 2026-12-09); public by design, safe in the page
   const FB = 'https://mat-side-live-default-rtdb.firebaseio.com';
   const SITE = 'https://matsidelive.github.io/';
   const HOWTO = { ios: 'https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios', android: 'https://support.google.com/chrome/answer/9658361?hl=en&co=GENIE.Platform%3DAndroid' };
@@ -29,7 +29,7 @@ const ACC = (() => {
   const phone = iphone || (android && /Mobile/.test(ua)); // Android tablets leave "Mobile" out
   const os = iphone ? 'ios' : android ? 'android' : 'other';
   // iPads and computers: only Neil's own for now (Neil, 2026-12-14: "can we make it so its only available to me for now?"). A browser tab on one
-  // shows "for phones" unless the private link (?desk=1, kept on that browser; ?desk=0 clears it) was opened there; an installed MatSide on any
+  // shows "for phones" unless the private link (?desk=1, kept on that browser; ?desk=0 clears it) was opened there; an installed MatSideLIVE on any
   // device goes on to the request, which still needs Neil's Approve.
   const ipad = iPadOS && !iphone || /iPad/.test(ua);
   const desk = (() => { try { const q = new URLSearchParams(location.search).get('desk'); if (q === '1') localStorage.setItem('msl_desk', '1'); if (q === '0') localStorage.removeItem('msl_desk'); return localStorage.getItem('msl_desk') === '1'; } catch (e) { return false; } })();
@@ -128,49 +128,49 @@ const ACC = (() => {
   }
 
   // ---------- Screens ----------
-  const page = (body, url) => `<header class="top hmh acch"><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"></header><main class="body acc">${body}</main>`;
+  const page = (body, url) => `<header class="top hmh acch"><img class="logo hm" src="img/wordmark.png" alt="MatSideLIVE"></header><main class="body acc">${body}</main>`;
   const howBtn = `<a class="acchl" href="${os === 'android' ? HOWTO.android : HOWTO.ios}" target="_blank" rel="noopener">How to add a website to your Home Screen ›</a>`;
   const copyBtn = (big) => big ? `<button class="btn" data-acc="copy">Copy link</button>` : `<button class="acclk" data-acc="copy">Copy link</button>`;
   function screen() {
     if (!on || S.st === 'ready') return null;
     const st = S.st;
-    // an approved phone checks quietly behind the black MatSide splash, the same one the page starts on, so nothing with a header flashes
+    // an approved phone checks quietly behind the black MatSideLIVE splash, the same one the page starts on, so nothing with a header flashes
     // on the way to an alert's page (Neil, 2026-12-09: "still giving me a flash of the main menu before the black splash screen")
-    if (st === 'check' && ls.get('msl_in')) return '<div class="splash"><img src="img/wordmark.png" alt="MatSide Live"></div>';
+    if (st === 'check' && ls.get('msl_in')) return '<div class="splash"><img src="img/wordmark.png" alt="MatSideLIVE"></div>';
     if (st === 'check') return page(`<div class="accc"><div class="spin"></div><div class="mut">Checking this phone…</div></div>`);
-    if (st === 'pc') return page(`<div class="accc"><div class="acct">MatSide Live is for phones</div><div class="mut">Open matsidelive.github.io on your iPhone or Android phone.</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">Scan with your phone's camera.</div></div>`); // A4
+    if (st === 'pc') return page(`<div class="accc"><div class="acct">MatSideLIVE is for phones</div><div class="mut">Open matsidelive.github.io on your iPhone or Android phone.</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">Scan with your phone's camera.</div></div>`); // A4
     if (st === 'deskadd') { // Neil's iPad or computer, through the private link
       const done = (where) => `<div class="card accbox">${where}</div>`;
       if (ipad) return dk === 'Safari'
-        ? page(`<div class="accc"><div class="acct">Add MatSide to your Home Screen</div><div class="mut accp">From <b>Safari</b></div>${done('<b>Share › Add to Home Screen</b><span>Leave “Open as Web App” on</span><span>Then open MatSide from your Home Screen</span>')}</div>`)
-        : page(`<div class="accc"><div class="acct">Open this in Safari</div><div class="mut accp">MatSide can only be added from Safari.</div>${copyBtn(true)}<div id="accmsg" class="accn"></div></div>`);
-      if (android) return page(`<div class="accc"><div class="acct">Install MatSide</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSide</button>` : ''}${done('<b>Pick Install, not Create shortcut</b><span>Then open MatSide from your Home Screen</span>')}</div>`);
-      if (dk === 'Safari') return page(`<div class="accc"><div class="acct">Add MatSide to your Dock</div><div class="mut accp">From <b>Safari</b></div>${done('<b>File › Add to Dock</b><span>Then open MatSide from the Dock</span>')}</div>`);
-      if (dk === 'Chrome' || dk === 'Edge') return page(`<div class="accc"><div class="acct">Install MatSide</div><div class="mut accp">From <b>${dk}</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSide</button>` : ''}${done(installEv ? '<span>Then open MatSide from its own icon</span>' : '<b>Install icon at the right of the address bar</b><span>Then open MatSide from its own icon</span>')}</div>`);
-      return page(`<div class="accc"><div class="acct">Open this in Safari, Chrome or Edge</div><div class="mut accp">MatSide can't be installed from ${E(dk || 'this browser')}.</div>${copyBtn(true)}<div id="accmsg" class="accn"></div></div>`);
+        ? page(`<div class="accc"><div class="acct">Add MatSideLIVE to your Home Screen</div><div class="mut accp">From <b>Safari</b></div>${done('<b>Share › Add to Home Screen</b><span>Leave “Open as Web App” on</span><span>Then open MatSideLIVE from your Home Screen</span>')}</div>`)
+        : page(`<div class="accc"><div class="acct">Open this in Safari</div><div class="mut accp">MatSideLIVE can only be added from Safari.</div>${copyBtn(true)}<div id="accmsg" class="accn"></div></div>`);
+      if (android) return page(`<div class="accc"><div class="acct">Install MatSideLIVE</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSideLIVE</button>` : ''}${done('<b>Pick Install, not Create shortcut</b><span>Then open MatSideLIVE from your Home Screen</span>')}</div>`);
+      if (dk === 'Safari') return page(`<div class="accc"><div class="acct">Add MatSideLIVE to your Dock</div><div class="mut accp">From <b>Safari</b></div>${done('<b>File › Add to Dock</b><span>Then open MatSideLIVE from the Dock</span>')}</div>`);
+      if (dk === 'Chrome' || dk === 'Edge') return page(`<div class="accc"><div class="acct">Install MatSideLIVE</div><div class="mut accp">From <b>${dk}</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSideLIVE</button>` : ''}${done(installEv ? '<span>Then open MatSideLIVE from its own icon</span>' : '<b>Install icon at the right of the address bar</b><span>Then open MatSideLIVE from its own icon</span>')}</div>`);
+      return page(`<div class="accc"><div class="acct">Open this in Safari, Chrome or Edge</div><div class="mut accp">MatSideLIVE can't be installed from ${E(dk || 'this browser')}.</div>${copyBtn(true)}<div id="accmsg" class="accn"></div></div>`);
     }
     if (st === 'browser') {
       const app = os === 'android' ? 'Chrome' : 'Safari';
       if (!browser.ok) { // A3: any other browser or app
         const where = browser.name ? `You're in ${E(browser.name)}` : browser.inapp ? `You're inside another app` : `You're in another browser`;
-        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSide can only be added from ${app}. ${where}. You can keep using it for everything else.</div><a class="btn accopen" href="${os === 'android' ? 'intent://matsidelive.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmatsidelive.github.io%2F;end' : 'x-safari-https://matsidelive.github.io/'}">Open in ${app}</a><div class="mut accp">If that doesn't open ${app}:</div>${copyBtn(false)}<div class="mut accp" style="margin-top:4px">then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSide opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
+        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSideLIVE can only be added from ${app}. ${where}. You can keep using it for everything else.</div><a class="btn accopen" href="${os === 'android' ? 'intent://matsidelive.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmatsidelive.github.io%2F;end' : 'x-safari-https://matsidelive.github.io/'}">Open in ${app}</a><div class="mut accp">If that doesn't open ${app}:</div>${copyBtn(false)}<div class="mut accp" style="margin-top:4px">then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSideLIVE opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
       }
       if (os === 'android') // A2
-        return page(`<div class="accc"><div class="acct">Install MatSide</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSide</button>` : ''}<div class="card accbox"><b>Pick Install, not Create shortcut</b><span>Then open MatSide from your Home Screen</span></div>${howBtn}</div>`);
-      return page(`<div class="accc"><div class="acct">Add MatSide to your Home Screen</div><div class="accsb"><img src="img/safari-bar.jpg" alt="Safari address bar"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="M12 42V5M3 14l9-10 9 10"/></svg></div><div class="mut accp">From <b>Safari</b></div><div class="card accbox"><b>Leave “Open as Web App” on</b><span>Then open MatSide from your Home Screen</span></div>${howBtn}<div class="accn">Not in Safari? ${copyBtn(false)}</div><div id="accmsg" class="accn"></div></div>`); // A1
+        return page(`<div class="accc"><div class="acct">Install MatSideLIVE</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSideLIVE</button>` : ''}<div class="card accbox"><b>Pick Install, not Create shortcut</b><span>Then open MatSideLIVE from your Home Screen</span></div>${howBtn}</div>`);
+      return page(`<div class="accc"><div class="acct">Add MatSideLIVE to your Home Screen</div><div class="accsb"><img src="img/safari-bar.jpg" alt="Safari address bar"><svg viewBox="0 0 24 44" aria-hidden="true"><path d="M12 42V5M3 14l9-10 9 10"/></svg></div><div class="mut accp">From <b>Safari</b></div><div class="card accbox"><b>Leave “Open as Web App” on</b><span>Then open MatSideLIVE from your Home Screen</span></div>${howBtn}<div class="accn">Not in Safari? ${copyBtn(false)}</div><div id="accmsg" class="accn"></div></div>`); // A1
     }
-    if (st === 'nokey') return page(`<div class="accc"><div class="acct">MatSide access isn't switched on yet</div><div class="mut accp">Sign-in for MatSide hasn't been finished yet. Ask Neil.</div><button class="btn sec" data-acc="retry">Try again</button></div>`);
-    if (st === 'neterr') return page(`<div class="accc"><div class="acct">Can't reach MatSide</div><div class="mut accp">Check your signal, then try again.</div><button class="btn" data-acc="retry">Try again</button></div>`);
+    if (st === 'nokey') return page(`<div class="accc"><div class="acct">MatSideLIVE access isn't switched on yet</div><div class="mut accp">Sign-in for MatSideLIVE hasn't been finished yet. Ask Neil.</div><button class="btn sec" data-acc="retry">Try again</button></div>`);
+    if (st === 'neterr') return page(`<div class="accc"><div class="acct">Can't reach MatSideLIVE</div><div class="mut accp">Check your signal, then try again.</div><button class="btn" data-acc="retry">Try again</button></div>`);
     if (st === 'ask') { // B1. Two choices (Neil, 2026-12-14: "It's a already approved new device or I'm new to mat side"; board Mockups/Device access concept 2):
       // Already approved = another device for someone approved (name and mobile, matched to them by mobile on Neil's side); iPads and computers open on it.
       const r = S.req || {}, have = (S.mode || (r.dev ? 'have' : phone ? 'new' : 'have')) === 'have';
-      const sw = `<div class="seg accsw"><button class="${have ? 'on' : ''}" data-acc="mhave">Already approved</button><button class="${have ? '' : 'on'}" data-acc="mnew">New to MatSide</button></div>`;
+      const sw = `<div class="seg accsw"><button class="${have ? 'on' : ''}" data-acc="mhave">Already approved</button><button class="${have ? '' : 'on'}" data-acc="mnew">New to MatSideLIVE</button></div>`;
       if (!have && !phone) return page(`<div class="acct" style="text-align:left">Add this ${E(devName)}</div>${sw}<div class="accc"><div class="acct" style="font-size:18px;margin-top:18px">Start on your phone</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">matsidelive.github.io</div></div>`);
-      return page(`<div class="acct" style="text-align:left">${have ? `Add this ${E(devName)}` : 'Request access'}</div>${sw}<div class="mut accp" style="text-align:left">${have ? 'Each device needs its own approval.' : 'MatSide Live is invite only.'}</div>
+      return page(`<div class="acct" style="text-align:left">${have ? `Add this ${E(devName)}` : 'Request access'}</div>${sw}<div class="mut accp" style="text-align:left">${have ? 'Each device needs its own approval.' : 'MatSideLIVE is invite only.'}</div>
         <form data-acc="send" class="accf"><label>First name</label><input class="inp" id="af" autocomplete="given-name" autocapitalize="words" value="${E(r.first || '')}">
         <label>Last name</label><input class="inp" id="al" autocomplete="family-name" autocapitalize="words" value="${E(r.last || '')}">
-        <label>${have ? 'Mobile number on your MatSide LIVE account' : 'Mobile number'}</label><input class="inp" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">
-        ${have ? '' : `<label>Who referred you to MatSide Live?</label><input class="inp" id="ah" value="${E(r.how || '')}">`}</form>
+        <label>${have ? 'Mobile number on your MatSideLIVE account' : 'Mobile number'}</label><input class="inp" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">
+        ${have ? '' : `<label>Who referred you to MatSideLIVE?</label><input class="inp" id="ah" value="${E(r.how || '')}">`}</form>
         <div id="accmsg" class="accerr">${E(S.err)}</div><button class="btn" data-acc="send"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : have ? `Request this ${E(devName)}` : 'Request access'}</button>`);
     }
     if (st === 'waiting') { const r = S.req || {}; // B2
@@ -190,7 +190,7 @@ const ACC = (() => {
     S.req = { ...(S.req || {}), ...r }; S.busy = true; S.err = ''; rerender(); // keeps what was typed if the request is refused
     try { await db('PUT', `/req/${T.uid}`, { ...r, ...(have ? { dev: devName, m: r.contact.replace(/\D/g, '') } : {}), at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
     // the database takes an Already approved request only when its mobile number is an approved person's (/mob); anything else is refused (Neil, 2026-12-14: wrong number "to see if the gate worked")
-    catch (e) { S.err = have && /^(401|403)\b/.test(e.message) ? 'No approved MatSide LIVE account for that mobile number.' : 'Couldn\'t send. Check your signal and try again.'; }
+    catch (e) { S.err = have && /^(401|403)\b/.test(e.message) ? 'No approved MatSideLIVE account for that mobile number.' : 'Couldn\'t send. Check your signal and try again.'; }
     S.busy = false; rerender();
   }
   document.addEventListener('submit', e => { if (e.target.closest('[data-acc="send"]')) { e.preventDefault(); send(); } });
@@ -294,7 +294,7 @@ const ACC = (() => {
     const sms = c => { const d = String(c || '').replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 7 ? `<div class="acckv"><span>Mobile</span><b><a href="sms:${d}">${E(c)}</a></b></div>` : kv('Mobile', c || '—'); }; // tap to text (Neil, 2026-12-11)
     const open = a.s !== 'approved' && !((a.at || 0) >= (q.at || 0));
     const mw = q.dev ? matchOf(u) : null, mp = mw ? P.people[mw] : null;
-    const onMS = q.dev ? `<div class="acckv"><span>On MatSide</span><b>${mp ? `<a class="accok2" href="#people/p/${E(mw)}">✓ ${E(nm(mp))} · ${E(mp.phone || 'Phone')}</a>` : '<span class="accwarn">No match for this mobile</span>'}</b></div>` : '';
+    const onMS = q.dev ? `<div class="acckv"><span>On MatSideLIVE</span><b>${mp ? `<a class="accok2" href="#people/p/${E(mw)}">✓ ${E(nm(mp))} · ${E(mp.phone || 'Phone')}</a>` : '<span class="accwarn">No match for this mobile</span>'}</b></div>` : '';
     const facts = `${kv('Device', q.dev || phoneOf(q.ua))}${onMS}${sms(q.contact)}${q.how ? kv('Referred by', q.how) : ''}${kv('Asked', ago(q.at))}`;
     const top = open ? `<div class="accbtns" style="margin-bottom:14px"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div>`
       : a.s === 'approved' ? `<div class="card accjoined"><div class="accok sm">✓</div><div><b>${E(q.first || 'They')} ${a.at && a.at >= (q.at || 0) ? 'is approved' : 'was already approved'}</b><div class="mut">Their phone opens by itself.</div></div></div><a class="btn sec" href="#people/p/${E(u)}" style="margin-bottom:14px">Their page</a>`
@@ -332,7 +332,7 @@ const ACC = (() => {
     return `<a class="skip accpb" href="#people">People${waiting().length ? '<i class="accd"></i>' : ''}</a>`;
   }
 
-  // Usage log in MatSide (Neil, 2026-12-09: "move the usage log into Matside"): the rows that went to the Google Sheet go to /log/<uid>, read only by the owner
+  // Usage log in MatSideLIVE (Neil, 2026-12-09: "move the usage log into Matside"): the rows that went to the Google Sheet go to /log/<uid>, read only by the owner
   const me = () => (S.st === 'ready' || S.st === 'welcome') && T?.uid ? { uid: T.uid, name: nm(S.req || {}) } : null;
   let logN = 0;
   async function log(rows) {

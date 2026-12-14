@@ -11,7 +11,7 @@ function lsFree() { try {
 } catch (e) {} }
 try { let n = 0; const big = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), l = (localStorage.getItem(k) || '').length; n += l; if (l > 20000) big.push(k + ':' + l); } BOOTLOG.ls = n + ' ' + big.join(' '); } catch (e) {}
 lsFree();
-// app.js: MatSide Live screens. Reads Flo through flo.js; keeps only the phone's own picks in localStorage.
+// app.js: MatSideLIVE screens. Reads Flo through flo.js; keeps only the phone's own picks in localStorage.
 'use strict';
 const $app = document.getElementById('app');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -335,8 +335,8 @@ const etaBox = e => `<span class="eta${e.cls ? ' ' + e.cls : ''}"><b>${E(e.time)
 
 // ---------------- Loading & polling ----------------
 // Since 2026-12-08 Flo refuses event reads from phones (only its tournament search still answers), so say so plainly
-const READ_FAIL = () => FLO.SRC === 'mac' ? 'The MatSide Mac hasn’t read this event from FloWrestling yet. Try again in a minute.'
-  : 'FloWrestling isn’t sharing live event data with outside apps right now, so MatSide Live can’t open events. Tournament search still works.';
+const READ_FAIL = () => FLO.SRC === 'mac' ? 'The MatSideLIVE Mac hasn’t read this event from FloWrestling yet. Try again in a minute.'
+  : 'FloWrestling isn’t sharing live event data with outside apps right now, so MatSideLIVE can’t open events. Tournament search still works.';
 async function loadEvent(id, force) {
   const m = model(id);
   if (m.loaded && !force) return m;
@@ -575,13 +575,13 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
 let HOMECNT = [];
-function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
+function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
-  const lg = logo || ev === 'MatSide Live' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSide Live">` : `<div class="ev">${E(ev)}</div>`;
+  const lg = logo || ev === 'MatSideLIVE' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSideLIVE">` : `<div class="ev">${E(ev)}</div>`;
   // Event pages: one centered tournament header, fixed at the top of every screen (Neil, 2026-12-08: "a nicer tournament header. needs to be centered and a fixture in all screens")
   const inf = id && (M[id]?.info || preInfo);
   // One status line on every event screen (Neil, 2026-12-08: "need a consistent updater/ ticker across the line. each screen seems to be a bit different"):
@@ -601,7 +601,7 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
     const whereI = where ? `<a class="evmap" href="${E(gmap(inf))}" target="_blank" rel="noopener">${E(where)}</a>` : '';
     // Our logo sits top-left on every event screen and goes back to My events (Neil, 2026-12-08: "we need our logo incorporated across the top
     // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
-    const lgI = `<a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a>`;
+    const lgI = `<a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a>`;
     const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
     // the ☰ menu from My Events replaces the share button on every event screen; Share this event is in the menu (Neil, 2026-12-09: "the add people button should be changed to the menu button we added")
     const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
@@ -618,8 +618,8 @@ function shell({ ev = 'MatSide Live', title, label, meta = '', back, share, tabs
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
   if (logo === 'home') { const today = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
-    return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSide Live · My Events"><img src="img/wordmark.png" alt="MatSide Live"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div>${HOMECNT.length ? `<div class="hcnt">${HOMECNT.map(([k, n, l]) => `<a class="${k}" data-act="hsec" data-v="${k}"><b>${n}</b><span>${l}</span></a>`).join('<i></i>')}</div>` : ''}</div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
-  if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSide Live"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
+    return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div>${HOMECNT.length ? `<div class="hcnt">${HOMECNT.map(([k, n, l]) => `<a class="${k}" data-act="hsec" data-v="${k}"><b>${n}</b><span>${l}</span></a>`).join('<i></i>')}</div>` : ''}</div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
+  if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSideLIVE"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
@@ -736,7 +736,7 @@ function homeStarted(id) { const c = HSTART[id]; if (c && Date.now() - c.at < 30
   (FLO.evStatus ? FLO.evStatus(id) : FLO.started(id).then(v => ({ started: v, over: false }))).then(r => { const o = HSTART[id] || {}; HSTART[id] = { v: r.started, over: r.over, at: Date.now() };
     if (o.v !== r.started || o.over !== r.over) soft(); }).catch(() => {}); }
 setInterval(() => { if (route()[0] === 'home' && Object.keys(HSTART).length) home(); }, 30000); // keeps asking while My Events is open; home() only fires the checks
-// icon badge: count of MatSide alerts still in Notification Center, re-checked when the app opens or comes back (catches alerts cleared while it was closed)
+// icon badge: count of MatSideLIVE alerts still in Notification Center, re-checked when the app opens or comes back (catches alerts cleared while it was closed)
 function syncBadge() { if (!navigator.serviceWorker || !('setAppBadge' in navigator)) return; navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications ? r.getNotifications() : null).then(l => { if (!l) return; l.length ? navigator.setAppBadge(l.length) : navigator.clearAppBadge(); }).catch(() => {}); }
 syncBadge(); document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBadge(); });
 // ---------- Alerts list (Neil, 2026-12-09): every alert the phone got, newest first; unread = still in Notification Center ----------
@@ -768,7 +768,7 @@ const ALERTS = (() => {
 const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], place: ['PLACE', 'rs'], brackets: ['BRKT', 'br'], team: ['TEAM', 'br'], start: ['START', 'br'], entered: ['ENTRY', 'br'], sent: ['SENT', 'br'], request: ['ACCESS', 'br'] };
 function alertTag(r) { const t = ATYPE[r.typ] || ['ALERT', 'br']; return r.typ === 'result' ? (/ won /.test(r.body) ? ['WON', 'rs'] : ['LOST', 'br']) : t; }
 function alertWhen(at) { const m = Math.round((Date.now() - at) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const d = new Date(at), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
-function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSide LIVE' : ''); }
+function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSideLIVE' : ''); }
 var ALSEEN = null; // alerts that were unread when this visit to Alerts began
 function alertsScreen() {
   const S = ALSEEN || new Set(), L = ALERTS.list, nw = L.filter(r => S.has(r.id)), old = L.filter(r => !S.has(r.id));
@@ -785,9 +785,9 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
 document.addEventListener('visibilitychange', () => { if (!document.hidden) alertsChanged(); });
 ALERTS.load().then(() => { if (ALERTS.n && ['home', 'alerts'].includes(route()[0])) render(); });
 // an alert tapped while the app was closed: open the page the worker left (only if tapped in the last minute)
-// coming in from an alert, the page should look as if it was already there: a plain MatSide splash while the event loads, no checklist, no pacing (Neil, 2026-12-09)
+// coming in from an alert, the page should look as if it was already there: a plain MatSideLIVE splash while the event loads, no checklist, no pacing (Neil, 2026-12-09)
 let FROMALERT = false;
-const SPLASH = '<div class="splash"><img src="img/wordmark.png" alt="MatSide Live"></div>';
+const SPLASH = '<div class="splash"><img src="img/wordmark.png" alt="MatSideLIVE"></div>';
 let GOUSED = 0; // the time of the alert tap already followed, so one tap isn't followed twice
 function goTo(d, how) { if (!d || !d.url || d.at === GOUSED || Date.now() - d.at > 60000) return false; const h = String(d.url).split('#')[1]; if (!h) return false; GOUSED = d.at; BOOTLOG.how = how; FROMALERT = true; if ('#' + h !== location.hash) location.hash = h; return true; }
 function askWorker(ms) { // the background worker keeps the last tapped alert in memory too
@@ -807,7 +807,7 @@ const back = ev => { warm(ev); setTimeout(() => alertGo().then(g => warm(ev + ' 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) back('visible'); else warm('hidden'); });
 window.addEventListener('pageshow', e => back('pageshow' + (e.persisted ? ' (restored)' : '')));
 window.addEventListener('focus', () => back('focus'));
-// and while it's on screen, a quick look every second: an alert tapped with MatSide in front leaves its page in msl-go too, in case iPhone doesn't pass the worker's message (Neil, 2026-12-09)
+// and while it's on screen, a quick look every second: an alert tapped with MatSideLIVE in front leaves its page in msl-go too, in case iPhone doesn't pass the worker's message (Neil, 2026-12-09)
 setInterval(async () => { if (document.hidden) return; try { const c = await caches.open('msl-go'), r = await c.match('/go'); if (!r) return; const d = await r.json(); await c.delete('/go'); const g = goTo(d, 'poll'); warm('poll', g + ' ' + d.url); } catch (e) {} }, 1000);
 // an alert tapped while the app is open: the background worker says which page to show
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const g = e.data && e.data.go; if (g) warm('message go', g); if (!g) return; try { const h = new URL(g, location.href).hash; if (h && h !== location.hash) { FROMALERT = true; location.hash = h; } } catch (x) {} });
@@ -864,7 +864,7 @@ function home() {
   if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
   body += `<a class="btn" href="#add">Add an event</a>`;
-  // Share MatSide Live, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
+  // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });
 }
@@ -936,8 +936,8 @@ function LOG(action, x = {}) {
 let flushing = false;
 async function flushLog() {
   if (flushing || !logQ.length) return;
-  if (ACC.on) { if (!ACC.me()) return; flushing = true; const batch = logQ.slice(0, 40); try { await ACC.log(batch); logQ = logQ.slice(batch.length); saveQ(); } catch (e) { flushing = false; return; } flushing = false; if (logQ.length) flushLog(); return; } // rows go to MatSide (/log), not the Sheet
-  if (!LOG_URL) { logQ.forEach(r => console.log('[MatSide log]', JSON.stringify(r))); logQ = []; return saveQ(); }
+  if (ACC.on) { if (!ACC.me()) return; flushing = true; const batch = logQ.slice(0, 40); try { await ACC.log(batch); logQ = logQ.slice(batch.length); saveQ(); } catch (e) { flushing = false; return; } flushing = false; if (logQ.length) flushLog(); return; } // rows go to MatSideLIVE (/log), not the Sheet
+  if (!LOG_URL) { logQ.forEach(r => console.log('[MatSideLIVE log]', JSON.stringify(r))); logQ = []; return saveQ(); }
   flushing = true; const batch = logQ.slice(0, 40);
   try { await fetch(LOG_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(batch), keepalive: true }); logQ = logQ.slice(batch.length); saveQ(); } catch (e) { flushing = false; return; } // no signal: rows wait on the phone
   flushing = false; if (logQ.length) flushLog();
@@ -955,7 +955,7 @@ async function checkAccess() {
   } catch (e) {} // no signal or Sheet busy: keep the last answer
 }
 function blockedScreen() {
-  return shell({ logo: 'lg', title: 'Turned off', meta: 'MatSide Live', body: `<div class="nb" style="margin-top:6px"><div class="k">⛔ MatSide Live is turned off</div><div class="mut" style="margin-top:8px;line-height:1.5">MatSide Live has been turned off for this phone. If you think that’s a mistake, ask the person who shared it with you.</div></div>` });
+  return shell({ logo: 'lg', title: 'Turned off', meta: 'MatSideLIVE', body: `<div class="nb" style="margin-top:6px"><div class="k">⛔ MatSideLIVE is turned off</div><div class="mut" style="margin-top:8px;line-height:1.5">MatSideLIVE has been turned off for this phone. If you think that’s a mistake, ask the person who shared it with you.</div></div>` });
 }
 function logVisit() { if (visitLogged || !User.get()?.name) return; visitLogged = true; LOG(joined ? 'joined' : 'opened app'); }
 document.addEventListener('visibilitychange', () => {
@@ -971,12 +971,12 @@ function gateScreen() {
   const msg = {
     asking: 'Waiting for your phone to share its location…',
     want: 'Checking your location…',
-    denied: NB.lost ? 'Location was turned off, so MatSide Live has stopped. To turn it back on in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button below.' : 'Location is blocked for this site, so MatSide Live can’t open. To allow it in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button again.',
-    unsupported: 'This browser can’t share a location. Open MatSide Live in Safari or Chrome on your phone.',
+    denied: NB.lost ? 'Location was turned off, so MatSideLIVE has stopped. To turn it back on in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button below.' : 'Location is blocked for this site, so MatSideLIVE can’t open. To allow it in Safari: tap ᴀA in the address bar › Website Settings › Location › Allow. Then tap the button again.',
+    unsupported: 'This browser can’t share a location. Open MatSideLIVE in Safari or Chrome on your phone.',
   }[st] || '';
   const first = (u.name || '').split(' ')[0];
-  const body = `<div class="nb" style="margin-top:6px"><div class="k">${NB.lost ? '📍 Location is off' : u.name ? `👋 Welcome back, ${E(first)}` : '👋 Welcome to MatSide Live'}</div>
-    <div class="mut" style="margin-top:6px;line-height:1.5">MatSide Live is a private app intended for friends and family. The application requires location services, which are only used while the app is open on your screen, never in the background.</div>
+  const body = `<div class="nb" style="margin-top:6px"><div class="k">${NB.lost ? '📍 Location is off' : u.name ? `👋 Welcome back, ${E(first)}` : '👋 Welcome to MatSideLIVE'}</div>
+    <div class="mut" style="margin-top:6px;line-height:1.5">MatSideLIVE is a private app intended for friends and family. The application requires location services, which are only used while the app is open on your screen, never in the background.</div>
     ${u.name ? '' : `<form data-act="gate" style="margin-top:14px"><input id="gname" class="inp" placeholder="Your first and last name" autocomplete="name" autocapitalize="words" enterkeyhint="go"></form>`}
     <div id="gerr" class="mut" style="margin-top:6px;color:#fcd34d">${E(msg)}</div>
     <button class="btn" data-act="gatego"${st === 'asking' ? ' disabled' : ''}>Allow location and continue</button></div>`;
@@ -1305,7 +1305,7 @@ function loadingCard(m) {
   const order = ['event', 'brackets', 'people', 'mats', 'done'], at = Math.max(0, order.indexOf(m.step || 'event'));
   const lines = [['Event details', m.info ? `${(m.nTeams ?? teamList(m).length) || 'no'} teams` : ''], ['Brackets', m.nWts != null ? `${m.nWts} brackets` : ''], ['Wrestlers', m.people?.length ? `${m.people.length} entered` : ''], ['Mats and scores', '']];
   const chk = lines.map(([l, d], i) => `<div class="lst${i < at ? ' ok' : i === at ? ' now' : ''}"><i>${i < at ? '✓' : ''}</i><b>${l}</b><span>${i < at ? E(d) : i === at ? 'reading…' : ''}</span></div>`).join('');
-  const slow = Date.now() - (m.loadT0 || Date.now()) > 12000 ? `<div class="mut" style="margin-top:10px">${FLO.SRC === 'mac' ? 'The MatSide Mac is reading this event from FloWrestling…' : 'FloWrestling is slow right now. Still reading…'}</div>` : '';
+  const slow = Date.now() - (m.loadT0 || Date.now()) > 12000 ? `<div class="mut" style="margin-top:10px">${FLO.SRC === 'mac' ? 'The MatSideLIVE Mac is reading this event from FloWrestling…' : 'FloWrestling is slow right now. Still reading…'}</div>` : '';
   return `<div class="card ldc">${chk}${slow}</div>`;
 }
 function loadingScreen(id, m, page) {
@@ -2273,9 +2273,9 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', 'To someone on MatSide', '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSide Live', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', 'To someone on MatSideLIVE', '') : ''}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
 }
-// ---- Send this event to someone on MatSide (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
+// ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
 // The Mac keeps /dir (approved people: first name, and which events each has); a send is /send/<to>/<k> {ev, t, from, at}, kept for good.
 function dname(d, u) { const p = (d || {})[u] || {}, f = p.f || 'Someone'; // first name; plus last initial when another person has the same first name (Neil, 2026-12-09)
@@ -2284,7 +2284,7 @@ const SEND = { id: null, pick: new Set(), dir: null, busy: false, msg: '' };
 function sendSheet() {
   const id = SEND.id, me = ACC.me()?.uid, t = M[id]?.info?.title || Store.get().events[id]?.title || 'this event';
   const ppl = Object.entries(SEND.dir || {}).filter(([u]) => u !== me).sort((a, b) => dname(SEND.dir, a[0]).localeCompare(dname(SEND.dir, b[0])));
-  const rows = SEND.dir == null ? '<div class="mut" style="padding:14px 4px">Loading…</div>' : !ppl.length ? '<div class="mut" style="padding:14px 4px">Nobody else is on MatSide yet.</div>'
+  const rows = SEND.dir == null ? '<div class="mut" style="padding:14px 4px">Loading…</div>' : !ppl.length ? '<div class="mut" style="padding:14px 4px">Nobody else is on MatSideLIVE yet.</div>'
     : ppl.map(([u, p]) => { const has = p.ev && p.ev[id], on = SEND.pick.has(u);
       return `<button class="sndp${on ? ' on' : ''}${has ? ' has' : ''}" ${has ? 'disabled' : `data-act="sndp" data-v="${E(u)}"`}><span class="av">${E((p.f || '?')[0].toUpperCase())}</span><b>${E(dname(SEND.dir, u))}</b>${has ? '<small>Has it</small>' : '<i class="ck"></i>'}</button>`; }).join('');
   const n = SEND.pick.size, one = n === 1 && dname(SEND.dir, [...SEND.pick][0]);
@@ -2319,7 +2319,7 @@ const INBOX = { list: [], dir: {}, at: 0,
   bar() { return this.list.map(x => { const has = Store.get().events[x.ev], who = dname(this.dir, x.from);
     return `<div class="anew sndb"><a href="#sent/${E(x.ev)}"><span class="sndt">${E(who)} sent you ${E(x.t || 'an event')}${has ? '<small>It\'s in My Events</small>' : ''}</span><span class="g">${has ? 'Open' : 'Add'} ›</span></a><button class="sndx" data-act="inbx" data-v="${E(x.ev)}" aria-label="Dismiss">×</button></div>`; }).join(''); } };
 function appShareSheet() { // the app itself: QR to scan at the mat, or send the link (Neil, 2026-12-08; draft)
-  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSide Live</h2>
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share MatSideLIVE</h2>
     <div class="qrc"><img src="img/qr-app.png" alt="QR code for ${APP_URL}"></div>
     <input class="inp" style="font-size:13px;text-align:center" readonly value="${APP_URL}" id="shareurl">
     <button class="btn" data-act="sendlink">Send link…</button><button class="btn sec" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;

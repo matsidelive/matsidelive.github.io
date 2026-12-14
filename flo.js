@@ -30,7 +30,7 @@ const FLO = (() => {
 
   // ---------- Through the Mac (Firebase) ----------
   // /ev/<id>/v holds a short hash per value; a phone re-reads only values whose hash changed (a whole event is ~450 KB, the list ~2 KB).
-  const fbJSON = async path => { const r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSide server'); return r.json(); };
+  const fbJSON = async path => { const r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSideLIVE server'); return r.json(); };
   const wantAt = {}, verP = {}, cache = {};
   function want(id) { // tells the Mac this event is open (it reads events opened in the last 30 min); at most once a minute
     if (Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
@@ -81,7 +81,7 @@ const FLO = (() => {
         if (v && v.event && v.divisions) return v;
         await new Promise(r => setTimeout(r, 3000));
       }
-      throw new Error('The MatSide Mac has not read this event yet');
+      throw new Error('The MatSideLIVE Mac has not read this event yet');
     })();
     verP[id] = { t: Date.now(), v };
     v.catch(() => { delete verP[id]; });
@@ -89,7 +89,7 @@ const FLO = (() => {
   }
   async function fbGet(id, key) {
     const h = (await versions(id))[key];
-    if (!h) throw new Error('not on the MatSide server: ' + key);
+    if (!h) throw new Error('not on the MatSideLIVE server: ' + key);
     const c = cache[id + '/' + key];
     if (c && c.h === h) return c.val;
     const s = await fbJSON(`/ev/${id}/r/${key}`);

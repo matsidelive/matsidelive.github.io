@@ -1,4 +1,4 @@
-// Service worker: lets Chrome on Android offer "Install" for MatSide (Home Screen access, access.js), and shows MatSide LIVE alerts
+// Service worker: lets Chrome on Android offer "Install" for MatSideLIVE (Home Screen access, access.js), and shows MatSideLIVE alerts
 // sent by the Mac (notify.js, tools/matside_alerts.py; Neil, 2026-12-09). Network only: nothing is cached, so phones always get the live site.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -8,11 +8,11 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   // each alert is also kept for the app's Alerts list (Neil, 2026-12-09); id = its tag, read = no longer in Notification Center
   const at = d.at || Date.now(), id = d.tag || ('a' + at), rec = { id, body: d.body || '', url: d.url || './', ev: d.ev || '', typ: d.typ || '', at };
-  e.waitUntil(self.registration.showNotification(d.title || 'MatSide LIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: id, data: rec })
+  e.waitUntil(self.registration.showNotification(d.title || 'MatSideLIVE', { body: d.body || '', icon: 'img/icon-192.png', badge: 'img/icon-192.png', tag: id, data: rec })
     .then(() => caches.open('msl-alerts')).then(c => c.put('/a/' + encodeURIComponent(id), new Response(JSON.stringify(rec)))).catch(() => {})
     .then(syncBadge).then(() => self.clients.matchAll({ type: 'window' })).then(l => l.forEach(c => c.postMessage({ alerts: 1 }))).catch(() => {}));
 });
-// Icon badge = MatSide alerts still in Notification Center (Neil, 2026-12-09: "Keep the number of unread notifications"); tapped or cleared ones drop off
+// Icon badge = MatSideLIVE alerts still in Notification Center (Neil, 2026-12-09: "Keep the number of unread notifications"); tapped or cleared ones drop off
 function syncBadge() { return self.registration.getNotifications().then(l => l.length ? self.navigator.setAppBadge?.(l.length) : self.navigator.clearAppBadge?.()).catch(() => {}); }
 self.addEventListener('notificationclose', e => e.waitUntil(syncBadge()));
 

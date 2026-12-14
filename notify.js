@@ -1,4 +1,4 @@
-// notify.js: MatSide LIVE notifications on this phone (Neil, 2026-12-09: "rock and roll with publishing notification function"; board: Mockups/Notifications).
+// notify.js: MatSideLIVE notifications on this phone (Neil, 2026-12-09: "rock and roll with publishing notification function"; board: Mockups/Notifications).
 // The ☰ menu opens #notif. Turning alerts on asks the phone once (Allow), then saves this phone's push address and choices to /push/<uid>;
 // the Mac (tools/matside_alerts.py) sends the alerts as it reads Flo. Every approved phone also keeps /fol/<uid> current (its events and
 // app-wide follows): the Mac needs them for alerts, and all data is kept for admin analysis (Neil, 2026-12-09).
@@ -44,7 +44,7 @@ const NOTIFY = (() => {
       const sub = (await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub(VAPID) });
       P.on = true; await save(sub.toJSON()); sync(true);
       try { LOG && LOG('notifications on', {}); } catch (e) {}
-      try { await r.showNotification('MatSide LIVE', { body: 'Alerts are on. You’ll hear about the wrestlers you follow.', icon: 'img/icon-192.png', tag: 'msl-on' }); } catch (e) {}
+      try { await r.showNotification('MatSideLIVE', { body: 'Alerts are on. You’ll hear about the wrestlers you follow.', icon: 'img/icon-192.png', tag: 'msl-on' }); } catch (e) {}
     } catch (e) { msg = 'fail'; P.on = false; }
     finally { busy = false; rerender(); }
   }
@@ -87,12 +87,12 @@ const NOTIFY = (() => {
       start: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
       team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/>' };
     const ico = k => `<span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg></span>`;
-    if (!can() || !standalone()) return head('Off') + `<main class="body acc"><div class="card ntc"><div class="ntb">${BELL.replace('18', '40').replace('18', '40')}</div><div class="ntt">Open MatSide from its Home Screen icon</div>${/iPhone/.test(navigator.userAgent) ? '<div class="mut">iOS 16.4 or later</div>' : ''}</div></main>`;
+    if (!can() || !standalone()) return head('Off') + `<main class="body acc"><div class="card ntc"><div class="ntb">${BELL.replace('18', '40').replace('18', '40')}</div><div class="ntt">Open MatSideLIVE from its Home Screen icon</div>${/iPhone/.test(navigator.userAgent) ? '<div class="mut">iOS 16.4 or later</div>' : ''}</div></main>`;
     if (!P.on || perm() !== 'granted') {
       const denied = perm() === 'denied' || msg === 'denied';
       const list = TYPES.map(([k, n]) => `<div class="nit dim">${ico(k)}<div class="ntx"><b>${E(n)}</b></div>${sw(false, 'x', '', true)}</div>`).join('');
       return head('Off') + `<main class="body acc nslk"><div class="nhero"><span class="nbell">${BELL.replace('width="18" height="18"', 'width="26" height="26"')}</span><div class="ntx"><b>Alerts</b></div>${denied ? '' : `<button class="btn nonb" data-nt="on"${busy ? ' disabled' : ''}>${busy ? 'Turning on…' : 'Turn on'}</button>`}</div>
-        ${denied ? `<div class="ntw">Blocked. Settings › Notifications › MatSide</div>` : `<div class="mut ntm">Tap Allow when asked</div>`}
+        ${denied ? `<div class="ntw">Blocked. Settings › Notifications › MatSideLIVE</div>` : `<div class="mut ntm">Tap Allow when asked</div>`}
         ${msg === 'fail' ? '<div class="ntw">Didn’t turn on. Check your connection.</div>' : ''}
         <div class="nset" style="margin-top:14px">${list}</div></main>`;
     }

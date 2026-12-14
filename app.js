@@ -1846,11 +1846,13 @@ function bracketsTab(id, m) {
   const brs = d.brackets.filter(br => (!u.fWt || u.fWt.map(String).includes(String(br.weight))) && (!(fo || wr || u.fTeam) || entrants(m).some(p => String(p.wt) === String(br.weight) && (!p.div || p.div === d.name) && who(p))));
   const seg = divs.length > 1 ? `<div class="seg">${divs.map(x => `<button class="${x.name === u.div ? 'on' : ''}" data-act="div" data-v="${E(x.name)}">${E(x.name)}</button>`).join('')}</div>` : '';
   const f = fol(id);
+  // Weight column wide enough for the longest weight on the list ("132/138"), the same for every row so names line up.
+  const numL = Math.max(0, ...brs.map(br => String(br.weight).length)), numW = numL > 4 ? ` style="width:${numL + 1}ch"` : '';
   const rows = brs.map(br => {
     const bl = m.bouts.filter(b => b.bracketId === br.id && !b.bye); const left = bl.filter(b => !b.done).length;
     const mine = entrants(m).filter(p => String(p.wt) === String(br.weight) && (!p.div || p.div === d.name) && (followsW(id, p.key) || f.teams.includes(p.team)));
     const champ = plc(m, br.id).find(p => p.place === 1);
-    return `<a class="hr" href="#e/${id}/wt/${br.id}"><span class="num">${E(br.weight)}</span><span class="o">${champ ? E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` : `${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
+    return `<a class="hr" href="#e/${id}/wt/${br.id}"><span class="num"${numW}>${E(br.weight)}</span><span class="o">${champ ? E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` : `${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
   }).join('');
   return shell({ ev: m.info.title, title: 'Brackets', meta: `${brs.length === d.brackets.length ? d.brackets.length : brs.length + ' of ' + d.brackets.length} ${DUALS.is(m) ? 'bracket' : 'weight'}${d.brackets.length === 1 ? '' : 's'}`, tabs: true, id, active: 'brackets', body: fb + seg + (rows || '<div class="card mut">No weights match these filters.</div>') });
 }
@@ -1950,7 +1952,7 @@ function brZoomApply() { document.querySelectorAll('.brsc .brrow').forEach(e => 
   document.addEventListener('touchmove', e => {
     if (!d0 || !C || e.touches.length !== 2) return;
     e.preventDefault();
-    const nz = Math.max(0.35, Math.min(2, z0 * dist(e.touches) / d0)), k = nz / BRZ; if (Math.abs(k - 1) < 0.01) return;
+    const nz = Math.max(Math.min(0.35, z0), Math.min(2, z0 * dist(e.touches) / d0)), k = nz / BRZ; if (Math.abs(k - 1) < 0.01) return;
     const sl = C.scrollLeft, st = C.scrollTop; BRZ = nz; brZoomApply();
     C.scrollLeft = (sl + mx) * k - mx; C.scrollTop = (st + my) * k - my;
   }, { passive: false });

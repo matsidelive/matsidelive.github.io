@@ -141,13 +141,15 @@ const WIDE = (() => {
     if (act === 'ccx') { const l = ccGet(); l.splice(+v, 1); ccSet(l); LASTHTML = ''; return soft(); }
     if (act === 'ccpin') { const l = ccGet(); if (!l.includes(v)) l.push(v); ccSet(l); return go(`e/${id}/cc`); }
     if (act === 'brfit') { const sc = a.closest('.wp, .body')?.querySelector('.brsc'), row = sc?.querySelector('.brrow'); if (!row) return;
-      const nat = row.scrollWidth / (BRZ || 1); BRZ = Math.max(0.35, Math.min(2, (sc.clientWidth - 24) / nat * 0.98)); brZoomApply(); sc.scrollLeft = 0; sc.scrollTop = 0; }
+      /* measured at full size (Safari reports a zoomed row's width differently); Fit may go below the 35% pinch floor: a big
+         bracket in an iPad's portrait pane needs ~28% */
+      row.style.zoom = ''; const nat = row.scrollWidth; BRZ = Math.max(0.15, Math.min(2, (sc.clientWidth - 24) / nat * 0.98)); brZoomApply(); sc.scrollLeft = 0; sc.scrollTop = 0; }
   }, true);
   // Mac trackpad pinch on a bracket: Chrome and Edge send ctrl + wheel, Safari sends gesture events
   document.addEventListener('wheel', e => { if (!W.on || !e.ctrlKey) return; const sc = e.target.closest?.('.brsc'); if (!sc) return; e.preventDefault();
-    BRZ = Math.max(0.35, Math.min(2, BRZ * Math.exp(-e.deltaY * 0.01))); brZoomApply(); }, { passive: false });
+    BRZ = Math.max(Math.min(0.35, BRZ), Math.min(2, BRZ * Math.exp(-e.deltaY * 0.01))); brZoomApply(); }, { passive: false });
   let gz = 1; document.addEventListener('gesturestart', e => { if (W.on && e.target.closest?.('.brsc')) { e.preventDefault(); gz = BRZ; } });
-  document.addEventListener('gesturechange', e => { if (W.on && e.target.closest?.('.brsc')) { e.preventDefault(); BRZ = Math.max(0.35, Math.min(2, gz * e.scale)); brZoomApply(); } });
+  document.addEventListener('gesturechange', e => { if (W.on && e.target.closest?.('.brsc')) { e.preventDefault(); BRZ = Math.max(Math.min(0.35, gz), Math.min(2, gz * e.scale)); brZoomApply(); } });
 
   W.page = page;
   check(); if (W.on && typeof render === 'function') { LASTHTML = ''; render(); }

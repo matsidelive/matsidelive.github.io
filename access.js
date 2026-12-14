@@ -171,7 +171,7 @@ const ACC = (() => {
       return page(`<div class="acct" style="text-align:left">${have ? `Add this ${E(devName)}` : 'Request access'}</div>${sw}<div class="mut accp" style="text-align:left">${have ? 'Each device needs its own approval.' : 'MatSideLIVE is invite only.'}</div>
         <form data-acc="send" class="accf"><label>First name</label><input class="inp" id="af" autocomplete="given-name" autocapitalize="words" value="${E(r.first || '')}">
         <label>Last name</label><input class="inp" id="al" autocomplete="family-name" autocapitalize="words" value="${E(r.last || '')}">
-        <label>${have ? 'Mobile number on your MatSideLIVE account' : 'Mobile number'}</label><input class="inp" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">
+        <label>${have ? 'Mobile number on your MatSideLIVE account' : 'Mobile number'}</label><input class="inp${S.badNum ? ' accbad' : ''}" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">
         ${have ? '' : `<label>Who referred you to MatSideLIVE?</label><input class="inp" id="ah" value="${E(r.how || '')}">`}</form>
         <div id="accmsg" class="accerr">${E(S.err)}</div><button class="btn" data-acc="send"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : have ? `Request this ${E(devName)}` : 'Request access'}</button>`);
     }
@@ -192,9 +192,10 @@ const ACC = (() => {
     S.req = { ...(S.req || {}), ...r }; S.busy = true; S.err = ''; rerender(); // keeps what was typed if the request is refused
     try { await db('PUT', `/req/${T.uid}`, { ...r, ...(have ? { dev: devName, m: r.contact.replace(/\D/g, '') } : {}), at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
     // the database takes an Already approved request only when its mobile number is an approved person's (/mob); anything else is refused (Neil, 2026-12-14: wrong number "to see if the gate worked")
-    catch (e) { S.err = have && /^(401|403)\b/.test(e.message) ? 'No approved MatSideLIVE account for that mobile number.' : 'Couldn\'t send. Check your signal and try again.'; }
+    catch (e) { S.badNum = have && /^(401|403)\b/.test(e.message); S.err = S.badNum ? 'No approved MatSideLIVE account for that mobile number.' : 'Couldn\'t send. Check your signal and try again.'; }
     S.busy = false; rerender();
   }
+  document.addEventListener('input', e => { if (e.target.id === 'ac' && S.badNum) { S.badNum = false; e.target.classList.remove('accbad'); } }); // a refused number is red until it's changed (Neil, 2026-12-14)
   document.addEventListener('submit', e => { if (e.target.closest('[data-acc="send"]')) { e.preventDefault(); send(); } });
   document.addEventListener('click', async e => {
     const a = e.target.closest('[data-acc]'); if (!a || a.tagName === 'FORM') return;

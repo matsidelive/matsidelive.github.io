@@ -523,6 +523,9 @@ function folChip(id, sel) { // a picked followed team shows its code (★ SD), a
 function followLabel(id) { const f = fol(id); const parts = [...f.wrestlers.map(w => w.name.split(' ')[0]), ...f.teams]; return parts.length ? parts.join(' + ') : 'nobody yet'; }
 
 // Wrestlers at the event: participants list, with brackets as a fallback
+// the Event card's counts match the lists they open (National Duals 2026-12-13: card 292 wrestlers, list 308)
+function entN(m) { const seen = new Set(); for (const e of entrants(m)) seen.add(pidOf(m, e.key) || e.key); return seen.size; }
+function wtN(m) { return new Set(DUALS.is(m) || !m.bouts.length ? (m.people || []).map(p => p.weightClass).filter(Boolean) : m.bouts.map(b => b.wt)).size; } // a dual event has one team bracket; its weights come from the lineups
 function entrants(m) {
   const out = new Map();
   for (const p of m.people) { const name = `${p.firstName} ${p.lastName}`.trim(); const k = key(name, p.teamName); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId }); }
@@ -1483,8 +1486,8 @@ function eventTab(id, m) {
     title = 'Event'; meta = `<span class="ldot"></span><b class="lvt">LIVE</b> · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));
     // live: the countdown card's two halves, bouts done on the left, facts on the right, each opening its screen (Neil, 2026-12-11: "render what it looks like once the event is live"; draft)
-    { const ppl = m.people || [], nT = teamList(m).length, fl = [[ppl.length || '–', 'Wrestlers', 'wall'], [nT || '–', 'Teams', 'wbyteam'], [mats.length || '–', 'Mats', `#e/${id}/mats`], [new Set(m.bouts.map(b => b.wt)).size || '–', 'Weights', `#e/${id}/brackets`]];
-      body += `<div class="card evf evd evlv"><div class="evdl"><i><span class="lvd">●</span> Live</i><b class="evbd"><a href="#e/${id}/bouts">${done}<small> / ${total}</small></a></b><span>bouts done</span><div class="evbar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>
+    { const ppl = m.people || [], nT = teamList(m).length, fl = [[entN(m) || '–', 'Wrestlers', 'wall'], [nT || '–', 'Teams', 'wbyteam'], [mats.length || '–', 'Mats', `#e/${id}/mats`], [wtN(m) || '–', 'Weights', DUALS.is(m) ? 'wbywt' : `#e/${id}/brackets`]];
+      body += `<div class="card evf evd evlv"><div class="evdl"><i><span class="lvd">●</span> Live</i><b class="evbd"><a href="#e/${id}/bouts">${done}<small> / ${total}</small></a></b><span>${DUALS.is(m) ? 'duals done' : 'bouts done'}</span><div class="evbar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>
       <div class="evdr">${fl.map(([v, l, a]) => `<span>${l}</span><b><a class="evwt" ${a[0] === '#' ? `href="${a}"` : `data-act="${a}"`}>${E(v)}</a></b>`).join('')}</div></div>`; }
     body += followCard();
     const latest = m.bouts.filter(b => b.done && !b.bye && mineBout(id, b)).sort((a, b) => b.num - a.num).slice(0, 5);
@@ -1494,11 +1497,11 @@ function eventTab(id, m) {
   } else {
     const st = new Date(i.start), mins = Math.round((st - Date.now()) / 6e4);
     title = 'Event';
-    meta = `${E(fmtDate(i.start, i.tz, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${m.divs.length ? 'Brackets posted · ' + new Set(m.bouts.map(b => b.wt)).size + ' weights' : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
+    meta = `${E(fmtDate(i.start, i.tz, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${m.divs.length ? 'Brackets posted · ' + wtN(m) + (wtN(m) === 1 ? ' weight' : ' weights') : 'Brackets not posted yet'} · ${teamList(m).length} team${teamList(m).length === 1 ? '' : 's'}`;
     // before the start: event facts in the same space, not the countdown and date/venue the header already shows (Neil, 2026-12-11: "Without making the box any bigger, I think this card should hold pertinent information about the event")
-    const ppl = m.people || [], wts = new Set(m.bouts.length ? m.bouts.map(b => b.wt) : ppl.map(p => p.weightClass).filter(Boolean)).size;
+    const ppl = m.people || [], wts = wtN(m), nE = entN(m);
     const dv = [...new Set(ppl.map(p => p.division).filter(Boolean))];
-    const fct = [[ppl.length || '–', 'Wrestlers'], [teamList(m).length || '–', 'Teams'], [wts || '–', 'Weights'], [m.divs.length ? 'Posted' : 'Pending', 'Brackets']]; // Teams added; Wrestlers opens the full list, Weights the list by weight, no › (Neil, 2026-12-11)
+    const fct = [[nE || '–', 'Wrestlers'], [teamList(m).length || '–', 'Teams'], [wts || '–', 'Weights'], [m.divs.length ? 'Posted' : 'Pending', 'Brackets']]; // Teams added; Wrestlers opens the full list, Weights the list by weight, no › (Neil, 2026-12-11)
     // a running clock to the start, to the millisecond (Neil, 2026-12-11: "Put a countdown clock instead of the fixed five hours. Include milliseconds"); evClock() ticks it
     // look D (Neil, 2026-12-11: "I like D, but center the text and timing on the left side of the card"; board Mockups/Event tab/Countdown card - 4 looks v2)
     body += `<div class="card evf evd"><div class="evdl"><i>Starts in</i><b class="evcd" data-t="${st.getTime()}">${cdText(st.getTime())}</b>
@@ -1842,7 +1845,7 @@ function bracketsTab(id, m) {
     const champ = plc(m, br.id).find(p => p.place === 1);
     return `<a class="hr" href="#e/${id}/wt/${br.id}"><span class="num">${E(br.weight)}</span><span class="o">${champ ? E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` : `${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
   }).join('');
-  return shell({ ev: m.info.title, title: 'Brackets', meta: `${brs.length === d.brackets.length ? d.brackets.length : brs.length + ' of ' + d.brackets.length} weights · tap one for every bout`, tabs: true, id, active: 'brackets', body: fb + seg + (rows || '<div class="card mut">No weights match these filters.</div>') });
+  return shell({ ev: m.info.title, title: 'Brackets', meta: `${brs.length === d.brackets.length ? d.brackets.length : brs.length + ' of ' + d.brackets.length} ${DUALS.is(m) ? 'bracket' : 'weight'}${d.brackets.length === 1 ? '' : 's'}`, tabs: true, id, active: 'brackets', body: fb + seg + (rows || '<div class="card mut">No weights match these filters.</div>') });
 }
 // 13 · One weight
 // Drawn brackets (Neil, 2026-12-08: "The brackets tab needs to show drawn brackets like we did with the Davie app"; draft): the Davie

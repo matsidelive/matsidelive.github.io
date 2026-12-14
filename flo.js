@@ -249,7 +249,9 @@ const FLO = (() => {
             topEventParticipant: mp(d.topEventParticipant, e.topEventParticipant && { score: e.topEventParticipant.score, color: e.topEventParticipant.color, team: e.topEventParticipant.team }),
             bottomEventParticipant: mp(d.bottomEventParticipant, e.bottomEventParticipant && { score: e.bottomEventParticipant.score, color: e.bottomEventParticipant.color, team: e.bottomEventParticipant.team }) },
           ...(a.dualProgression ? { dualProgression: a.dualProgression } : {}) }); }
-      for (const [k, a] of Object.entries(lq)) if (!seen.has(k) && /^(assigned|on-deck|live)$/.test(a.activityStatus || '')) out.push(a);
+      // a bout missing from the snapshot comes from the overlay only if Flo changed it in the last 3 min (the snapshot is at most ~60 s old);
+      // an older one has left the queue (National Duals 2026-12-13: an overlay left from the afternoon showed 3 bouts live on an empty schedule)
+      for (const [k, a] of Object.entries(lq)) if (!seen.has(k) && /^(assigned|on-deck|live)$/.test(a.activityStatus || '') && Date.now() - ts(a) < 180000) out.push(a);
       q = { ...q0, matches: out };
     }
     const where = matIndex(mf);

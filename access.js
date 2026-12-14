@@ -83,8 +83,8 @@ const ACC = (() => {
     if (a?.s === 'approved') { S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); ownerCheck(); return; }
     if (S.fix) { S.st = 'ask'; return; } // fixing a request, or asking again after a No
     if ((a?.s === 'declined' || a?.s === 'off') && !(r && r.at > (a.at || 0))) { S.st = 'no'; return; }
-    // a device request sent before the mobile-number check (2026-12-14 11:51) has no `m`: back to the form, filled in, to send it again through the check
-    if (r?.dev && !r.m) { S.st = 'ask'; S.mode = 'have'; S.err = S.err || 'Send this request again.'; return; }
+    // a device request sent before the mobile-number check (2026-12-14 11:51) has no `m`: a blank form, so it goes through the check (Neil: "Pre-populated")
+    if (r?.dev && !r.m) { S.req = null; S.st = 'ask'; S.mode = 'have'; return; }
     S.st = r && !S.fix ? 'waiting' : 'ask';
   }
   async function load() {

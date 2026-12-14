@@ -136,12 +136,14 @@ const DUALS = (() => {
     const act = (m.sched || []).map(a => a.activity).find(x => x.id === ofp); dual = dual || r?.du || act?.detail?.dualEventActivityOfpId;
     const bb = raw(m).find(x => x.id === dual);
     if (!r && !res) return head(id, m, 'Bout', { back: ['back', 'Back'], body: '<div class="card mut">No scoring for this bout on FloWrestling.</div>' });
-    const nmz = r?.n || (res ? [res[1][2][0], res[1][3][0]] : ['', '']), codes = r?.tm ? r.tm.map(x => x[0]) : bb ? [codeOf(m, bb.top?.name, D), codeOf(m, bb.bottom?.name, D)] : ['', ''];
+    // names: the live record, else Flo's schedule (its live feed can carry a bout without names: NDI final 165), else the result
+    const an = [act?.detail?.topEventParticipant, act?.detail?.bottomEventParticipant].map(p => p?.lastName ? `${p.firstName || ''} ${p.lastName}`.trim() : '');
+    const nmz = [0, 1].map(i => r?.n?.[i] || an[i] || (res ? res[1][2 + i][0] : '')), codes = r?.tm ? r.tm.map(x => x[0]) : bb ? [codeOf(m, bb.top?.name, D), codeOf(m, bb.bottom?.name, D)] : ['', ''];
     const st = r?.st, done = st >= 90 || (!!res && !(st >= 20 && st <= 79));
     const ws = res ? res[1][0] : done && r ? (r.s[0] > r.s[1] ? 0 : r.s[1] > r.s[0] ? 1 : null) : null;
     const b = { id: ofp, done, winType: res?.[1][1] || r?.wt, result: r?.res || (res ? `${res[1][1]} ${Math.max(res[1][2][2], res[1][3][2])}-${Math.min(res[1][2][2], res[1][3][2])}` : ''),
       top: { name: nmz[0], code: codes[0], key: '', winner: ws === 0 }, bot: { name: nmz[1], code: codes[1], key: '', winner: ws === 1 } };
-    const rec = r || { n: nmz, s: [res[1][2][2] ?? 0, res[1][3][2] ?? 0], mv: [], per: 'Final' };
+    const rec = r ? { ...r, n: nmz } : { n: nmz, s: [res[1][2][2] ?? 0, res[1][3][2] ?? 0], mv: [], per: 'Final' };
     const body = lvBlock(id, m, b, rec).replace(/<a href="#e\/[^"]*\/w\/[^"]*">([^<]*)<\/a>/g, '$1');
     const wt = r?.wc || res?.[0] || '', mt = r?.mat ? matN(r.mat) : '';
     let h = `<div class="lvh">${[r?.rd || bb?.roundName, wt, mt].filter(Boolean).map(E).join(' · ')}</div>` + body;

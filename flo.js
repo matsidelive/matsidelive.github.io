@@ -239,15 +239,20 @@ const FLO = (() => {
     let q = q0;
     if (lq && q0) {
       const ts = x => Date.parse(x?.updatedAt) || 0, mp = (a, b) => b ? { ...(a || {}), ...b, team: { ...(a?.team || {}), ...Object.fromEntries(Object.entries(b.team || {}).filter(([, v]) => v != null)) } } : a;
+      // names too: Flo's schedule can lose a bout's wrestlers while its live feed has them (NDI final 157, 2026-12-13: Mats and the dual page said TBD)
+      const pp = p => p && { score: p.score, color: p.color, team: p.team, ...(p.lastName ? { firstName: p.firstName, lastName: p.lastName } : {}) };
       const seen = new Set(), out = [];
       for (const x of q0.matches || []) { const a = lq[x.ofpId]; seen.add(x.ofpId);
-        if (!a || ts(a) <= ts(x)) { out.push(x); continue; }
+        if (!a || ts(a) <= ts(x)) { // older overlay: keep Flo's schedule, but fill wrestlers it has lost
+          const nm = (p, q) => p && !p.lastName && q?.lastName ? { ...p, firstName: q.firstName, lastName: q.lastName } : p, d = x.detail || {}, e = a?.detail || {};
+          out.push(a && ((!d.topEventParticipant?.lastName && e.topEventParticipant?.lastName) || (!d.bottomEventParticipant?.lastName && e.bottomEventParticipant?.lastName))
+            ? { ...x, detail: { ...d, topEventParticipant: nm(d.topEventParticipant || {}, e.topEventParticipant), bottomEventParticipant: nm(d.bottomEventParticipant || {}, e.bottomEventParticipant) } } : x); continue; }
         if (a.activityStatus === 'completed') continue;
         const d = x.detail || {}, e = a.detail || {};
         out.push({ ...x, activityStatus: a.activityStatus || x.activityStatus, order: a.order ?? x.order, updatedAt: a.updatedAt,
           detail: { ...d, matName: e.matName || d.matName, periodName: e.periodName, periodNumber: e.periodNumber, clocks: e.clocks || d.clocks, control: e.control,
-            topEventParticipant: mp(d.topEventParticipant, e.topEventParticipant && { score: e.topEventParticipant.score, color: e.topEventParticipant.color, team: e.topEventParticipant.team }),
-            bottomEventParticipant: mp(d.bottomEventParticipant, e.bottomEventParticipant && { score: e.bottomEventParticipant.score, color: e.bottomEventParticipant.color, team: e.bottomEventParticipant.team }) },
+            topEventParticipant: mp(d.topEventParticipant, pp(e.topEventParticipant)),
+            bottomEventParticipant: mp(d.bottomEventParticipant, pp(e.bottomEventParticipant)) },
           ...(a.dualProgression ? { dualProgression: a.dualProgression } : {}) }); }
       // a bout missing from the snapshot comes from the overlay only if Flo changed it in the last 3 min (the snapshot is at most ~60 s old);
       // an older one has left the queue (National Duals 2026-12-13: an overlay left from the afternoon showed 3 bouts live on an empty schedule)

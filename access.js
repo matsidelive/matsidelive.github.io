@@ -92,6 +92,7 @@ const ACC = (() => {
     try {
       const [a, r, o] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null)]);
       S.acc = a; S.req = r; S.owner = !!o && o === T.uid;
+      S.ownDev = !!o && (o === T.uid || a?.of === o); // one of Neil's own devices (his phone, or a device linked to him): wide screens turn on by themselves (2026-12-14)
     } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
     if (S.acc?.s === 'approved') await pfPull(); // never reloads at start (2026-12-14: a reload here looped on Neil's phone) // the person's profile is on this device before its first screen
     decide(); listen(); rerender();
@@ -390,5 +391,5 @@ const ACC = (() => {
     await db('PATCH', `/log/${T.uid}`, out);
   }
   const write = (method, path, body) => me() ? db(method, path, body) : Promise.reject(new Error('not in')); // notify.js: this phone's own /push and /fol
-  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, device: { phone, os, browser, standalone } };
+  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, get ownDev() { return !!S.ownDev; }, device: { phone, os, browser, standalone } };
 })();

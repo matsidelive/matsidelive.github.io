@@ -6,10 +6,10 @@
 const WIDE = (() => {
   const W = { on: false };
   const RAIL = 84, SPLIT = RAIL + 720; // two panes only when both get room (list ≥ 380, bout ≥ 320): no cut names (Neil, 2026-12-14)
-  try { const q = new URLSearchParams(location.search).get('wide'); if (q === '1') localStorage.setItem('msl_wide', '1'); if (q === '0') localStorage.removeItem('msl_wide'); } catch (e) {}
-  const want = () => { try { return localStorage.getItem('msl_wide') === '1'; } catch (e) { return false; } };
+  try { const q = new URLSearchParams(location.search).get('wide'); if (q === '1') localStorage.setItem('msl_wide', '1'); if (q === '0') localStorage.setItem('msl_wide', '0'); } catch (e) {}
+  const want = () => { try { if (localStorage.getItem('msl_wide') === '0') return false; return localStorage.getItem('msl_wide') === '1' || !!ACC.ownDev; } catch (e) { return false; } }; // ?wide=1 on this browser, or any of Neil's own devices (Neil only for now)
   const split = () => innerWidth >= SPLIT;
-  function check() { const on = want() && innerWidth >= 700; document.documentElement.classList.toggle('wide', on); const ch = on !== W.on; W.on = on; return ch; }
+  function check() { const on = want() && innerWidth >= 700 && Math.min(screen.width, screen.height) >= 600; /* never a phone, not even on its side */ document.documentElement.classList.toggle('wide', on); const ch = on !== W.on; W.on = on; return ch; }
   let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const ch = check(); if (ch || W.on) { LASTHTML = ''; ch ? render() : soft(); } }, 120); });
 
   // ---- pieces of a screen made by shell() ----
@@ -121,6 +121,7 @@ const WIDE = (() => {
   const SCY = {}; let snapTo = null;
   document.addEventListener('scroll', e => { const p = e.target; if (p.classList?.contains('wp') && p.dataset.sk) SCY[p.dataset.sk] = p.scrollTop; if (p.classList?.contains('wsplit')) SCY['x:' + location.hash] = p.scrollLeft; }, { passive: true, capture: true });
   W.after = () => {
+    if (check()) { LASTHTML = ''; setTimeout(render); return; } // sign-in finished after the first screen: switch now
     if (!W.on) return;
     $app.querySelectorAll('.wp[data-sk]').forEach(p => { const y = SCY[p.dataset.sk]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; });
     const row = $app.querySelector('.wsplit.cc');

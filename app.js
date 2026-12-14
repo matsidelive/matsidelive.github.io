@@ -1457,8 +1457,9 @@ function wrList(id, m, ents, eq) {
 function eventTab(id, m) {
   const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
-  const finished = !REPLAY && ((i.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length));
-  const live = !finished && (done > 0 || m.sched.some(a => a.activity.activityStatus === 'live'));
+  // the same test as the header and My Events (evState: the Mac's over, Flo's final, end + 3 h); CVYWA 2026-12-13 showed FINAL in the header
+  // and Just ended on My Events while this card still said LIVE, 527 of 536 (nine bouts never wrestled)
+  const est = evState(m), finished = est === 'final', live = est === 'live';
   const f = fol(id), pos = position(m);
   const myW = f.wrestlers;
   let body = '', title, meta;

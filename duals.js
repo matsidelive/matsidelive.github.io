@@ -119,8 +119,17 @@ const DUALS = (() => {
     const D = dm(id), b = raw(m).find(x => x.id === did); if (!b) return null;
     const xs = acts(m)[did] || [], x = xs.find(isLive), dd = D[did] || { b: {} }, t = teamsOf(m, b, x || xs[0], D);
     const W = [...new Set(Object.values(D).flatMap(d => Object.keys(d.b || {})).concat(xs.map(y => y.detail?.weightClassName).filter(Boolean)))].sort(wsort);
+    // rows in the order wrestled (Neil, 2026-12-13), so the running score is the score at each bout: the Mac's record of the dual (o: every
+    // weight; s: the first), else Flo's counter on the bout live now; a dual starts at a drawn weight and goes up, wrapping to the lightest
+    const WO = (() => {
+      if (Array.isArray(dd.o) && dd.o.length === W.length && dd.o.every(w => W.includes(w))) return dd.o;
+      let s = W.includes(dd.s) ? dd.s : null;
+      const y = !s && xs.find(z => isLive(z) && z.dual?.currentMatch && W.includes(z.detail?.weightClassName));
+      if (y) s = W[((W.indexOf(y.detail.weightClassName) - (y.dual.currentMatch - 1)) % W.length + W.length) % W.length];
+      const i = s ? W.indexOf(s) : 0; return W.slice(i).concat(W.slice(0, i));
+    })();
     let rows = '', ta = 0, tb = 0, done = 0;
-    for (const w of W) {
+    for (const w of WO) {
       const r = dd.b?.[w], y = xs.find(z => z.detail?.weightClassName === w);
       if (r) { const [ws, wt, a, c, bid, col] = r, ca = MATC[col?.[0]] || '', cc = MATC[col?.[1]] || ''; ta += a[1] || 0; tb += c[1] || 0; done++;
         const sc = /^(F|FALL|FOR|FF|INJ|DQ|DFF|M FOR)$/i.test(wt || '') || a[2] == null ? '' : ` ${Math.max(a[2], c[2])}-${Math.min(a[2], c[2])}`;

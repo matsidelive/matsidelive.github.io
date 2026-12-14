@@ -862,7 +862,7 @@ function home() {
     <div class="mut">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
-  if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div><div class="mut">Add a tournament from FloWrestling to follow it live.</div></div>`;
+  if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div></div>`;
   INBOX.load().then(ch => { if (ch && route()[0] === 'home') render(); }); // events others sent me (checked at most every 30 s)
   if (INBOX.list.length) body = INBOX.bar() + body;
   if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
@@ -1213,8 +1213,8 @@ function addScreen() {
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
     ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `<div class="lnrow"><button class="btn sec lnow" data-act="livenow"><i></i>Live now</button><button class="btn sec lnow" data-act="localev"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Local events</button></div>${SR.zipOn ? `<form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button></form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}` : ''}`}
-    ${list}${res || SR.busy ? '' : `<div class="mut" style="margin-top:10px">Type a tournament name (all or part of it), a venue, a town or an address, or paste the event’s Flo link or number.</div>`}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
-  return shell({ title: 'Add an event', meta: 'Find your tournament', back: ['home', 'My Events'], body });
+    ${list}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
+  return shell({ title: 'Add an event', back: ['home', 'My Events'], body });
 }
 // What someone types, turned into Flo searches (Neil, 2026-12-08: "Location, address, flow number, tournament name, and part or
 // whole should all return reasonable results"). Flo matches names, partial words, towns and venues, so an address is cut down to its
@@ -2355,8 +2355,8 @@ function wlScreen() {
   if (WL.busy) list = `<div class="load">Searching…</div>`;
   else if (WL.err) list = `<div class="err">${E(WL.err)}</div>`;
   else if (WL.res) list = `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('') + (WL.res.length ? '' : `<div class="mut" style="margin-top:8px">No wrestler found.</div>`);
-  const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name, add a team to narrow" value="${E(WL.q)}" autocomplete="off"></form>${list}`;
-  return shell({ title: 'Wrestler lookup', meta: 'Find a wrestler', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
+  const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off"></form>${list}`;
+  return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
 async function wlPageLoad(k) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); }
 function wlPage(k) {
@@ -2427,11 +2427,11 @@ const MI = {
 };
 function menuSheet() {
   const m = ACC.menu(), r0 = route(), sev = ACC.on && ACC.me() && r0[0] === 'e' && r0[1] && M[r0[1]]?.info; // Send this event, on event screens (Neil, 2026-12-09)
-  const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b><small>${sub}</small></span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
-  const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? 'Requests waiting for you' : 'Everyone who has access', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
+  const row = (act, extra, ic, t, sub, badge) => `<button class="mrow" data-act="${act}"${extra}><span class="mic">${ic}</span><span class="mtx"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${badge ? `<span class="mbadge">${badge}</span>` : ''}${MI.go}</button>`;
+  const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? `${m.n} waiting` : '', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', 'To someone on MatSideLIVE', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', 'Any wrestler in the index', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', 'QR code or link', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On · on deck, results, brackets' : 'On deck, results, brackets', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${own}</div></div>`;
 }
 // ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").

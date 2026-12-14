@@ -90,8 +90,8 @@ const ACC = (() => {
   async function load() {
     try { await fresh(); } catch (e) { S.st = e.code === 'nokey' ? 'nokey' : 'neterr'; return rerender(); }
     try {
-      const [a, r, o] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null)]);
-      S.acc = a; S.req = r; S.owner = !!o && o === T.uid; S.ownerU = o || '';
+      const [a, r, o, ow] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null), db('GET', `/owners/${T.uid}`).catch(() => null)]);
+      S.acc = a; S.req = r; S.owner = (!!o && o === T.uid) || ow === true; S.ownerU = o || ''; // owners: Neil's iPhone (/owner) and the devices Claude lists in /owners, never set from a phone (Neil, 2026-12-14: "specify that Mac and iPad above our owner, along with the iPhone")
       S.ownDev = !!o && (o === T.uid || a?.of === o); // one of Neil's own devices (his phone, or a device linked to him): wide screens turn on by themselves (2026-12-14)
     } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
     if (S.acc?.s === 'approved') await pfPull(); // never reloads at start (2026-12-14: a reload here looped on Neil's phone) // the person's profile is on this device before its first screen
@@ -157,7 +157,7 @@ const ACC = (() => {
   let ownAt = 0;
   function ownerCheck() { // the owner can be set after this phone opened (Neil's first approval, 2026-12-09): look again on approval and at most once a minute
     if (S.owner || !T?.uid || Date.now() - ownAt < 6e4) return; ownAt = Date.now();
-    db('GET', '/owner').then(o => { if (o && o === T.uid && !S.owner) { S.owner = true; rerender(); } }).catch(() => {});
+    Promise.all([db('GET', '/owner').catch(() => null), db('GET', `/owners/${T.uid}`).catch(() => null)]).then(([o, ow]) => { if (((o && o === T.uid) || ow === true) && !S.owner) { S.owner = true; rerender(); } });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') ownerCheck(); });
   let seenAt = 0;

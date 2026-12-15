@@ -1329,7 +1329,7 @@ const ixMiles = (a, b) => { const R = 3958.8, r = x => x * Math.PI / 180, dl = r
   const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const hasLive = e => e.k === 'b' || e.k === 'd';
 const idxOk = e => hasLive(e) || (e.k === 'x' ? false : e.k === '0' ? !isDual(e) && (e.n >= 3 || e.n < 0) : !isDual(e)); // liveOk's test on the index's answer
-const ixStarted = e => new Date(e.start) <= Date.now() && (new Date(e.end) >= Date.now() || new Date(e.start).toDateString() === new Date().toDateString());
+const ixStarted = e => new Date(e.start) <= Date.now() && Date.now() - new Date(e.start) < 60 * 36e5 && (new Date(e.end) >= Date.now() || new Date(e.start).toDateString() === new Date().toDateString()); // started in the last 60 h: Flo gives some one-day events an end a month out (Battle at York Girls, Dec 12 → Jan 13)
 function zipGo() { // Search under the ZIP box (iPhone's number pad has no return key) or Enter
   const z = (document.getElementById('zip')?.value || '').replace(/\D/g, ''); document.activeElement?.blur();
   if (z.length !== 5) { SR.err = 'Enter a 5-digit ZIP code.'; return draw(addScreen()); }
@@ -1371,6 +1371,7 @@ async function doLiveNow(local) {
   if (local) { SR.pos = await zipPos(local); if (SR.t !== t) return;
     if (!SR.pos) { SR.busy = false; SR.res = null; SR.mode = null; SR.zipOn = true; SR.err = SR.pos === 0 ? `ZIP ${local} wasn’t found.` : 'Couldn’t reach MatSideLIVE. Check the connection and try again.'; return redraw(); }
     SR.step = 'Finding tournaments near you…'; redraw(); }
+  else { try { const z = localStorage.getItem('msl_zip'), c = JSON.parse(localStorage.getItem('msl_zipg') || '{}'); SR.pos = z && c[z] ? c[z] : null; } catch (e) { SR.pos = null; } } // Live now: nearest first with miles when a ZIP was saved (no prompt)
   let res = null, err = '';
   try {
     const all = await evxDays(Date.now() - 864e5, local ? LOCAL_DAYS + 2 : 2);

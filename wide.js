@@ -273,12 +273,12 @@ const WIDE = (() => {
     const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off"></form>${zipRow}${near}</div>
       <h3>Wrestler lookup</h3><div class="whbox"><form data-act="whwl"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name" autocomplete="off"></form>${fol ? `<div class="whfh">Followed</div>${fol}` : ''}</div>`;
     let mid = extra || '';
-    if (typeof RPX !== 'undefined' && RPX.allowed()) mid += `<h3>Replay Event</h3><div class="whgrid">${whCard({ ...RPX.card(), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')}</div>`;
     const sec = (id, t, l, kind) => l.length ? `<h3 id="sec-${id}">${t}</h3><div class="whgrid">${l.map(e => whCard(e, kind)).join('')}</div>` : '';
     mid += sec('live', 'Live now', grp.live, 'live') + sec('today', 'Today', grp.today, 'soon') + sec('ended', 'Just ended', grp.ended, 'ended') + sec('soon', 'Coming up', grp.soon, 'soon');
     const sg = typeof SUG !== 'undefined' ? SUG.list() : []; if (sg.length) mid += `<h3>Suggested based on who you follow</h3>` + sg.map(e => sugCard(e)).join('');
     if (!mid) mid = '<h3>Coming up</h3><div class="whnone">No events yet</div>';
-    const right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
+    let right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
+    if (typeof RPX !== 'undefined' && RPX.allowed()) right += `<h3 class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Event</h3>` + (HRPL ? `<div class="whgrid">${whCard({ ...RPX.card(), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')}</div>` : ''); // under Previous Events, collapsed (Neil, 2026-12-15)
     return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;
   }
   setInterval(() => { if (!W.on) return; document.querySelectorAll('.whcd[data-t]').forEach(b => { b.textContent = cdShort(+b.dataset.t - Date.now()); }); }, 1000);

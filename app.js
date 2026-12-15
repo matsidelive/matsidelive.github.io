@@ -845,6 +845,7 @@ async function ntestScreen() {
   document.getElementById('nref').onclick = () => ntestScreen();
 }
 let HPREV = false; // Previous Events opened (this visit only)
+let HRPL = false; // Replay Event opened (this visit only); it sits under Previous Events, collapsed (Neil, 2026-12-15)
 // ---------------- Suggested based on who you follow (Neil, 2026-12-15; board Mockups/Suggested events) ----------------
 // The Mac writes /sug/<uid> {at, e: {id: [title, place, start, end, why]}}: tournaments a followed wrestler (his Flo Live & Upcoming) or team
 // (Flo's entered teams) is in, not on My Events. Add saves it; Maybe later hides it until the app is next opened; Not now hides it for good
@@ -888,7 +889,6 @@ function home() {
     <div class="mut">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
-  if (typeof RPX !== 'undefined' && RPX.allowed()) body += `<h3>Replay Event</h3><div class="card evc"><a href="#e/${RPX.ID}/auto"><div class="t"><span class="pill live">● Replay</span> Blue Collar Cycle Championship</div><div class="mut">Highland Recreation Center, Hickory · busiest hour, looped</div></a></div>`;
   if (!evs.length) body += `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div></div>`;
   SUG.load().then(ch => { if (ch && route()[0] === 'home') render(); });
   if (SUG.added) { body = `<div class="sgok">✓ ${E(SUG.added)} added</div>` + body; SUG.added = ''; }
@@ -898,7 +898,7 @@ function home() {
   // count capsule under the date in the band (Neil, 2026-12-11 concept: "2 TODAY | 3 UPCOMING"); a segment shows only when it has events, and taps to its section
   HOMECNT = [['live', grp.live.length, 'Live'], ['today', grp.today.length, 'Today'], ['soon', grp.soon.length, 'Upcoming']].filter(x => x[1]);
   const wh = typeof WIDE !== 'undefined' && WIDE.home ? WIDE.home(grp) : null; // iPad, Mac, PC: three columns (wide.js)
-  if (wh) return shell({ logo: 'home', title: 'My Events', meta: '', body: body.replace(/<h3>Replay Event<\/h3><div class="card evc">[\s\S]*?<\/a><\/div>/, '').replace(/<div class="empty">[\s\S]*$/, '') + wh });
+  if (wh) return shell({ logo: 'home', title: 'My Events', meta: '', body: body.replace(/<div class="empty">[\s\S]*$/, '') + wh });
   if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + grp.today.map(e => card(e)).join('');
   // Just ended sits above Coming up (Neil, 2026-12-13)
@@ -906,6 +906,7 @@ function home() {
   if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   const sug = SUG.list(); if (sug.length) body += `<h3 id="sec-sug">Suggested based on who you follow</h3>` + sug.map(e => SUG.card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
+  if (typeof RPX !== 'undefined' && RPX.allowed()) body += `<h3 id="sec-rpl" class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Event</h3>` + (HRPL ? `<div class="card evc"><a href="#e/${RPX.ID}/auto"><div class="t"><span class="pill live">● Replay</span> Blue Collar Cycle Championship</div><div class="mut">Highland Recreation Center, Hickory · busiest hour, looped</div></a></div>` : '');
   body += `<a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" style="margin-top:10px" onclick="WL.from='home'">Wrestler lookup</a>`;
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
@@ -2640,6 +2641,7 @@ document.addEventListener('click', async e => {
     case 'folt': m.ui.folT = !m.ui.folT; return soft();
     case 'folw': m.ui.folW = m.ui.folW === false; return soft();
     case 'hprev': HPREV = !HPREV; render(true); return;
+    case 'hreplay': HRPL = !HRPL; render(true); return;
     case 'hsec': { const h = document.getElementById('sec-' + v); if (h && SC()) SC().scrollTo({ top: h.getBoundingClientRect().top - SC().getBoundingClientRect().top + scY() - 6, behavior: 'smooth' }); return; }
     case 'wsort': m.ui.wsort = v; return soft();
     case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }

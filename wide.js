@@ -251,6 +251,10 @@ const WIDE = (() => {
       <div class="m">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div><div class="m">Following ${E(followLabel(e.id))}</div></a>
       ${RPXis(e.id) ? '' : `<button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">✕</button>`}<a class="whf" href="#e/${e.id}/auto">${f.join('')}</a></div>`;
   }
+  function sugCard(e) { // a suggested event: the same card, its reason in place of Following, and Add / Maybe later / Not now under it
+    const c = whCard({ ...e, venue: e.place }, 'soon').replace(/<div class="m">Following [^<]*<\/div>/, e.why ? `<div class="m sgw">★ ${E(e.why)}</div>` : '').replace(/<button class="x"[^>]*>✕<\/button>/, '').replace(/href="#e\/([^/"]+)\/auto"/g, 'href="#add/$1"');
+    return `<div class="whsug">${c}${SUG.btns(e.id)}</div>`;
+  }
   const RPXis = id => typeof RPX !== 'undefined' && RPX.is(id);
   function home(grp, extra) {
     check(); if (!W.on) return null; whLoad();
@@ -272,6 +276,7 @@ const WIDE = (() => {
     if (typeof RPX !== 'undefined' && RPX.allowed()) mid += `<h3>Replay Event</h3><div class="whgrid">${whCard({ ...RPX.card(), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')}</div>`;
     const sec = (id, t, l, kind) => l.length ? `<h3 id="sec-${id}">${t}</h3><div class="whgrid">${l.map(e => whCard(e, kind)).join('')}</div>` : '';
     mid += sec('live', 'Live now', grp.live, 'live') + sec('today', 'Today', grp.today, 'soon') + sec('ended', 'Just ended', grp.ended, 'ended') + sec('soon', 'Coming up', grp.soon, 'soon');
+    const sg = typeof SUG !== 'undefined' ? SUG.list() : []; if (sg.length) mid += `<h3>Suggested based on who you follow</h3>` + sg.map(e => sugCard(e)).join('');
     if (!mid) mid = '<h3>Coming up</h3><div class="whnone">No events yet</div>';
     const right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
     return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;

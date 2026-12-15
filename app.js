@@ -845,6 +845,28 @@ async function ntestScreen() {
   document.getElementById('nref').onclick = () => ntestScreen();
 }
 let HPREV = false; // Previous Events opened (this visit only)
+// ---------------- Suggested based on who you follow (Neil, 2026-12-15; board Mockups/Suggested events) ----------------
+// The Mac writes /sug/<uid> {at, e: {id: [title, place, start, end, why]}}: tournaments a followed wrestler (his Flo Live & Upcoming) or team
+// (Flo's entered teams) is in, not on My Events. Add saves it; Maybe later hides it until the app is next opened; Not now hides it for good
+// (kept in the profile as sugno, so every device of the person agrees).
+const SUG = { e: {}, at: 0, busy: false, added: '',
+  load() { const me = typeof ACC !== 'undefined' && ACC.me && ACC.me(); if (!me || this.busy || Date.now() - this.at < 3e5) return Promise.resolve(false); this.busy = true;
+    return ACC.write('GET', `/sug/${me.uid}`).then(r => { const e = { ...((r && r.e) || {}) }; delete e._; const ch = JSON.stringify(e) !== JSON.stringify(this.e); this.e = e; return ch; })
+      .catch(() => false).finally(() => { this.busy = false; this.at = Date.now(); }); },
+  later() { try { return JSON.parse(localStorage.getItem('msl_suglt') || '{}'); } catch (e) { return {}; } },
+  list() { const st = Store.get(), no = st.sugno || {}, lt = this.later(), now = Date.now();
+    return Object.entries(this.e).filter(([id, v]) => Array.isArray(v) && v[0] && !st.events[id] && !no[id] && !lt[id] && new Date(v[3] || v[2]).getTime() + 3 * 36e5 > now)
+      .map(([id, v]) => ({ id, title: v[0], place: v[1] || '', start: v[2], end: v[3], why: v[4] || '' })).sort((a, b) => new Date(a.start) - new Date(b.start)); },
+  btns: id => `<div class="sgb"><button class="sg1" data-act="sugadd" data-id="${E(id)}">Add</button><button data-act="suglater" data-id="${E(id)}">Maybe later</button><button data-act="sugno" data-id="${E(id)}">Not now</button></div>`,
+  card(e) { return `<div class="card evc sug"><a href="#add/${E(e.id)}"><div class="t">${E(e.title)}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${e.place ? ' · ' + E(e.place) : ''}</div>${e.why ? `<div class="sgw">★ ${E(e.why)}</div>` : ''}</a>${this.btns(e.id)}</div>`; },
+  add(id) { const e = this.list().find(x => x.id === id); if (!e) return; const [venue, city] = e.place.split(', ');
+    Store.saveEv(id, { title: e.title, start: e.start, end: e.end, venue: venue || '', city: city || '', state: '', setupDone: true }); LOG('added suggested event', { event: id, title: e.title, detail: e.why }); this.added = e.title; },
+  hide(id, good) { const e = this.e[id]; LOG(good ? 'suggestion not now' : 'suggestion maybe later', { event: id, title: e && e[0] });
+    if (good) { const st = Store.get(); st.sugno = { ...(st.sugno || {}), [id]: Date.now() }; Store.set(st); }
+    else { const lt = this.later(); lt[id] = Date.now(); try { localStorage.setItem('msl_suglt', JSON.stringify(lt)); } catch (e) {} } },
+};
+try { localStorage.removeItem('msl_suglt'); } catch (e) {} // Maybe later lasts until the app is next opened
+
 function home() {
   stopPolling();
   SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
@@ -868,6 +890,8 @@ function home() {
   let body = '';
   if (typeof RPX !== 'undefined' && RPX.allowed()) body += `<h3>Replay Event</h3><div class="card evc"><a href="#e/${RPX.ID}/auto"><div class="t"><span class="pill live">● Replay</span> Blue Collar Cycle Championship</div><div class="mut">Highland Recreation Center, Hickory · busiest hour, looped</div></a></div>`;
   if (!evs.length) body += `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div></div>`;
+  SUG.load().then(ch => { if (ch && route()[0] === 'home') render(); });
+  if (SUG.added) { body = `<div class="sgok">✓ ${E(SUG.added)} added</div>` + body; SUG.added = ''; }
   INBOX.load().then(ch => { if (ch && route()[0] === 'home') render(); }); // events others sent me (checked at most every 30 s)
   if (INBOX.list.length) body = INBOX.bar() + body;
   if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
@@ -880,6 +904,7 @@ function home() {
   // Just ended sits above Coming up (Neil, 2026-12-13)
   if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('');
   if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
+  const sug = SUG.list(); if (sug.length) body += `<h3 id="sec-sug">Suggested based on who you follow</h3>` + sug.map(e => SUG.card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
   body += `<a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" style="margin-top:10px" onclick="WL.from='home'">Wrestler lookup</a>`;
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
@@ -2563,6 +2588,9 @@ document.addEventListener('click', async e => {
     case 'sndgo': return sendGo();
     case 'inbx': INBOX.done(v); return render();
     case 'alertall': ALERTS.read(null).then(() => go('home')); return; // done with them: straight back to My Events (Neil, 2026-12-09)
+    case 'sugadd': SUG.add(a.dataset.id); return render();
+    case 'suglater': SUG.hide(a.dataset.id, false); return render();
+    case 'sugno': SUG.hide(a.dataset.id, true); return render();
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
     case 'when': SR.when = v; return draw(addScreen());
     case 'loc': return askLocation(true);

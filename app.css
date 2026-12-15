@@ -1109,3 +1109,10 @@ html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.evL,html.wide
 html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw .wtop{top:0!important}}
 @media (min-width:1100px){html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw>.fsh{position:sticky;top:0;z-index:5;background:var(--card)}
 html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw .wtop{top:var(--fshh,0px)!important}}
+/* Suggested based on who you follow (2026-12-15) */
+.card.sug{border-style:dashed;border-color:#2b4f8a}.sgw{color:#ffb020;font-size:13px;font-weight:700;margin-top:3px}
+.sgb{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}.sgb button{height:34px;border-radius:9px;border:1px solid var(--line);background:transparent;color:#7fb0ff;font-family:inherit;font-weight:700;font-size:14px;line-height:1}
+.sgb button.sg1{background:#2f6fe0;border-color:#2f6fe0;color:#fff}
+.sgok{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#16305e;border:1px solid #2f6fe0;color:#cfe0ff;font-weight:700;font-size:14px}
+html.wide .whsug{border:1px dashed #2b4f8a;border-radius:14px;padding:0 0 10px;margin-bottom:10px}html.wide .whsug .whev{border:0;margin:0;background:transparent}html.wide .whsug .sgb{margin:0 14px}
+html.wide .whsug .m.sgw{color:#ffb020;font-weight:700}

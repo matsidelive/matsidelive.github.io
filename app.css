@@ -1116,3 +1116,4 @@ html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw .wt
 .sgok{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#16305e;border:1px solid #2f6fe0;color:#cfe0ff;font-weight:700;font-size:14px}
 html.wide .whsug{border:1px dashed #2b4f8a;border-radius:14px;padding:0 0 10px;margin-bottom:10px}html.wide .whsug .whev{border:0;margin:0;background:transparent}html.wide .whsug .sgb{margin:0 14px}
 html.wide .whsug .m.sgw{color:#ffb020;font-weight:700}
+.wsrt button.wsx.off{visibility:hidden} /* the ✕ shows only while something is grouped (Neil, 2026-12-15) */

@@ -1362,7 +1362,7 @@ async function zipPos(z) { // [lat, lon] of a ZIP from the Mac (Apple's geocoder
 }
 function nearCard(e) { // ZIP / my location results look like Suggested cards (Neil, 2026-12-15: "the same way you have the suggested event cards with the dotted border")
   const have = !!Store.get().events[e.id], mi = e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
-  return `<div class="card evc sug"><a href="#add/${E(e.id)}"><div class="t">${E(e.title)}${ixStarted(e) && hasLive(e) ? ' <span class="pill live">● Live</span>' : ''}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${mi}</div><div class="mut">${E(e.place)}</div></a>${have ? `<div class="sgb one"><a class="btn sec" href="#e/${E(e.id)}">In My Events · Open</a></div>` : `<div class="sgb one"><button class="sg1" data-act="nearadd" data-id="${E(e.id)}">Add</button></div>`}</div>`;
+  return `<div class="card evc${have ? '' : ' sug'}"><a href="#${have ? 'e/' : 'add/'}${E(e.id)}"><div class="t">${E(e.title)}${ixStarted(e) && hasLive(e) ? ' <span class="pill live">● Live</span>' : ''}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${mi}</div><div class="mut">${E(e.place)}</div></a>${have ? `<div class="sgb one"><a class="btn sec" href="#e/${E(e.id)}">In My Events · Open</a></div>` : `<div class="sgb one"><button class="sg1" data-act="nearadd" data-id="${E(e.id)}">Add</button></div>`}</div>`;
 }
 function liveNowList(res) {
   const states = [...new Set(res.map(e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1]).filter(Boolean))].sort();

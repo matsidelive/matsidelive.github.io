@@ -285,7 +285,7 @@ const WIDE = (() => {
   document.addEventListener('submit', e => { const a = e.target.dataset?.act; if (!/^wh/.test(a || '')) return; e.preventDefault(); e.stopImmediatePropagation();
     if (a === 'whs') { const q = document.getElementById('whq').value.trim(); if (!q) return; location.hash = '#add'; setTimeout(() => { doSearch(q); LOG('searched', { detail: q }); }, 0); }
     if (a === 'whwl') { const q = document.getElementById('whw').value.trim(); if (!q) return; WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(q), 0); }
-    if (a === 'whzip') { const z = document.getElementById('whz').value.replace(/\D/g, ''); if (z.length !== 5) return; localStorage.setItem('msl_zip', z); document.activeElement?.blur(); zipPos(z).then(() => { WH.at = 0; LASTHTML = ''; soft(); }); }
+    if (a === 'whzip') { const z = document.getElementById('whz').value.replace(/\D/g, ''); if (z.length !== 5) return; localStorage.setItem('msl_zip', z); LOG('searched', { detail: 'Local events ' + z }); document.activeElement?.blur(); zipPos(z).then(() => { WH.at = 0; LASTHTML = ''; soft(); }); }
   }, true);
   document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(a.dataset.q), 0); }, true);
   W.home = home;

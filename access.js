@@ -383,7 +383,7 @@ const ACC = (() => {
       ? [r.action === 'opened app' ? 'Opened · ' + scr(r.screen) : scr(r.screen), r.title].filter(Boolean).join(' · ')
       : [r.action, r.title || r.event, r.detail].filter(Boolean).join(' · ');
     const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E(actText(r))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
-    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${sms(p.contact)}${devsOf(u).length ? '' : kv('Device', p.phone || '—')}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).length ? `<div class="accdevs pg"><span>Devices</span>${devChips(u, true)}</div>` : ''}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${p.how ? kv('Referred by', p.how) : ''}
+    return shellP('Person', a.s === 'off' ? 'Turned off' : 'Active', `${name}${sms(p.contact)}${devsOf(u).length ? '' : kv('Device', p.phone || '—')}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).length ? `<div class="accdevs pg"><span>Devices</span>${devChips(u, true)}</div>` : ''}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${(() => { if (!P.ana && Date.now() - (P.anaAt || 0) > 60000) { P.anaAt = Date.now(); db('GET', '/ana').then(d => { P.ana = d; rerender(); }).catch(() => {}); } const z = ((P.ana?.people || []).find(x => x.u === (p.of && P.people[p.of] ? p.of : u)) || {}).zip; return z && z.length ? kv('ZIP codes', z.join(', ')) : ''; })()}${p.how ? kv('Referred by', p.how) : ''}
       ${offb}<div class="accn">New phone: they request from it, you approve, then turn the old one off.</div><h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home', mid = '') {
@@ -418,7 +418,8 @@ const ACC = (() => {
       <h3>Events · 7 days</h3><div class="anev hd"><span></span><b>People</b><b>Screens</b></div>${evs || '<div class="mut">None</div>'}
       <h3>Alerts sent · 7 days</h3>${(A.alerts7 || []).length ? bars(A.alerts7, r => ALN[r[0]] || r[0], r => r[1]) : '<div class="mut">None</div>'}
       <h3>Actions · 30 days</h3>${bars((A.acts || []).filter(r => r[0] && r[0] !== 'joined'), r => r[0][0].toUpperCase() + r[0].slice(1), r => r[1])}
-      <h3>Searches</h3>${srch || '<div class="mut">None</div>'}`;
+      <h3>Searches</h3>${srch || '<div class="mut">None</div>'}
+      <h3>ZIP codes</h3>${(A.zips || []).map(z => `<div class="anev"><span>${E(z[0])}</span><small>${E((z[1] || []).map(who).filter(Boolean).join(', '))} · ${n(z[2])}× · ${E(new Date(z[3]).toLocaleString([], { month: 'short', day: 'numeric' }))}</small></div>`).join('') || '<div class="mut">None</div>'}`;
     return shellP('Analytics', `Updated ${ago(A.at)}`, body, 'people');
   }
   // Analytics: every number opens the people behind it (Neil, 2026-12-14); each row opens that person's page

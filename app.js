@@ -1217,7 +1217,7 @@ function addScreen() {
   const res = SR.res;
   let list = '';
   if (SR.busy) list = `<div class="load">${SR.mode ? E(SR.step || 'Finding events live now…') : 'Searching FloWrestling…'}</div>`;
-  else if (SR.err) list = `<div class="err">${E(SR.err)}</div>`;
+  else if (SR.err && !SR.zipOn) list = `<div class="err">${E(SR.err)}</div>`; // with the ZIP box open its own line shows it
   else if (res && (SR.mode === 'live' || SR.mode === 'local')) list = liveNowList(res);
   else if (res) {
     const now = Date.now(), wk = now + 7 * 864e5;
@@ -1249,7 +1249,7 @@ function addScreen() {
       (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and events without live scoring on Flo aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
   }
   const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
-    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `<div class="lnrow"><button class="btn sec lnow" data-act="livenow"><i></i>Live now</button><button class="btn sec lnow" data-act="localev"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Local events</button></div>${SR.zipOn ? `<form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button></form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}` : ''}`}
+    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `<div class="lnrow"><button class="btn sec lnow" data-act="livenow"><i></i>Live now</button><button class="btn sec lnow" data-act="localev"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Local events</button></div>${SR.zipOn ? `<form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button></form>${'geolocation' in navigator ? `<button class="zloc" data-act="zipme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}` : ''}`}
     ${list}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
   return shell({ title: 'Add an event', back: ['home', 'My Events'], body });
 }
@@ -1335,6 +1335,12 @@ function zipGo() { // Search under the ZIP box (iPhone's number pad has no retur
   if (z.length !== 5) { SR.err = 'Enter a 5-digit ZIP code.'; return draw(addScreen()); }
   localStorage.setItem('msl_zip', z); LOG('searched', { detail: 'Local events ' + z }); return doLiveNow(z);
 }
+function zipMe() { // "Use my location" (Neil, 2026-12-15): the phone asks once; the position only sorts the list, it isn't saved or sent
+  SR.err = ''; SR.step = 'Finding your location…'; SR.busy = true; draw(addScreen());
+  navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Local events · my location' }); doLiveNow('me', [p.coords.latitude, p.coords.longitude]); },
+    e => { SR.busy = false; SR.zipOn = true; SR.err = e.code === 1 ? 'Location is off for MatSideLIVE. Enter a ZIP code instead.' : 'Couldn’t find your location. Enter a ZIP code instead.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); },
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 6e5 });
+}
 async function zipPos(z) { // [lat, lon] of a ZIP from the Mac (Apple's geocoder), kept on the phone; 0 = not found, null = no answer
   let c = {}; try { c = JSON.parse(localStorage.getItem('msl_zipg') || '{}'); } catch (e) {}
   if (c[z]) return c[z];
@@ -1359,16 +1365,16 @@ function liveNowList(res) {
   const today = new Date().toDateString();
   const when = e => { const s = new Date(e.start); return s.toDateString() === today ? 'Today' : s.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
   const mi = e => e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
-  const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip} · next ${LOCAL_DAYS} days`;
+  const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'you' : SR.zip} · next ${LOCAL_DAYS} days`;
   return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
     <h3>${head}</h3>` +
     r.slice(0, 100).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
     (r.length ? '' : `<div class="mut" style="margin-top:8px">${SR.mode === 'live' ? 'No tournament with live data right now.' : 'No tournaments found nearby.'}</div>`);
 }
-async function doLiveNow(local) {
-  const t = Date.now(); SR = { ...SR, q: '', res: null, busy: true, err: '', st: null, live: null, mode: local ? 'local' : 'live', zip: local || '', step: local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
+async function doLiveNow(local, here) {
+  const t = Date.now(); SR = { ...SR, q: '', res: null, busy: true, err: '', st: null, live: null, mode: local ? 'local' : 'live', zip: local || '', step: here ? 'Finding tournaments near you…' : local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
   const redraw = () => { if (route()[0] === 'add' && !route()[1]) draw(addScreen()); };
-  if (local) { SR.pos = await zipPos(local); if (SR.t !== t) return;
+  if (local) { SR.pos = here || await zipPos(local); if (SR.t !== t) return;
     if (!SR.pos) { SR.busy = false; SR.res = null; SR.mode = null; SR.zipOn = true; SR.err = SR.pos === 0 ? `ZIP ${local} wasn’t found.` : 'Couldn’t reach MatSideLIVE. Check the connection and try again.'; return redraw(); }
     SR.step = 'Finding tournaments near you…'; redraw(); }
   else { try { const z = localStorage.getItem('msl_zip'), c = JSON.parse(localStorage.getItem('msl_zipg') || '{}'); SR.pos = z && c[z] ? c[z] : null; } catch (e) { SR.pos = null; } } // Live now: nearest first with miles when a ZIP was saved (no prompt)
@@ -2617,6 +2623,7 @@ document.addEventListener('click', async e => {
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '', mode: '', t: 0, zipOn: false }; return draw(addScreen());
     case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
     case 'zipgo': return zipGo();
+    case 'zipme': return zipMe();
     case 'wlev': { const k = route()[1], o = WL.open[k] || (WL.open[k] = {}); o[v] = !o[v]; const y = scY(); draw(wlPage(k)); scTo(y); return; }
     case 'wlfol': { const p = WL.pg[v]; if (!p) return; const st = Store.get(), fk = key(p.n, p.t); st.fw = st.fw || [];
       const i = st.fw.findIndex(x => (p.pid && x.pid === p.pid) || x.key === fk);

@@ -278,8 +278,8 @@ const WIDE = (() => {
       : `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" placeholder="ZIP" autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button></form>`;
     const fw = Store.get().fw || [];
     const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><div><b><i class="dot" style="background:${w.color && WCOLORS.some(x => x[1] === w.color) ? w.color : '#64748b'}"></i>${E(w.name)}</b><s>${E(w.team || '')}</s></div></a>`).join('');
-    const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off"></form>${zipRow}${near}</div>
-      <h3>Wrestler lookup</h3><div class="whbox"><form data-act="whwl"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name" autocomplete="off"></form>${fol ? `<div class="whfh">Followed</div>${fol}` : ''}</div>`;
+    const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs" class="sbx"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off">${QX}</form>${zipRow}${near}</div>
+      <h3>Wrestler lookup</h3><div class="whbox"><form data-act="whwl" class="sbx"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name" autocomplete="off">${QX}</form>${fol ? `<div class="whfh">Followed</div>${fol}` : ''}</div>`;
     let mid = extra || '';
     const sec = (id, t, l, kind) => l.length ? `<h3 id="sec-${id}">${t}</h3><div class="whgrid">${l.map(e => whCard(e, kind)).join('')}</div>` : '';
     mid += sec('live', 'Live now', grp.live, 'live') + sec('today', 'Today', grp.today, 'soon') + sec('ended', 'Just ended', grp.ended, 'ended') + sec('soon', 'Coming up', grp.soon, 'soon');

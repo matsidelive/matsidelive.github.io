@@ -1124,3 +1124,18 @@ html.wide .whsug .m.sgw{color:#ffb020;font-weight:700}
 /* Use my location under the ZIP box (2026-12-15) */
 .zloc{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:none;border:0;padding:4px 0;color:#60a5fa;font-size:14px;font-weight:600}
 .whzip .whgo{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:5px 12px;font:700 13px inherit;cursor:pointer}
+.zor{display:flex;align-items:center;gap:10px;margin:16px 0 2px;color:var(--t3);font-size:13px}.zor::before,.zor::after{content:"";flex:1;height:1px;background:var(--border)}
+/* ZIP, Search and My location on one line (Neil, 2026-12-15) */
+.zrow{grid-template-columns:104px auto 1fr;align-items:center}.zrow .inp,.zrow .btn{height:44px;box-sizing:border-box}.zrow .inp{padding:0 10px;letter-spacing:.02em;text-align:center}.zrow .btn{display:flex;align-items:center;justify-content:center}.zrow .zloc{margin:0;justify-content:flex-end;white-space:nowrap}
+.zrow .zlm{display:none}@media (max-width:370px){.zrow{grid-template-columns:92px auto 1fr;gap:6px}.zrow .btn{padding:0 12px}.zrow .zlu{display:none}.zrow .zlm{display:inline}}
+/* Add an event, Option A (2026-12-15): arrow inside the event box once typing starts; event box a little stronger than the ZIP row */
+form.qf{position:relative}form.qf .inp{height:50px;border-color:#334155;font-size:16px}form.qf.has .inp{padding-right:52px}
+form.qf .qgo{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:10px;border:0;background:var(--blue);align-items:center;justify-content:center;padding:0}
+form.qf.has .qgo{display:flex}
+.zor span{font-size:12px;font-weight:700;letter-spacing:.12em}
+form.qf input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+form.qf .qclr{display:none;position:absolute;right:50px;top:50%;transform:translateY(-50%);width:36px;height:40px;border:0;background:none;padding:0;align-items:center;justify-content:center}
+form.qf.has .qclr{display:flex}form.qf.has .inp{padding-right:88px}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.sbx{position:relative;display:block}.sbx .qclr{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:40px;border:0;background:none;padding:0;align-items:center;justify-content:center;z-index:1}
+.sbx.has .qclr{display:flex}.sbx.has .inp{padding-right:44px}

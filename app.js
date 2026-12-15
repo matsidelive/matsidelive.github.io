@@ -1213,11 +1213,12 @@ let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '', live: 
 // Add an event is search only: a name search or a pasted Flo link. The automatic nearby list (Flo's whole schedule for up to
 // 14 days, then every event's place, weights and live state) was taken off (Neil, 2026-12-08: "just kind of distracting and
 // creates a load on the app"). loadNear()/nearSection() are kept but no longer called.
+const QX = `<button type="button" class="qclr" data-act="qclr" aria-label="Clear"><svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="9" fill="#475569"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="#0b1020" stroke-width="2" stroke-linecap="round"/></svg></button>`; // our own clear button in every search box (Neil, 2026-12-15: the browser's ✕ differs by device)
 function addScreen() {
   const res = SR.res;
   let list = '';
   if (SR.busy) list = `<div class="load">${SR.mode ? E(SR.step || 'Finding events live now…') : 'Searching FloWrestling…'}</div>`;
-  else if (SR.err && !SR.zipOn) list = `<div class="err">${E(SR.err)}</div>`; // with the ZIP box open its own line shows it
+  else if (false) list = `<div class="err">${E(SR.err)}</div>`; // with the ZIP box open its own line shows it
   else if (res && (SR.mode === 'live' || SR.mode === 'local')) list = liveNowList(res);
   else if (res) {
     const now = Date.now(), wk = now + 7 * 864e5;
@@ -1248,8 +1249,8 @@ function addScreen() {
       r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
       (r.length ? '' : `<div class="mut" style="margin-top:8px">No upcoming tournament on Flo matches that.${hidden ? ' Past events and events without live scoring on Flo aren’t listed.' : ''} Try fewer words, a school or a town, or paste the event’s Flo link here.</div>`);
   }
-  const body = `<form data-act="search"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off"></form>
-    ${res || SR.busy ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `<div class="lnrow"><button class="btn sec lnow" data-act="livenow"><i></i>Live now</button><button class="btn sec lnow" data-act="localev"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Local events</button></div>${SR.zipOn ? `<form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button></form>${'geolocation' in navigator ? `<button class="zloc" data-act="zipme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}` : ''}`}
+  const body = `<form data-act="search" class="qf${SR.q ? ' has' : ''}"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off">${QX}<button type="button" class="qgo" data-act="qgo" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+    ${(res || SR.busy) && SR.mode !== 'local' ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `${`<div class="zor"><span>OR</span></div><form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button>${'geolocation' in navigator ? `<button class="zloc" type="button" data-act="zipme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="zlu">Use my</span><span class="zlm">My</span> location</button>` : ''}</form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}`}`}
     ${list}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
   return shell({ title: 'Add an event', back: ['home', 'My Events'], body });
 }
@@ -1361,11 +1362,12 @@ function liveNowList(res) {
   let r = SR.st ? res.filter(e => new RegExp(',\\s*' + SR.st + '\\s*$').test(e.place)) : res;
   const pos = SR.pos, far = e => pos && e.g ? ixMiles(pos, e.g) : null;
   r = r.map(e => ({ ...e, mi: far(e) }));
-  r.sort(pos ? (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9) : SR.mode === 'live' ? (a, b) => a.place.localeCompare(b.place) || a.title.localeCompare(b.title) : (a, b) => new Date(a.start) - new Date(b.start));
+  const lv = e => ixStarted(e) && hasLive(e) ? 0 : 1; // live ones on top (Neil, 2026-12-15: one ZIP box replaces Live now)
+  r.sort(pos ? (a, b) => lv(a) - lv(b) || (a.mi ?? 1e9) - (b.mi ?? 1e9) : SR.mode === 'live' ? (a, b) => a.place.localeCompare(b.place) || a.title.localeCompare(b.title) : (a, b) => new Date(a.start) - new Date(b.start));
   const today = new Date().toDateString();
   const when = e => { const s = new Date(e.start); return s.toDateString() === today ? 'Today' : s.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
   const mi = e => e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
-  const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'you' : SR.zip} · next ${LOCAL_DAYS} days`;
+  const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'your location' : 'ZIP ' + SR.zip} · next ${LOCAL_DAYS} days`;
   return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
     <h3>${head}</h3>${SR.mode === 'live' && r.length > 1 && !SR.pos && 'geolocation' in navigator ? `<button class="zloc" style="margin:0 0 6px" data-act="liveme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.lerr ? `<div class="mut" style="color:#fb923c;margin-bottom:6px">${E(SR.lerr)}</div>` : ''}` +
     r.slice(0, 100).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
@@ -1678,7 +1680,7 @@ function eventTab(id, m) {
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;
   const wOpen = true; // always open, no collapse (Neil, 2026-12-11: "Don't give the option to collapse this menu. It's fixed as it's the primary data on the page")
   const eq = (m.ui.ewq || '').trim().toLowerCase();
-  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : ''}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
+  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><span class="sbx${m.ui.ewq ? ' has' : ''}"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${QX}</span>${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : ''}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
   const floL = `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
   body = document.documentElement.classList.contains('wide') ? `<div class="evL">${body.slice(0, leftEnd)}${floL}</div>${body.slice(leftEnd)}` : body + floL;
   return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
@@ -1797,7 +1799,7 @@ function wrSheet(id, m) {
   const list = entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; })
     .sort((a, b) => a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Wrestlers</h2>
-    <input id="mwq" class="inp" placeholder="🔍 Search ${list.length} wrestlers" autocomplete="off">
+    <span class="sbx"><input id="mwq" class="inp" placeholder="🔍 Search ${list.length} wrestlers" autocomplete="off">${QX}</span>
     <div class="wrl">${list.map(e => `<button class="wrr${wrPick(m, sel, e.key) ? ' on' : ''}" data-act="fwr" data-v="${E(e.key)}" data-k="${E(e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase())}">${(() => { const f = followsW(id, e.key), c = f && wColor(id, e.key); return `<span class="wst${f ? ' on' : ''}" data-act="wrstar" data-v="${E(e.key)}"${c ? ` style="color:${c}"` : ''}>${f ? '★' : '☆'}</span>`; })()}<b>${E(e.lf)}</b><span>${E(e.code || '')}${e.wt ? ' · ' + E(e.wt) : ''}</span><i>✕</i></button>`).join('')}</div>
     <div class="sfoot"><button class="btn" data-act="closesheet">Done</button><button class="skip" data-act="clearwr">Clear wrestlers</button></div></div></div>`;
 }
@@ -2427,7 +2429,7 @@ function wlList() {
   return list;
 }
 function wlScreen() {
-  const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off"></form><div id="wlres">${wlList()}</div>`;
+  const body = `<form data-act="wls" class="sbx${WL.q ? ' has' : ''}"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off">${QX}</form><div id="wlres">${wlList()}</div>`;
   return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
 async function wlPageLoad(k, n = 0) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); if (r && r.w && r.w.flq && n < 6) setTimeout(() => { if (route()[0] === 'wl' && route()[1] === k) wlPageLoad(k, n + 1); }, 6000); } // flq: the Mac is finding his Flo profile; ask again
@@ -2623,6 +2625,8 @@ document.addEventListener('click', async e => {
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '', mode: '', t: 0, zipOn: false }; return draw(addScreen());
     case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
     case 'zipgo': return zipGo();
+    case 'qclr': { const b = a.closest('.sbx,form.qf'), q = b && b.querySelector('input'); if (q) { q.value = ''; b.classList.remove('has'); q.dispatchEvent(new Event('input', { bubbles: true })); q.focus(); } return; }
+    case 'qgo': { const f = document.querySelector('form.qf'); if (f) f.requestSubmit(); return; } // arrow in the event box (Option A, Neil + ChatGPT review, 2026-12-15)
     case 'zipme': return zipMe();
     case 'liveme': SR.lerr = ''; navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Live now · my location' }); SR.pos = [p.coords.latitude, p.coords.longitude]; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, e => { SR.lerr = e.code === 1 ? 'Location is off for MatSideLIVE.' : 'Couldn’t find your location.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, { timeout: 15000, maximumAge: 6e5 }); return;
     case 'wlev': { const k = route()[1], o = WL.open[k] || (WL.open[k] = {}); o[v] = !o[v]; const y = scY(); draw(wlPage(k)); scTo(y); return; }
@@ -2737,6 +2741,7 @@ document.addEventListener('submit', e => {
   if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
 });
 document.addEventListener('input', e => {
+  { const b = e.target.closest?.('.sbx,form.qf'); if (b) b.classList.toggle('has', !!e.target.value); }
   if (e.target.id === 'wlq') return wlTyped(e.target.value);
   if (e.target.id === 'tq') { // filter the team list in place, so the keyboard stays open
     const r = route(), m = model(r[1]), q = e.target.value.trim().toLowerCase(); m.ui.tq = e.target.value; let n = 0;

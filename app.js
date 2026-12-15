@@ -2372,7 +2372,7 @@ function wlPage(k) {
   if (!v) return shell({ title: 'Wrestler lookup', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
   const st = Store.get(), fk = key(v.n, v.t), on = (st.fw || []).some(x => (v.pid && x.pid === v.pid) || x.key === fk);
   const fl = v.pid ? `https://www.flowrestling.org/people/${v.pid}` : '', rwl = v.rw ? `https://www.rankwrestlers.com/wrestler/${v.rw}` : '';
-  const C = v.career || [], add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0), cur = seaOf(new Date().toISOString().slice(0, 10)), sea = C.filter(x => x[0] === cur);
+  const C = (v.career && v.career.length ? v.career : v.grid) || [], ixg = !(v.career && v.career.length), add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0), cur = seaOf(new Date().toISOString().slice(0, 10)), sea = C.filter(x => x[0] === cur);
   const W = add(C, 2), L = add(C, 3);
   const g = v.rank?.gr ? GRD[v.rank.gr] || v.rank.gr : v.gr ? GRD[v.gr] || v.gr : '';
   let b = `<div class="pfid"><div class="l1">${[E(schoolName(v.t)), g && E(g), v.y && `Class of ${v.y}`].filter(Boolean).join(' · ')}</div>${v.h ? `<div class="l2">${E(v.h)}</div>` : ''}
@@ -2380,11 +2380,11 @@ function wlPage(k) {
     <div class="pfb"><button class="${on ? 'on' : ''}" data-act="wlfol" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button></div></div>`;
   const tl = [];
   if (v.rec) tl.push(`<a href="#" data-act="pfgo" data-v="wl-s-${cur}"><b>${E(v.rec.replace('-', '–'))}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · ') || 'This season')}</small></a>`);
-  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="wl-sea"><b>${W}–${L}</b><span>Career</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
+  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="wl-sea"><b>${W}–${L}</b><span>${ixg ? 'In the index' : 'Career'}</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
   if (v.rank?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(v.rank.r)}</b><span>NC ${E(String(v.rank.wt || ''))}</span><small>RankWrestlers</small></a>`);
   if (v.rank?.rec && !v.rec) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(v.rank.rec.replace('-', '–'))}</b><span>This season</span><small>HS</small></a>`);
   if (tl.length) b += `<div class="pfsec"><b>Record</b></div><div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
-  if (C.length) b += `<div class="pfsec pfa" id="wl-sea"><b>Season by season</b></div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="wl-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
+  if (C.length) b += `<div class="pfsec pfa" id="wl-sea"><b>Season by season</b>${ixg ? '<span>From the index</span>' : ''}</div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="wl-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
   // every bout in the index, by season, then event (newest first); an event's bouts open with a tap, the latest two open to start
   const evs = new Map(); for (const r of v.b || []) { const ek = r[0] + '|' + r[1]; if (!evs.has(ek)) evs.set(ek, { d: r[0], n: (v.ev[r[1]] || [r[1]])[0], r: [] }); evs.get(ek).r.push(r); }
   const list = [...evs.entries()], op = WL.open[k] || (WL.open[k] = Object.fromEntries(list.slice(0, 2).map(([ek]) => [ek, true])));

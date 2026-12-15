@@ -46,7 +46,9 @@ const ACC = (() => {
     if (android) return /; wv\)/.test(ua) ? { name: '', inapp: true } : /Chrome\/\d/.test(ua) ? { name: 'Chrome', ok: true } : { name: '' };
     return { name: '' };
   })();
-  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  // installed = anything but a normal browser tab: Chrome on a PC can open the installed app in a mode other than standalone (Neil's PC, 2026-12-15:
+  // the app window showed the install screen); a browser that doesn't know display-mode at all falls back to the standalone checks
+  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || (matchMedia('(display-mode: browser)').media !== 'not all' && !matchMedia('(display-mode: browser)').matches);
 
   // ---------- Signing in (anonymous; one private ID per Home Screen icon) ----------
   let T = ls.get('msl_auth'); // {uid, id, rt, exp}
@@ -465,5 +467,5 @@ const ACC = (() => {
     await db('PATCH', `/log/${T.uid}`, out);
   }
   const write = (method, path, body) => me() ? db(method, path, body) : Promise.reject(new Error('not in')); // notify.js: this phone's own /push and /fol
-  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, get ownDev() { return !!S.ownDev; }, device: { phone, os, browser, standalone } };
+  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, get ownDev() { return !!S.ownDev; }, device: { phone, os, browser, standalone, name: devName, dk } };
 })();

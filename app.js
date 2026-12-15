@@ -935,7 +935,11 @@ const User = {
 };
 let gateShown = false, visitLogged = false, joined = false;
 function needGate() { const u = User.get(); if (!u || !u.name) return true; if (['on', 'nofix'].includes(NB.status)) return false; return !(wasAllowed && ['want', 'asking'].includes(NB.status)); } // returning people go straight in while the phone finds them
-function device() { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Other'; }
+function device() { try { if (ACC.device?.name) return ACC.device.name; } catch (e) {} const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Other'; }
+// device details on every usage row, for troubleshooting (Neil, 2026-12-15: "this will be important for troubleshooting problems")
+function devInfo() { const u = navigator.userAgent, os = (u.match(/OS (\d+[_.]\d+)/) || u.match(/Android [\d.]+/) || u.match(/Windows NT [\d.]+/) || u.match(/Mac OS X [\d_]+/) || [''])[0].replace(/_/g, '.');
+  let inst = false; try { inst = !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches); } catch (e) {}
+  return { v: BOOTLOG.v, br: (() => { try { return ACC.device?.dk || ''; } catch (e) { return ''; } })(), os, scr: `${screen.width}x${screen.height}`, win: `${innerWidth}x${innerHeight}`, app: inst ? 'installed' : 'browser', wide: document.documentElement.classList.contains('wide') ? 1 : 0 }; }
 let logQ = []; try { logQ = JSON.parse(localStorage.getItem('msl_logq') || '[]'); } catch (e) {}
 const saveQ = () => { try { localStorage.setItem('msl_logq', JSON.stringify(logQ.slice(-300))); } catch (e) {} };
 function LOG(action, x = {}) {
@@ -943,7 +947,7 @@ function LOG(action, x = {}) {
   const r = route(), ev = x.event || ((r[0] === 'e' || r[0] === 'add') && r[1]) || '';
   const title = x.title || (ev && (Store.ev(ev)?.title || M[ev]?.info?.title)) || '';
   logQ.push({ time: new Date().toISOString(), name: u.name, phone: u.id, action, event: ev, title, detail: x.detail || '', screen: location.hash.slice(1) || 'home',
-    lat: NB.loc?.lat ?? '', lon: NB.loc?.lon ?? '', accuracy: NB.loc?.acc ?? '', located: NB.loc ? new Date(NB.loc.at).toISOString() : '', device: device(),
+    lat: NB.loc?.lat ?? '', lon: NB.loc?.lon ?? '', accuracy: NB.loc?.acc ?? '', located: NB.loc ? new Date(NB.loc.at).toISOString() : '', device: device(), ...devInfo(),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' });
   saveQ(); flushLog();
 }

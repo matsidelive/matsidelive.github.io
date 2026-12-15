@@ -278,7 +278,7 @@ const WIDE = (() => {
     const sg = typeof SUG !== 'undefined' ? SUG.list() : []; if (sg.length) mid += `<h3>Suggested based on who you follow</h3>` + sg.map(e => sugCard(e)).join('');
     if (!mid) mid = '<h3>Coming up</h3><div class="whnone">No events yet</div>';
     let right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
-    if (typeof RPX !== 'undefined' && RPX.allowed()) right += `<h3 class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Event</h3>` + (HRPL ? `<div class="whgrid">${whCard({ ...RPX.card(), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')}</div>` : ''); // under Previous Events, collapsed (Neil, 2026-12-15)
+    if (typeof RPX !== 'undefined' && RPX.allowed()) right += `<h3 class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Event <span>(1)</span></h3>` + (HRPL ? `<div class="whgrid">${whCard({ ...RPX.card(), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')}</div>` : ''); // under Previous Events, collapsed (Neil, 2026-12-15)
     return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;
   }
   setInterval(() => { if (!W.on) return; document.querySelectorAll('.whcd[data-t]').forEach(b => { b.textContent = cdShort(+b.dataset.t - Date.now()); }); }, 1000);

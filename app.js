@@ -907,7 +907,7 @@ function home() {
   const sug = SUG.list(); if (sug.length) body += `<h3 id="sec-sug">Suggested based on who you follow</h3>` + sug.map(e => SUG.card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
   if (typeof RPX !== 'undefined' && RPX.allowed()) body += `<h3 id="sec-rpl" class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Event</h3>` + (HRPL ? `<div class="card evc"><a href="#e/${RPX.ID}/auto"><div class="t"><span class="pill live">● Replay</span> Blue Collar Cycle Championship</div><div class="mut">Highland Recreation Center, Hickory · busiest hour, looped</div></a></div>` : '');
-  body += `<a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" style="margin-top:10px" onclick="WL.from='home'">Wrestler lookup</a>`;
+  body += `<div class="hbtns"><a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" onclick="WL.from='home'">Wrestler lookup</a></div>`; // side by side, half height (Neil, 2026-12-15)
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
   return shell({ logo: 'home', title: 'My Events', meta: sum, body });

@@ -843,7 +843,7 @@ body.rp #app>.body{padding-bottom:90px}
 .wrl.al .wrr.gt .wd{left:var(--tc)}.wrl.al .wrr.gt:has(.wd) b{max-width:calc(var(--tc) - 80px)} /* grouped by team: division under TEAM, where the code would be */
 
 /* Group by: DIV, TEAM, WEIGHT narrow so the values under them sit to the right and names get the room (Neil, 2026-12-13: "Abbreviate division where necessary to div. Compress columns so more of the wrestlers name is seen") */
-.wsrt button[data-v=div],.wsrt button.na{flex:none;width:42px}.wsrt button[data-v=team]{flex:none;width:50px}.wsrt button[data-v=wt]{flex:none;width:58px}
+.wsrt button[data-k=div],.wsrt button.na{flex:none;width:42px}.wsrt button[data-k=team]{flex:none;width:50px}.wsrt button[data-k=wt]{flex:none;width:58px}
 
 /* star narrower, less indent (Neil, 2026-12-13: "There's a lot of space taken up for the star") */
 .wrl .wrr{gap:5px;padding-left:8px;padding-right:8px}.wrr .fs{width:16px;font-size:14px}.wrl.al .wrr[data-g]{padding-left:16px}
@@ -1055,3 +1055,17 @@ a.antile:active,a.anev:active{background:var(--chip)}a.ancol:active i{opacity:.7
 .accstep{font-size:15px;color:var(--t1);margin-top:6px}
 .accsteps{text-align:center;margin-top:6px}.accsteps>b,.accsteps>span{display:block}.accsteps>b{font-size:15px;color:var(--t1);margin-bottom:6px}.accsteps>span{font-size:14px;color:var(--t2);margin-top:3px}
 /* access buttons fit their text on big screens; phones keep full width (Neil, 2026-12-15: "why is the button so wide?") */ @media (min-width:700px){.accc .btn:not(.accbtns .btn){display:table;width:auto;min-width:220px;padding:12px 32px;margin-left:auto;margin-right:auto}}
+
+/* Group by: clear ✕ instead of NONE (Neil, 2026-12-15: "need a clear filter icon near or on group by vs taking up a whole button") */ .wsrt .wsg{flex:1;align-self:stretch}.wsrt button.wsx{flex:none;width:30px;border-left:0!important;color:var(--lblue)}.wsrt button.wsx i{font-size:13px;font-style:normal}.wsrt button.wsx.off{color:#475569;pointer-events:none}.wsrt .wsg+button{border-left:1px solid var(--line)}
+/* wide: every column is a pane, with the same border and background as the Wrestlers pane (Neil, 2026-12-15: "consistent through all pages") */
+html.wide .evL{display:contents}
+@media (min-width:1100px){html.wide .evL{display:block;grid-column:1;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px 14px 16px;margin:0 0 10px}html.wide .evL>:first-child{margin-top:0}}
+html.wide #app>.body.wsplit{gap:14px;padding:14px}
+html.wide .wp:not(.wadd){border:1px solid var(--line)!important;border-radius:12px;background:var(--card)}
+html.wide .wp+.wp{border-left:1px solid var(--line)}
+html.wide .wph{background:var(--card);border-radius:12px 12px 0 0}
+/* wide loading in panes (Neil, 2026-12-15) */ html.wide .ldR{display:none}
+@media (min-width:1100px){html.wide .ldw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}html.wide #app:has(>nav.tabs)>.body:has(>.ldw){padding-left:max(24px,calc((100% - 1200px) / 2));padding-right:max(24px,calc((100% - 1200px) / 2))}
+html.wide .ldL,html.wide .ldR{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px}html.wide .ldL .ldc{margin-top:0}
+html.wide .ldR{display:flex;flex-direction:column;gap:10px}html.wide .ldR .sk.h{width:90px;height:14px}html.wide .ldR .sk.q{height:42px;border-radius:12px}html.wide .ldR .sk.g{height:30px}
+html.wide .skr{display:flex;align-items:center;gap:12px;height:20px}html.wide .skr .sk.s{width:14px;height:14px;border-radius:50%}html.wide .skr .sk.n{height:12px}html.wide .skr .sk.t{width:34px;height:10px;margin-left:auto}html.wide .skr .sk.t+.sk.t{margin-left:0}}

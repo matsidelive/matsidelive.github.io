@@ -1405,7 +1405,13 @@ function loadingScreen(id, m, page) {
   const sv = Store.ev(id) || {}, inf = m.info || sv;
   const sk = Array.from({ length: 4 }, () => `<div class="skc"><i class="sk a"></i><div><i class="sk b"></i><i class="sk c"></i><i class="sk b"></i></div><i class="sk a"></i></div>`).join('');
   const tabsOn = ['event', 'now', 'bouts', 'brackets', 'scores'].includes(page) ? page : 'event'; // events open on Event, so 'auto' loads under EVENT
-  return shell({ ev: inf.title || 'Loading', title: { event: 'Event', now: 'Mats', bouts: 'Bouts', brackets: 'Brackets', scores: 'Scores' }[tabsOn], meta: `<b class="tks">LOADING</b> · from FloWrestling`, preInfo: inf, tabs: true, id, active: tabsOn, dimTabs: true, body: loadingCard(m) + sk });
+  return shell({ ev: inf.title || 'Loading', title: { event: 'Event', now: 'Mats', bouts: 'Bouts', brackets: 'Brackets', scores: 'Scores' }[tabsOn], meta: `<b class="tks">LOADING</b> · from FloWrestling`, preInfo: inf, tabs: true, id, active: tabsOn, dimTabs: true, body: document.documentElement.classList.contains('wide') ? ldWide(m, sk) : loadingCard(m) + sk });
+}
+// wide: loading looks like the two panes it opens into, checklist and cards on the left, a ghost wrestler list on the right (Neil, 2026-12-15:
+// "the ghosted cards during load may not be fitting for larger screens")
+function ldWide(m, sk) {
+  const rows = Array.from({ length: 14 }, (_, i) => `<div class="skr"><i class="sk s"></i><i class="sk n" style="width:${38 + (i * 37) % 30}%"></i><i class="sk t"></i><i class="sk t"></i></div>`).join('');
+  return `<div class="ldw"><div class="ldL">${loadingCard(m)}${sk}</div><div class="ldR"><i class="sk h"></i><i class="sk q"></i><i class="sk g"></i>${rows}</div></div>`;
 }
 // Event routes
 async function eventRoute(id, page, rest, isSoft) {
@@ -1513,7 +1519,7 @@ function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths 
 }
 let EVCL = 0;
 // school code centered under TEAM and weight under WEIGHT in the Group by row, measured from the row itself (Neil, 2026-12-11: "get the school and the weight to line up properly under the filter header")
-function alignW() { fadeCut(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-v="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.style.setProperty('--dc', c('div') + 'px'); l.classList.add('al');
+function alignW() { fadeCut(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-k="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.style.setProperty('--dc', c('div') + 'px'); l.classList.add('al');
   // each name runs to 8 px before that row's own first value (Neil, 2026-12-13: "a lot of unused space between the name and the division text after you fade it")
   const R = [...l.querySelectorAll('.wrr')].filter(r => r.offsetParent).map(r => { const b = r.querySelector('b'), v = [...r.querySelectorAll('i.wd,i.wc,i.ww')].filter(e => e.textContent && e.offsetParent); return b && v.length ? [b, Math.min(...v.map(e => e.getBoundingClientRect().left)) - b.getBoundingClientRect().left - 8] : null; }).filter(Boolean);
   for (const [b, w] of R) b.style.maxWidth = Math.max(40, w) + 'px'; }
@@ -1528,7 +1534,8 @@ function evClock() { if (EVCL) return; const tick = () => { const els = document
 // one Group by control for every view, the search box above it for all of them (Neil, 2026-12-11: "combine them all and just do a group by team weight division and keep the search bar to top")
 // Division stays in the row but greyed out when the event has one division (Neil, 2026-12-11: "wanna have it there but grade out. There are tournaments coming up with multiple divisions")
 function nDivs(m) { return new Set(entrants(m).map(e => e.div).filter(Boolean)).size; }
-function wsortBar(m) { const one = nDivs(m) < 2, v = one && m.ui.wsort === 'div' ? 'name' : (m.ui.wsort || 'name'); return `<div class="wsrt"><em>Group by</em>${[['name', 'None'], ['div', 'Div'], ['team', 'Team'], ['wt', 'Weight']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}${k === 'div' && one ? ' na' : ''}"${k === 'div' && one ? ' disabled' : ` data-act="wsort" data-v="${k}"`}><i>${l}</i></button>`).join('')}</div>`; }
+function wsortBar(m) { const one = nDivs(m) < 2, v = one && m.ui.wsort === 'div' ? 'name' : (m.ui.wsort || 'name'); // no NONE segment: a clear ✕ after GROUP BY (dimmed while nothing is grouped), and a picked segment tapped again clears too (Neil, 2026-12-15)
+  return `<div class="wsrt"><em>Group by</em><button class="wsx${v === 'name' ? ' off' : ''}" data-act="wsort" data-v="name" aria-label="Clear grouping"><i>✕</i></button><span class="wsg"></span>${[['div', 'Div'], ['team', 'Team'], ['wt', 'Weight']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}${k === 'div' && one ? ' na' : ''}"${k === 'div' && one ? ' disabled' : ` data-act="wsort" data-v="${v === k ? 'name' : k}"`} data-k="${k}"><i>${l}</i></button>`).join('')}</div>`; }
 function wrList(id, m, ents, eq) {
   const v = m.ui.wsort === 'div' && nDivs(m) < 2 ? 'name' : (m.ui.wsort || 'name'), wn = w => { const n = parseFloat(w); return isNaN(n) ? 1e9 : n; };
   // groups start collapsed; a heading opens its group (Neil, 2026-12-11: "When you click group by that it has sub-grouping that are collapsed"); a search shows every match
@@ -1628,12 +1635,14 @@ function eventTab(id, m) {
   // no Teams dropdown once wrestlers are entered: teams are followed from their heading in Group by Team (Neil, 2026-12-11: "I don't think we need teams, just have the grid below and have it open by default")
   const tHtml = `<div class="fset folw${m.ui.folT ? ' on' : ''}"><button class="fsh" data-act="folt"><b>Teams</b><span>${fTeams.length ? fN(fTeams.length) : E(tSum)}</span><i>▾</i></button>${m.ui.folT ? `<div class="folb">${T.length ? `<div class="mut" style="margin:0 2px 8px">Tap ☆ to follow a team</div><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut">No teams are posted on FloWrestling yet. They appear here as soon as the event lists them.</div>'}</div>` : ''}</div>`;
   const ents = (() => { const seen = new Set(); return entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; }).sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' })); })();
+  const leftEnd = body.length; // wide: the columns before the wrestler list go in one pane (Neil, 2026-12-15)
   if (!ents.length) body += tHtml;
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;
   const wOpen = true; // always open, no collapse (Neil, 2026-12-11: "Don't give the option to collapse this menu. It's fixed as it's the primary data on the page")
   const eq = (m.ui.ewq || '').trim().toLowerCase();
   body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
-  body += `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
+  const floL = `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
+  body = document.documentElement.classList.contains('wide') ? `<div class="evL">${body.slice(0, leftEnd)}${floL}</div>${body.slice(leftEnd)}` : body + floL;
   return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
 function latestRow(id, m, b) {

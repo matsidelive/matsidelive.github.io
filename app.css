@@ -1123,3 +1123,4 @@ html.wide .whsug .m.sgw{color:#ffb020;font-weight:700}
 .wltr{display:flex;align-items:center;gap:4px}.wltr .hr{flex:1;min-width:0}.wlts{flex:none;width:34px;height:40px;background:none;border:0;color:#64748b;font-size:19px}.wlts.on{color:#3b82f6}
 /* Use my location under the ZIP box (2026-12-15) */
 .zloc{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:none;border:0;padding:4px 0;color:#60a5fa;font-size:14px;font-weight:600}
+.whzip .whgo{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:5px 12px;font:700 13px inherit;cursor:pointer}

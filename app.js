@@ -1580,7 +1580,12 @@ function eventTab(id, m) {
     body += followCard();
     // placers: at multi-division events each row carries its division, so two 57s read 57 · 8U G and 57 · 10U (Neil's Blue Collar screenshot, 2026-12-15: "This screen missing important distinctions between wrestlers"); a row opens the wrestler
     const pmd = divsOf(m).length > 1;
-    for (const t of f.teams) { const pl = placersOf(m, t); if (pl.length) body += `<h3>${E(t)} placers</h3>` + pl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span>${pmd && p.div ? `<span class="pdv">${E(divShort(p.div))}</span>` : ''}<span class="r">${E(p.wt)}</span></a>`).join(''); }
+    for (const t of f.teams) { const pl = placersOf(m, t); if (!pl.length) continue; body += `<h3>${E(t)} placers</h3>`;
+      const row = p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></a>`;
+      if (!pmd) { body += pl.map(row).join(''); continue; }
+      // grouped by division, smallest first (Neil, 2026-12-15: "Group by divisions small to large")
+      const dv = divsOf(m), di = d => { const k = dv.indexOf(d); return k < 0 ? 99 : k; }, gs = [...new Set(pl.map(p => p.div))].sort((a, b) => di(a) - di(b));
+      for (const g of gs) body += `<div class="pdh">${E(g || 'Other')}</div>` + pl.filter(p => p.div === g).map(row).join(''); }
   } else if (live) {
     title = 'Event'; meta = `<span class="ldot"></span><b class="lvt">LIVE</b> · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));

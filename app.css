@@ -1047,3 +1047,5 @@ a.antile:active,a.anev:active{background:var(--chip)}a.ancol:active i{opacity:.7
 .dux .dxn{margin:2px 0 2px;text-align:center;font-size:20px;font-weight:800;color:var(--t1)} /* name on a dual event's team or wrestler page */
 
 .hr .pdv{flex:none;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mut);margin:0 12px 0 8px;white-space:nowrap} /* placers: division before the weight */
+
+/* People card devices on one line (Neil, 2026-12-15: "I don't want the device list to grow card size") */ .accdl{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;height:var(--mh,15px)}.accdl>span{flex:none}.accdl .accdev{flex:none;font-size:11px;line-height:13px;padding:0 7px}

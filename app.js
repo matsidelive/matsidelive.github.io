@@ -1730,7 +1730,7 @@ function nowTab(id, m) {
   let body = fb;
   if (!mats.length) {
     body += m.bouts.length && m.bouts.every(b => b.done) ? `<div class="card"><b>All bouts are finished.</b></div>`
-      : `<div class="card"><b>No bouts on the mats yet.</b></div>`; // no explaining lines (no-filler rule, 2026-12-13)
+      : `<div class="card wempty"><b>No bouts on the mats yet.</b></div>`; // no explaining lines (no-filler rule, 2026-12-13)
   } else {
     // Every mat of the event always has a card (Neil, 2026-12-08). With a filter, mats with a matching bout move to the top and their
     // collapsed card is the next matching bout; the rest stay, greyed, still showing what's on them now.

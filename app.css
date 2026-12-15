@@ -1069,3 +1069,13 @@ html.wide .wph{background:var(--card);border-radius:12px 12px 0 0}
 html.wide .ldL,html.wide .ldR{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px}html.wide .ldL .ldc{margin-top:0}
 html.wide .ldR{display:flex;flex-direction:column;gap:10px}html.wide .ldR .sk.h{width:90px;height:14px}html.wide .ldR .sk.q{height:42px;border-radius:12px}html.wide .ldR .sk.g{height:30px}
 html.wide .skr{display:flex;align-items:center;gap:12px;height:20px}html.wide .skr .sk.s{width:14px;height:14px;border-radius:50%}html.wide .skr .sk.n{height:12px}html.wide .skr .sk.t{width:34px;height:10px;margin-left:auto}html.wide .skr .sk.t+.sk.t{margin-left:0}}
+html.wide .wempty{max-width:640px;margin-left:auto;margin-right:auto}
+/* wide: sheets as centered dialogs; empty Control Center; resize bars; drag panes (Neil, 2026-12-15) */
+html.wide .sheetbg{align-items:center}html.wide .sheet{border-radius:16px;max-height:80vh;box-shadow:0 20px 60px #000c}html.wide .sheet .grab{display:none}html.wide .sheet .sfoot{bottom:-20px}
+html.wide .wp.wccempty{flex:0 1 640px;margin:0 auto;align-self:flex-start;padding:18px 20px}html.wide .wccempty h2{font-size:17px;font-weight:800;color:var(--hi);margin:0 0 8px}
+html.wide .wsplit>.wp{position:relative}
+html.wide .wrz{flex:none;position:relative;align-self:stretch;width:14px;margin-left:-14px;cursor:col-resize;z-index:5}html.wide .wrz::after{content:'';position:absolute;top:50%;left:5px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#334155;transition:background .15s}
+html.wide .wrz:hover::after,html.wrzing .wrz::after{background:#3b82f6}html.wrzing,html.wrzing *{cursor:col-resize!important;user-select:none}
+html.wide .wsplit.cc .wph{cursor:grab}html.wdragging,html.wdragging *{cursor:grabbing!important;user-select:none}
+html.wide .wp.wdrag{z-index:8;opacity:.9;box-shadow:0 12px 40px #000c;border-color:#3b82f6!important}html.wide .wp.wdropL{box-shadow:inset 3px 0 0 #3b82f6}html.wide .wp.wdropR{box-shadow:inset -3px 0 0 #3b82f6}
+html.wide .wccempty .sheet{max-width:none;width:100%;box-shadow:none;padding:0;border-radius:0;max-height:none;background:none;overflow:visible}

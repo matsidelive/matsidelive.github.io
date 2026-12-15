@@ -95,7 +95,9 @@ const WIDE = (() => {
     const head = (k, t, i) => `<div class="wph"><b>${E(t)}</b>${i == null ? `<button class="wpin" data-act="ccpin" data-v="${E(k)}">Keep</button><a class="wpx" href="#e/${E(id)}/cc" aria-label="Close">✕</a>` : `<button class="wpx" data-act="ccx" data-v="${i}" aria-label="Close">✕</button>`}</div>`;
     const ps = keys.map((k, i) => { const [t, b, c] = ccPane(id, m, k); return pane(`${id}:cc:${k}`, 'C ' + (c || ''), b, head(k, t, i)); });
     if (temp) { const [t, b, c] = ccPane(id, m, temp); ps.push(pane(`${id}:cc:${temp}`, 'C tmp ' + (c || ''), b, head(temp, t))); }
-    ps.push(`<section class="wp wadd"><button class="waddb" data-act="ccadd"><b>+</b>Add pane</button></section>`);
+    // no panes: the choices sit on the page instead of an empty row (Neil, 2026-12-15: "this can be improved")
+    if (!ps.length) ps.push(`<section class="wp wccempty"><div class="wpi"><div class="sheet"><h2>Add pane</h2>${ccSheet(id, m)}</div></div></section>`);
+    else ps.push(`<section class="wp wadd"><button class="waddb" data-act="ccadd"><b>+</b>Add pane</button></section>`);
     const h = shell({ ev: m.info.title, title: 'Control Center', tabs: true, id, active: 'cc', body: '' });
     return wrap(h, ps, 'cc' + (temp ? ' hastmp' : ''));
   }
@@ -105,13 +107,12 @@ const WIDE = (() => {
     const f = fol(id), st = Store.get(), fw = entrants(m).filter(p => followsW(id, p.key));
     const brs = m.divs.flatMap(d => d.brackets.map(br => [br.id, String(br.weight) + (m.divs.length > 1 ? ' ' + d.name : '')]));
     const sec = (t, n, items) => items.length ? `<div class="sgh">${t}</div><div class="fchips fg${n}">${items.join('')}</div>` : '';
-    return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Add pane</h2>
-      ${sec('Screens', 4, [b('bouts', 'Bouts'), b('now', 'Mats'), b('scores', 'Scores'), b('event', 'Event')])}
+    return `${sec('Screens', 4, [b('bouts', 'Bouts'), b('now', 'Mats'), b('scores', 'Scores'), b('event', 'Event')])}
       ${sec('One mat', 4, mats.map(x => b('mat:' + x, ML(x))))}
       ${sec('Following', 3, [...fw.map(p => b('w:' + p.key, p.name)), ...f.teams.map(t => b('t:' + t, schoolName(t)))])}
-      ${sec('Bracket', 6, brs.map(([k, l]) => b('wt:' + k, l)))}
-      <div class="sfoot"><button class="btn" data-act="closesheet">Done</button></div></div></div>`;
+      ${sec('Bracket', 6, brs.map(([k, l]) => b('wt:' + k, l)))}`;
   }
+  const ccSheetOf = (id, m) => `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Add pane</h2>${ccSheet(id, m)}<div class="sfoot"><button class="btn" data-act="closesheet">Done</button></div></div></div>`;
 
   // ---- rail: Control Center after the fixed tabs ----
   const CCI = '<rect x="3" y="4" width="5" height="16" rx="1.3"/><rect x="10" y="4" width="5" height="16" rx="1.3"/><path d="M19.5 9v6M16.5 12h6"/>';
@@ -123,6 +124,7 @@ const WIDE = (() => {
   W.after = () => {
     if (check()) { LASTHTML = ''; setTimeout(render); return; } // sign-in finished after the first screen: switch now
     if (!W.on) return;
+    rzApply();
     $app.querySelectorAll('.wp[data-sk]').forEach(p => { const y = SCY[p.dataset.sk]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; });
     const row = $app.querySelector('.wsplit.cc');
     if (row) { const x = SCY['x:' + location.hash]; if (row.classList.contains('hastmp') && snapTo !== location.hash) { snapTo = location.hash; row.scrollLeft = row.scrollWidth; } else if (x != null) row.scrollLeft = x; }
@@ -140,8 +142,8 @@ const WIDE = (() => {
       return; } // only this pane's bracket goes full screen
     if (!['ccadd', 'ccpick', 'ccx', 'ccpin', 'brfit'].includes(act)) return;
     e.preventDefault(); e.stopPropagation();
-    if (act === 'ccadd' && m) return openSheet(ccSheet(id, m));
-    if (act === 'ccpick') { const l = ccGet(), i = l.indexOf(v); i < 0 ? l.push(v) : l.splice(i, 1); ccSet(l); const s = document.querySelector('.sheet'), y = s?.scrollTop; openSheet(ccSheet(id, m)); const n = document.querySelector('.sheet'); if (n && y) n.scrollTop = y; LASTHTML = ''; return soft(); }
+    if (act === 'ccadd' && m) return openSheet(ccSheetOf(id, m));
+    if (act === 'ccpick') { const l = ccGet(), i = l.indexOf(v); i < 0 ? l.push(v) : l.splice(i, 1); ccSet(l); const s = document.querySelector('.sheet'), y = s?.scrollTop; if (s) { openSheet(ccSheetOf(id, m)); const n = document.querySelector('.sheet'); if (n && y) n.scrollTop = y; } LASTHTML = ''; return soft(); }
     if (act === 'ccx') { const l = ccGet(); l.splice(+v, 1); ccSet(l); LASTHTML = ''; return soft(); }
     if (act === 'ccpin') { const l = ccGet(); if (!l.includes(v)) l.push(v); ccSet(l); return go(`e/${id}/cc`); }
     if (act === 'brfit') { const sc = a.closest('.wp, .body')?.querySelector('.brsc'), row = sc?.querySelector('.brrow'); if (!row) return;
@@ -154,6 +156,48 @@ const WIDE = (() => {
     BRZ = Math.max(Math.min(0.35, BRZ), Math.min(2, BRZ * Math.exp(-e.deltaY * 0.01))); brZoomApply(); }, { passive: false });
   let gz = 1; document.addEventListener('gesturestart', e => { if (W.on && e.target.closest?.('.brsc')) { e.preventDefault(); gz = BRZ; } });
   document.addEventListener('gesturechange', e => { if (W.on && e.target.closest?.('.brsc')) { e.preventDefault(); BRZ = Math.max(Math.min(0.35, gz), Math.min(2, gz * e.scale)); brZoomApply(); } });
+
+  // ---- resize: a bar on each pane's right edge; widths kept on this device (a Mac window and an iPad differ) (Neil, 2026-12-15: "no resize drag bar") ----
+  const RZK = 'msl_ccw', rzGet = () => { try { return JSON.parse(localStorage.getItem(RZK)) || {}; } catch (e) { return {}; } };
+  const rzKey = p => (p.dataset.sk || '').replace(/^\d+:/, '').replace(/^(R):.*/, '$1'); // the right pane of a split is one width whatever it shows
+  function rzApply() {
+    const W0 = rzGet();
+    $app.querySelectorAll('.wsplit > .wp[data-sk]').forEach(p => {
+      const nx = p.nextElementSibling, last = !nx || nx.classList.contains('wadd');
+      if (!last && !nx.classList.contains('wrz')) p.insertAdjacentHTML('afterend', '<i class="wrz" title="Drag to resize · double-click to reset"></i>'); // a bar between panes, not inside one (panes scroll)
+      const w = W0[rzKey(p)]; if (w) { p.style.flex = `0 0 ${w}px`; p.style.maxWidth = 'none'; p.style.minWidth = '0'; } else { p.style.flex = ''; p.style.maxWidth = ''; p.style.minWidth = ''; }
+    });
+  }
+  let RZ = null;
+  document.addEventListener('pointerdown', e => {
+    if (!W.on) return;
+    const h = e.target.closest?.('.wrz');
+    if (h) { const p = h.previousElementSibling; RZ = { p, x: e.clientX, w: p.getBoundingClientRect().width }; h.setPointerCapture?.(e.pointerId); document.documentElement.classList.add('wrzing'); e.preventDefault(); return; }
+    const hd = e.target.closest?.('.wsplit.cc .wph'); if (!hd || e.target.closest('button, a')) return;
+    const p = hd.parentElement, i = p.querySelector('[data-act="ccx"]')?.dataset.v; if (i == null) return; // only saved panes move
+    DR = { p, i: +i, x: e.clientX, on: false, id: e.pointerId };
+  });
+  // ---- drag a pane by its title bar to change the order (Neil, 2026-12-15: "dragging and dropping these to change the order") ----
+  let DR = null;
+  // where it lands: among the other saved panes (the one being dragged has moved, so it can't count)
+  const drTarget = x => { const ps = [...$app.querySelectorAll('.wsplit.cc > .wp')].filter(q => q.querySelector('[data-act="ccx"]') && !q.classList.contains('wdrag')); let t = ps.length; for (let k = 0; k < ps.length; k++) { const r = ps[k].getBoundingClientRect(); if (x < r.left + r.width / 2) { t = k; break; } } return [t, ps]; };
+  document.addEventListener('pointermove', e => {
+    if (RZ) { const w = Math.max(280, Math.min(1600, RZ.w + e.clientX - RZ.x)); RZ.p.style.flex = `0 0 ${w}px`; RZ.p.style.maxWidth = 'none'; RZ.p.style.minWidth = '0'; return; }
+    if (!DR) return;
+    const dx = e.clientX - DR.x;
+    if (!DR.on) { if (Math.abs(dx) < 6) return; DR.on = true; DR.p.classList.add('wdrag'); document.documentElement.classList.add('wdragging'); }
+    DR.p.style.transform = `translateX(${dx}px)`;
+    const [t, ps] = drTarget(e.clientX); ps.forEach((q, k) => { q.classList.toggle('wdropL', k === t); q.classList.toggle('wdropR', t === ps.length && k === ps.length - 1); });
+  });
+  document.addEventListener('pointerup', e => {
+    if (RZ) { const w = Math.round(RZ.p.getBoundingClientRect().width), o = rzGet(); o[rzKey(RZ.p)] = w; try { localStorage.setItem(RZK, JSON.stringify(o)); } catch (x) {} RZ = null; document.documentElement.classList.remove('wrzing'); return; }
+    if (!DR) return; const d = DR; DR = null; document.documentElement.classList.remove('wdragging');
+    if (!d.on) return;
+    const [t] = drTarget(e.clientX); d.p.style.transform = '';
+    const l = ccGet(), k = l.splice(d.i, 1)[0]; l.splice(t, 0, k); ccSet(l); LASTHTML = ''; soft();
+  });
+  document.addEventListener('pointercancel', () => { if (DR?.on) { DR.p.style.transform = ''; LASTHTML = ''; soft(); } DR = null; RZ = null; document.documentElement.classList.remove('wdragging', 'wrzing'); });
+  document.addEventListener('dblclick', e => { const h = e.target.closest?.('.wrz'); if (!h) return; const p = h.previousElementSibling, o = rzGet(); delete o[rzKey(p)]; try { localStorage.setItem(RZK, JSON.stringify(o)); } catch (x) {} rzApply(); });
 
   W.page = page;
   check(); if (W.on && typeof render === 'function') { LASTHTML = ''; render(); }

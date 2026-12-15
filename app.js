@@ -1863,7 +1863,8 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
 }
 function divShort(d) { // the age group or class as it reads on Flo, short enough for the weight box: 13-14, 1-2 B, K G, HS B, Bantam G, JV
   let x = String(d || '').replace(/junior\s*varsity/i, 'JV').replace(/high\s*school/i, 'HS').replace(/middle\s*school/i, 'MS').replace(/junior\s*high/i, 'JH').replace(/elementary/i, 'Elem').replace(/\bvarsity\b/i, 'VAR')
-    .replace(/pre-?\s*k(indergarten)?\b/i, 'PK').replace(/kindergarten|\bkinder\b/i, 'K').replace(/\b(grades?|division|bracket|age|ages)\b/ig, '').replace(/\s*&\s*under\b|\s+and\s+under\b/i, 'U');
+    .replace(/pre-?\s*k(indergarten)?\b/i, 'PK').replace(/kindergarten|\bkinder\b/i, 'K').replace(/\b(grades?|division|bracket|age|ages)\b/ig, '').replace(/\s*&\s*under\b|\s+and\s+under\b/i, 'U')
+    .replace(/(\d+)(?:st|nd|rd|th)?\s*(?:-|–|to)\s*(\d+)(?:st|nd|rd|th)\b/i, '$1-$2'); // "Girl 5th - 8th" → 5-8 G (Blue Collar 2026-12-15: "5th - 8t" ran into the team code)
   let g = ''; x = x.replace(/\b(girls?|boys?|women'?s?|men'?s?|female|male)\b/ig, w => { w = w.toLowerCase(); g = /^g|^f/.test(w) ? 'G' : /^b|^male/.test(w) ? 'B' : /^w/.test(w) ? 'W' : 'M'; return ''; });
   x = x.replace(/\s+/g, ' ').trim(); return ((x ? x + (g ? ' ' + g : '') : g) || String(d || '')).slice(0, 8);
 }

@@ -125,6 +125,7 @@ const WIDE = (() => {
     if (check()) { LASTHTML = ''; setTimeout(render); return; } // sign-in finished after the first screen: switch now
     if (!W.on) return;
     rzApply();
+    const fl = $app.querySelector('#app>.body>.fset.folw'), fh = fl && fl.querySelector(':scope>.fsh'); if (fh) fl.style.setProperty('--fshh', (fh.offsetHeight - 1) + 'px'); // the search sits right under the frozen title
     $app.querySelectorAll('#app>.body>.evL,#app>.body>.fset.folw').forEach(p => { const y = SCY['c:' + p.className.split(' ')[0] + location.hash]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; }); // the Event tab's two columns keep their places
     $app.querySelectorAll('.wp[data-sk]').forEach(p => { const y = SCY[p.dataset.sk]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; });
     const row = $app.querySelector('.wsplit.cc');

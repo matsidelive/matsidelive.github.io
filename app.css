@@ -1146,3 +1146,4 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .adtop{position:sticky;top:-16px;z-index:4;background:var(--bg);margin:-16px calc(-1 * max(18px,env(safe-area-inset-right,0px))) 0;padding:16px max(18px,env(safe-area-inset-right,0px)) 10px;border-bottom:1px solid var(--line)}
 .adsum{margin-top:12px;font-size:12px;font-weight:800;letter-spacing:.04em;white-space:nowrap;text-transform:uppercase;color:var(--t2)}
 .adtop+.card.sug,.adtop+div>.card.sug:first-child{margin-top:12px}
+.locst{margin:12px 0 16px;padding-left:22px;font-size:16px;line-height:1.5;color:var(--hi)}.locst li{padding:5px 0}.locst li::marker{color:#60a5fa;font-weight:800}

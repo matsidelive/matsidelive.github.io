@@ -1339,10 +1339,20 @@ function zipGo() { // Search under the ZIP box (iPhone's number pad has no retur
   if (z.length !== 5) { SR.err = 'Enter a 5-digit ZIP code.'; return draw(addScreen()); }
   localStorage.setItem('msl_zip', z); LOG('searched', { detail: 'Local events ' + z }); return doLiveNow(z);
 }
+function locSheet() { // location refused before: the phone won't ask again, so show the way back (Neil, 2026-12-15)
+  const ua = navigator.userAgent, and = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), mac = !ios && /Macintosh/.test(ua);
+  const st = and ? ['Settings', 'Apps › Chrome', 'Permissions › Location', 'Allow only while using the app']
+    : ios ? ['Settings', 'Privacy & Security', 'Location Services: on', 'Safari Websites › While Using the App']
+    : mac ? ['System Settings', 'Privacy & Security', 'Location Services: on for your browser']
+    : ['Browser menu › Settings', 'Privacy and security › Site settings', 'Location › matsidelive.github.io › Allow'];
+  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Location is off</h2>
+    <ol class="locst">${st.map(x => `<li>${E(x)}</li>`).join('')}<li>Back here › Use my location</li></ol>
+    <button class="btn" data-act="closesheet">OK</button></div></div>`;
+}
 function zipMe() { // "Use my location" (Neil, 2026-12-15): the phone asks once; the position only sorts the list, it isn't saved or sent
   SR.err = ''; SR.step = 'Finding your location…'; SR.busy = true; draw(addScreen());
   navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Local events · my location' }); doLiveNow('me', [p.coords.latitude, p.coords.longitude]); },
-    e => { SR.busy = false; SR.zipOn = true; SR.err = e.code === 1 ? 'Location is off for MatSideLIVE. Enter a ZIP code instead.' : 'Couldn’t find your location. Enter a ZIP code instead.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); },
+    e => { SR.busy = false; SR.zipOn = true; SR.err = e.code === 1 ? '' : 'Couldn’t find your location. Enter a ZIP code instead.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); if (e.code === 1) { LOG('location refused', { detail: 'settings shown' }); openSheet(locSheet()); } },
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 6e5 });
 }
 async function zipPos(z) { // [lat, lon] of a ZIP from the Mac (Apple's geocoder), kept on the phone; 0 = not found, null = no answer

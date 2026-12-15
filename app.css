@@ -1054,3 +1054,4 @@ a.antile:active,a.anev:active{background:var(--chip)}a.ancol:active i{opacity:.7
 /* install icon drawn in the address-bar step (Neil, 2026-12-15) */ .accico{width:18px;height:18px;vertical-align:-4px;margin:0 2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .accstep{font-size:15px;color:var(--t1);margin-top:6px}
 .accsteps{text-align:center;margin-top:6px}.accsteps>b,.accsteps>span{display:block}.accsteps>b{font-size:15px;color:var(--t1);margin-bottom:6px}.accsteps>span{font-size:14px;color:var(--t2);margin-top:3px}
+/* access buttons fit their text on big screens; phones keep full width (Neil, 2026-12-15: "why is the button so wide?") */ @media (min-width:700px){.accc .btn:not(.accbtns .btn){display:table;width:auto;min-width:220px;padding:12px 32px;margin-left:auto;margin-right:auto}}

@@ -199,6 +199,89 @@ const WIDE = (() => {
   document.addEventListener('pointercancel', () => { if (DR?.on) { DR.p.style.transform = ''; LASTHTML = ''; soft(); } DR = null; RZ = null; document.documentElement.classList.remove('wdragging', 'wrzing'); });
   document.addEventListener('dblclick', e => { const h = e.target.closest?.('.wrz'); if (!h) return; const p = h.previousElementSibling, o = rzGet(); delete o[rzKey(p)]; try { localStorage.setItem(RZK, JSON.stringify(o)); } catch (x) {} rzApply(); });
 
+
+  // ---- My Events on a wide screen (Neil, 2026-12-15: boards Mockups/My Events/My Events wide v8): three equal columns. Left: Add an event
+  // (search, tournaments near the saved ZIP) and Wrestler lookup (search, followed wrestlers). Center: Live now, Today, Just ended, Coming up.
+  // Right: Previous Events. Every event card is the same size, its facts in a 2x2 box on the right.
+  const WH = { rows: null, at: 0, busy: false, pf: null, pfBusy: {} };
+  const zipNow = () => { try { const z = localStorage.getItem('msl_zip') || ''; const g = JSON.parse(localStorage.getItem('msl_zipg') || '{}')[z]; return { z, g: Array.isArray(g) ? g : null }; } catch (e) { return { z: '', g: null }; } };
+  function whLoad() { // the event index, today through 14 days (teams, brackets posted, place): at most every 5 min
+    if (WH.busy || Date.now() - WH.at < 300000) return; WH.busy = true;
+    evxDays(Date.now() - 864e5, LOCAL_DAYS + 2).then(a => { WH.rows = a ? Object.fromEntries(a.map(e => [e.id, e])) : WH.rows; WH.at = Date.now(); }).catch(() => {}).finally(() => { WH.busy = false; if (route()[0] === 'home') { LASTHTML = ''; soft(); } });
+  }
+  // a finished event's facts, read once and kept on the device (a past event doesn't change): teams, bouts wrestled, team scores
+  const pfGet = () => { if (!WH.pf) try { WH.pf = JSON.parse(localStorage.getItem('msl_pf') || '{}'); } catch (e) { WH.pf = {}; } return WH.pf; };
+  async function pfLoad(id) {
+    if (WH.pfBusy[id] || pfGet()[id] || (typeof RPX !== 'undefined' && RPX.is(id))) return; WH.pfBusy[id] = 1;
+    try {
+      const g = k => ACC.write('GET', `/ev/${id}/r/${k}`).then(x => typeof x === 'string' ? JSON.parse(x) : x).catch(() => null);
+      const v = await ACC.write('GET', `/ev/${id}/v`).catch(() => null); if (!v) return;
+      const [teams, scores] = await Promise.all([g('teams'), g('scores')]);
+      const brs = await Promise.all(Object.keys(v).filter(k => k.startsWith('b_')).map(k => g(k)));
+      let n = 0; for (const b of brs) for (const x of (b && b.bouts) || []) if (x.state === 'completed' && x.top && x.bottom && String(x.winType || '').toUpperCase() !== 'BYE') n++;
+      const items = (scores && scores[0] && scores[0].items) || [];
+      pfGet()[id] = { t: (teams || []).length || items.length, b: n, s: items.map(x => [x.teamName, x.place, x.score]) };
+      try { localStorage.setItem('msl_pf', JSON.stringify(WH.pf)); } catch (e) {}
+      if (route()[0] === 'home') { LASTHTML = ''; soft(); }
+    } finally { delete WH.pfBusy[id]; }
+  }
+  const tn = t => String(t || '').toLowerCase().replace(/,\s*[a-z]{2}$/, '').replace(/\b(senior high school|high school|middle school|hs|ms|wrestling|club)\b/g, '').replace(/[^a-z0-9]/g, '');
+  const tCode = name => { const w = String(name || '').replace(/,.*$/, '').replace(/\b(high school|middle school|wrestling club|wrestling|club|academy)\b/ig, '').trim().split(/\s+/).filter(Boolean);
+    return (w.length > 1 && w.join(' ').length > 9 ? w.map(x => x[0]).join('') : w.join(' ')).toUpperCase().slice(0, 9); };
+  const cdShort = ms => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = n => String(n).padStart(2, '0');
+    return d ? `${d}d ${h}:${p(m)}` : `${h}:${p(m)}:${p(x)}`; };
+  const fact = (k, v, cls) => `<div><span>${k}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
+  const dayShort = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.getDate(); };
+  function whCard(e, kind) {
+    const r = RPXis(e.id) ? { n: 50, k: 'b', g: [35.7333, -81.3412] } : (WH.rows || {})[e.id], zp = zipNow(), mi = zp.g && r && r.g ? Math.round(ixMiles(zp.g, r.g)) : null, f = [];
+    const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || '–', brk = r ? (hasLive(r) ? 'Posted' : 'Pending') : '–';
+    if (kind === 'prev' || kind === 'ended') {
+      pfLoad(e.id); const p = pfGet()[e.id] || null, ft = Store.get().ft || [];
+      const mine = p && p.s.find(x => ft.some(t => tn(t) === tn(x[0]))), top = p && p.s[0];
+      f.push(fact('ENDED', E(dayShort(e.end || e.start))), fact('TEAMS', p ? p.t || '–' : '–'), fact('BOUTS', p ? p.b || '–' : '–'),
+        mine ? fact(E(tCode(mine[0])), ord(mine[1])) : top ? fact('1ST', E(tCode(top[0]))) : fact('PLACE', '–'));
+    } else {
+      const s = new Date(e.start).getTime();
+      f.push(kind === 'live' ? fact('NOW', '● LIVE', 'lv') : s > Date.now() ? `<div><span>STARTS IN</span><b class="whcd" data-t="${s}">${cdShort(s - Date.now())}</b></div>` : fact('TODAY', 'Starting'),
+        fact('TEAMS', tms), fact('BRACKETS', brk, brk === 'Posted' ? '' : 'mu'), fact('MILES', mi == null ? '–' : mi));
+    }
+    return `<div class="whev"><a class="whin" href="#e/${e.id}/auto"><div class="t">${E(e.title || 'Event ' + e.id)}</div>
+      <div class="m">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div><div class="m">Following ${E(followLabel(e.id))}</div></a>
+      ${RPXis(e.id) ? '' : `<button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">✕</button>`}<a class="whf" href="#e/${e.id}/auto">${f.join('')}</a></div>`;
+  }
+  const RPXis = id => typeof RPX !== 'undefined' && RPX.is(id);
+  function home(grp, extra) {
+    check(); if (!W.on) return null; whLoad();
+    const zp = zipNow(), now = Date.now();
+    let near = '';
+    if (zp.z && zp.g && WH.rows) {
+      const l = Object.values(WH.rows).filter(e => new Date(e.end) >= now && idxOk(e) && !(e.n >= 0 && e.n < 5) && e.g && ixMiles(zp.g, e.g) <= LOCAL_MI).map(e => ({ e, mi: ixMiles(zp.g, e.g) }));
+      const seen = new Set(), k = x => String(x.e.title).toLowerCase().replace(/[^a-z0-9]+/g, '') + new Date(x.e.start).toDateString();
+      near = l.sort((a, b) => a.mi - b.mi).filter(x => !seen.has(k(x)) && seen.add(k(x))).slice(0, 6).sort((a, b) => new Date(a.e.start) - new Date(b.e.start) || a.mi - b.mi)
+        .map(({ e, mi }) => `<a class="whrow" href="#add/${e.id}"><div><b>${E(e.title)}</b><s>${E(e.place)}</s></div><em><b>${E(dayShort(e.start))}</b>${Math.round(mi)} mi</em></a>`).join('') || '<div class="whnone">No tournaments within 150 miles in the next 14 days</div>';
+    }
+    const zipRow = zp.z ? `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" value="${E(zp.z)}" autocomplete="off"></form>`
+      : `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" placeholder="ZIP" autocomplete="off"></form>`;
+    const fw = Store.get().fw || [];
+    const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><div><b><i class="dot" style="background:${w.color && WCOLORS.some(x => x[1] === w.color) ? w.color : '#64748b'}"></i>${E(w.name)}</b><s>${E(w.team || '')}</s></div></a>`).join('');
+    const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off"></form>${zipRow}${near}</div>
+      <h3>Wrestler lookup</h3><div class="whbox"><form data-act="whwl"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name" autocomplete="off"></form>${fol ? `<div class="whfh">Followed</div>${fol}` : ''}</div>`;
+    let mid = extra || '';
+    if (typeof RPX !== 'undefined' && RPX.allowed()) mid += `<h3>Replay Event</h3><div class="whgrid">${whCard({ ...RPX.card(), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')}</div>`;
+    const sec = (id, t, l, kind) => l.length ? `<h3 id="sec-${id}">${t}</h3><div class="whgrid">${l.map(e => whCard(e, kind)).join('')}</div>` : '';
+    mid += sec('live', 'Live now', grp.live, 'live') + sec('today', 'Today', grp.today, 'soon') + sec('ended', 'Just ended', grp.ended, 'ended') + sec('soon', 'Coming up', grp.soon, 'soon');
+    if (!mid) mid = '<h3>Coming up</h3><div class="whnone">No events yet</div>';
+    const right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
+    return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;
+  }
+  setInterval(() => { if (!W.on) return; document.querySelectorAll('.whcd[data-t]').forEach(b => { b.textContent = cdShort(+b.dataset.t - Date.now()); }); }, 1000);
+  document.addEventListener('submit', e => { const a = e.target.dataset?.act; if (!/^wh/.test(a || '')) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (a === 'whs') { const q = document.getElementById('whq').value.trim(); if (!q) return; location.hash = '#add'; setTimeout(() => { doSearch(q); LOG('searched', { detail: q }); }, 0); }
+    if (a === 'whwl') { const q = document.getElementById('whw').value.trim(); if (!q) return; WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(q), 0); }
+    if (a === 'whzip') { const z = document.getElementById('whz').value.replace(/\D/g, ''); if (z.length !== 5) return; localStorage.setItem('msl_zip', z); document.activeElement?.blur(); zipPos(z).then(() => { WH.at = 0; LASTHTML = ''; soft(); }); }
+  }, true);
+  document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(a.dataset.q), 0); }, true);
+  W.home = home;
   W.page = page;
   check(); if (W.on && typeof render === 'function') { LASTHTML = ''; render(); }
   return W;

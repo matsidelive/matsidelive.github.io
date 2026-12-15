@@ -32,9 +32,10 @@ const Store = {
       s.gf = 1; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} }
     s.fw = s.fw || []; s.ft = s.ft || []; return s; },
   set(s) { this.ver++; const j = JSON.stringify(s); try { localStorage.setItem('msl', j); } catch (e) { lsFree(); try { localStorage.setItem('msl', j); } catch (e2) { BOOTLOG.saveErr = String(e2).slice(0, 80); try { ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { saveErr: BOOTLOG.saveErr, ls: BOOTLOG.ls, errAt: Date.now() }); } catch (e3) {} } } try { NOTIFY.sync(); } catch (e) {} }, // the Mac keeps each phone's events and follows (notify.js)
-  ev(id) { const e = this.get().events[id]; return e && { ...e, teams: e.teams || [], wrestlers: e.wrestlers || [] }; }, // events added in one tap (2026-12-11) carry no team or wrestler lists
+  ev(id) { if (typeof RPX !== 'undefined' && RPX.is(id)) return RPX.allowed() ? { ...RPX.card(), teams: [], wrestlers: [], setupDone: true } : null; // the Replay event is never saved (not in the profile, follows or alerts)
+    const e = this.get().events[id]; return e && { ...e, teams: e.teams || [], wrestlers: e.wrestlers || [] }; }, // events added in one tap (2026-12-11) carry no team or wrestler lists
   // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
-  saveEv(id, patch) { if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
+  saveEv(id, patch) { if (typeof RPX !== 'undefined' && RPX.is(id)) return; if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
     const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
   remove(id) { const s = this.get(); delete s.events[id]; this.set(s); },
 };
@@ -865,12 +866,15 @@ function home() {
     <div class="mut">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
     <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
   let body = '';
-  if (!evs.length) body = `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div></div>`;
+  if (typeof RPX !== 'undefined' && RPX.allowed()) body += `<h3>Replay Event</h3><div class="card evc"><a href="#e/${RPX.ID}/auto"><div class="t"><span class="pill live">● Replay</span> Blue Collar Cycle Championship</div><div class="mut">Highland Recreation Center, Hickory · busiest hour, looped</div></a></div>`;
+  if (!evs.length) body += `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div></div>`;
   INBOX.load().then(ch => { if (ch && route()[0] === 'home') render(); }); // events others sent me (checked at most every 30 s)
   if (INBOX.list.length) body = INBOX.bar() + body;
   if (ALERTS.n) body = `<a class="anew" href="#alerts"><span class="n">${ALERTS.n}</span>new alert${ALERTS.n > 1 ? 's' : ''}<span class="g">View ›</span></a>` + body; // unread alerts (Neil, 2026-12-09)
   // count capsule under the date in the band (Neil, 2026-12-11 concept: "2 TODAY | 3 UPCOMING"); a segment shows only when it has events, and taps to its section
   HOMECNT = [['live', grp.live.length, 'Live'], ['today', grp.today.length, 'Today'], ['soon', grp.soon.length, 'Upcoming']].filter(x => x[1]);
+  const wh = typeof WIDE !== 'undefined' && WIDE.home ? WIDE.home(grp) : null; // iPad, Mac, PC: three columns (wide.js)
+  if (wh) return shell({ logo: 'home', title: 'My Events', meta: '', body: body.replace(/<h3>Replay Event<\/h3><div class="card evc">[\s\S]*?<\/a><\/div>/, '').replace(/<div class="empty">[\s\S]*$/, '') + wh });
   if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + grp.live.map(e => card(e, true)).join('');
   if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + grp.today.map(e => card(e)).join('');
   // Just ended sits above Coming up (Neil, 2026-12-13)
@@ -1415,6 +1419,7 @@ function ldWide(m, sk) {
 }
 // Event routes
 async function eventRoute(id, page, rest, isSoft) {
+  if (typeof RPX !== 'undefined' && RPX.is(id) && !Store.ev(id)) { location.hash = '#home'; return; }
   if (!Store.ev(id)) { history.replaceState(null, '', location.pathname + location.search + `#add/${id}`); return confirmScreen(id); } // nothing is saved until the person taps Open
   const m = model(id);
   if (m.err && !m.loading && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My Events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
@@ -1489,7 +1494,7 @@ function wrestlersStep(id, m) {
   }
   const sel = f.wrestlers.length ? `<div class="selrow">${f.wrestlers.map(w => `<button class="sel" data-act="pickw" data-v="${E(w.key)}">★ ${E(w.name)}${w.pending ? ' · not entered yet' : ''} ×</button>`).join('')}</div>` : '';
   const pend = `<h3 style="margin-top:18px">${all.length ? 'Not listed?' : 'No wrestlers entered on Flo yet'}</h3>
-    <div class="mut" style="margin-bottom:8px">${all.length ? 'Add their name and the app will follow them once Flo lists them.' : 'Entries post closer to the event. Add your wrestler’s name now and the app follows them as soon as Flo lists them.'}</div>
+
     <form data-act="pendw" style="display:flex;gap:8px"><input id="pw" class="inp" style="flex:1;min-width:0" placeholder="First and last name" autocomplete="off" autocapitalize="words"><button class="fc on" style="flex:none">Add</button></form><div id="pwerr" class="mut" style="margin-top:6px"></div>`;
   const body = `<input id="wq" class="inp" placeholder="Search a name" value="${E(u.q || '')}" autocomplete="off" data-act="wq">${sel}${seg}<div id="wlist">${list}</div>
     ${pend}
@@ -1640,7 +1645,7 @@ function eventTab(id, m) {
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;
   const wOpen = true; // always open, no collapse (Neil, 2026-12-11: "Don't give the option to collapse this menu. It's fixed as it's the primary data on the page")
   const eq = (m.ui.ewq || '').trim().toLowerCase();
-  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : '<div class="mut" style="margin-bottom:8px">No wrestlers are entered on FloWrestling yet. Entries post closer to the event.</div>'}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
+  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : ''}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
   const floL = `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
   body = document.documentElement.classList.contains('wide') ? `<div class="evL">${body.slice(0, leftEnd)}${floL}</div>${body.slice(leftEnd)}` : body + floL;
   return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });

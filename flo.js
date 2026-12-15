@@ -33,14 +33,22 @@ const FLO = (() => {
   const fbJSON = async path => { const r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSideLIVE server'); return r.json(); };
   const wantAt = {}, verP = {}, cache = {};
   function want(id) { // tells the Mac this event is open (it reads events opened in the last 30 min); at most once a minute
-    if (Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
+    if (RP(id) || Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
     fetch(`${FB}/want/${id}.json${AQ()}`, { method: 'PUT', body: '{".sv":"timestamp"}' }).catch(() => {});
   }
   // Live push (Neil, 2026-12-08: option A): the phone holds one open connection to /ev/<id>/v and Firebase sends each change the moment
   // the Mac writes it, instead of the phone asking every 10 s. If the connection drops, the app falls back to asking every 10 s.
   const live = {};
+  // the Replay event (replay.js) is answered on the phone: no server, its "push" is a 1 s tick
+  const RP = id => typeof RPX !== 'undefined' && RPX.is(id);
+  function watchReplay(id, onChange) {
+    const L = live[id] = { map: null, ok: false, at: 0, beat: Date.now(), fn: onChange, es: { close() { clearInterval(L.iv); } } };
+    RPX.load().then(() => { const tick = () => { L.map = RPX.versions(); L.ok = true; L.at = L.beat = Date.now(); verP[id] = { t: Date.now(), v: Promise.resolve(L.map) }; onChange(); }; tick(); L.iv = setInterval(tick, 1000); }).catch(() => {});
+    return true;
+  }
   function watch(id, onChange) {
     unwatch(id);
+    if (RP(id)) return watchReplay(id, onChange);
     if (typeof EventSource === 'undefined') return false;
     const L = live[id] = { map: null, ok: false, at: 0, beat: Date.now(), fn: onChange, es: new EventSource(`${FB}/ev/${id}/v.json${AQ()}`) };
     const got = (ev, isPatch) => {
@@ -72,6 +80,7 @@ const FLO = (() => {
   const pushedAt = id => live[id]?.at || 0;
   function versions(id) { // memoized for 4 s so one refresh asks once
     want(id);
+    if (RP(id)) return RPX.load().then(() => RPX.versions());
     if (streaming(id)) return Promise.resolve(live[id].map); // pushed: always current, no read needed
     const p = verP[id];
     if (p && Date.now() - p.t < 4000) return p.v;
@@ -92,8 +101,7 @@ const FLO = (() => {
     if (!h) throw new Error('not on the MatSideLIVE server: ' + key);
     const c = cache[id + '/' + key];
     if (c && c.h === h) return c.val;
-    const s = await fbJSON(`/ev/${id}/r/${key}`);
-    const val = JSON.parse(s);
+    const val = RP(id) ? RPX.get(key) : JSON.parse(await fbJSON(`/ev/${id}/r/${key}`));
     cache[id + '/' + key] = { h, val };
     return val;
   }
@@ -300,12 +308,12 @@ const FLO = (() => {
     return m ? m[1] : null;
   }
   // has the event's first bout gone on a mat or finished? The Mac marks it in /status/<id>/started (Neil, 2026-12-09: "Not live until first match starts")
-  async function started(id) { return (await fbJSON(`/status/${id}/started`)) === true; }
-  async function evStatus(id) { const [a, b] = await Promise.all([fbJSON(`/status/${id}/started`), fbJSON(`/status/${id}/over`)]); return { started: a === true, over: !!b }; } // over: the Mac's judgement, nothing left on the mats for 15 min
+  async function started(id) { if (RP(id)) return true; return (await fbJSON(`/status/${id}/started`)) === true; }
+  async function evStatus(id) { if (RP(id)) return { started: true, over: false }; const [a, b] = await Promise.all([fbJSON(`/status/${id}/started`), fbJSON(`/status/${id}/over`)]); return { started: a === true, over: !!b }; } // over: the Mac's judgement, nothing left on the mats for 15 min
   // live bout scoring, written by the Mac from Flo's MatCenter feed (tools/matside_live.py): one record per bout, and an index from bout number
   const liveBout = async (id, ids, n) => { if (!viaMac) return null; const v = await versions(id).catch(() => ({}));
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
-  const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
+  const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src() || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
   return { rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

@@ -1103,3 +1103,7 @@ html.wide .whome h3{margin:14px 0 10px}html.wide .whc>h3:first-child{margin-top:
 html.wide #app:has(.whome){max-width:none}html.wide #app:has(.whome)>.body{padding-left:28px;padding-right:28px}
 @media (max-width:1279px){html.wide .whome{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}html.wide .whome{align-items:start;grid-template-rows:auto 1fr}html.wide .whome>.whc:first-child{grid-row:1 / span 2}html.wide .whome>.whc:nth-child(3){grid-column:2;grid-row:2}}
 @media (max-width:899px){html.wide .whome{grid-template-columns:minmax(0,1fr)}html.wide .whome>.whc:nth-child(3){grid-column:1}html.wide .whome>.whc:first-child{order:2;grid-row:auto}html.wide .whome>.whc:nth-child(2){order:1}html.wide .whome>.whc:nth-child(3){order:3;grid-row:auto}}
+/* wide Event tab, two columns: each column scrolls on its own, under the cursor (Neil, 2026-12-15: "scrolling should be specific to where the courser is located") */
+@media (min-width:1100px){html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw){overflow:hidden!important;grid-template-rows:minmax(0,1fr);padding-bottom:0}
+html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.evL,html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw{grid-row:1!important;max-height:100%;overflow-y:auto;overscroll-behavior:contain;align-self:start;margin-bottom:0}
+html.wide #app:has(>nav.tabs)>.body:not(.wsplit):has(>.fset.folw)>.fset.folw .wtop{top:0!important}}

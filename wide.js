@@ -120,11 +120,12 @@ const WIDE = (() => {
 
   // ---- each pane keeps its place through refreshes and picks ----
   const SCY = {}; let snapTo = null;
-  document.addEventListener('scroll', e => { const p = e.target; if (p.classList?.contains('wp') && p.dataset.sk) SCY[p.dataset.sk] = p.scrollTop; if (p.classList?.contains('wsplit')) SCY['x:' + location.hash] = p.scrollLeft; }, { passive: true, capture: true });
+  document.addEventListener('scroll', e => { const p = e.target; if (p.classList?.contains('wp') && p.dataset.sk) SCY[p.dataset.sk] = p.scrollTop; if (p.classList?.contains('wsplit')) SCY['x:' + location.hash] = p.scrollLeft; if (p.matches?.('.evL,.fset.folw')) SCY['c:' + p.className.split(' ')[0] + location.hash] = p.scrollTop; }, { passive: true, capture: true });
   W.after = () => {
     if (check()) { LASTHTML = ''; setTimeout(render); return; } // sign-in finished after the first screen: switch now
     if (!W.on) return;
     rzApply();
+    $app.querySelectorAll('#app>.body>.evL,#app>.body>.fset.folw').forEach(p => { const y = SCY['c:' + p.className.split(' ')[0] + location.hash]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; }); // the Event tab's two columns keep their places
     $app.querySelectorAll('.wp[data-sk]').forEach(p => { const y = SCY[p.dataset.sk]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; });
     const row = $app.querySelector('.wsplit.cc');
     if (row) { const x = SCY['x:' + location.hash]; if (row.classList.contains('hastmp') && snapTo !== location.hash) { snapTo = location.hash; row.scrollLeft = row.scrollWidth; } else if (x != null) row.scrollLeft = x; }

@@ -206,12 +206,20 @@ const WIDE = (() => {
   // (search, tournaments near the saved ZIP) and Wrestler lookup (search, followed wrestlers). Center: Live now, Today, Just ended, Coming up.
   // Right: Previous Events. Every event card is the same size, its facts in a 2x2 box on the right.
   const WH = { rows: null, at: 0, busy: false, pf: null, pfBusy: {}, zmsg: '', ztry: '' };
-  function whZipGo() { const z = (document.getElementById('whz')?.value || '').replace(/\D/g, ''); if (z.length !== 5) { WH.zmsg = 'Enter a 5-digit ZIP'; WH.ztry = ''; LASTHTML = ''; soft(); setTimeout(() => { WH.zmsg = ''; }, 50); return; } localStorage.setItem('msl_zip', z); LOG('searched', { detail: 'Local events ' + z }); document.activeElement?.blur(); whZip(z); }
+  function whZipGo() { const z = (document.getElementById('whz')?.value || '').replace(/\D/g, ''); if (z.length !== 5) { WH.zmsg = 'Enter a 5-digit ZIP'; WH.ztry = ''; LASTHTML = ''; soft(); setTimeout(() => { WH.zmsg = ''; }, 50); return; } localStorage.setItem('msl_zip', z); localStorage.setItem('msl_near', 'zip'); LOG('searched', { detail: 'Local events ' + z }); document.activeElement?.blur(); whZip(z); }
   function whZip(z) { // ZIP → position from the Mac; the box says what it's doing (Neil's PC, 2026-12-15: 27028 typed, nothing drawn)
     WH.ztry = z; WH.zmsg = `Finding ${z}…`; LASTHTML = ''; soft();
     zipPos(z).then(g => { WH.zmsg = g ? '' : g === 0 ? `ZIP ${z} wasn’t found` : 'Couldn’t reach MatSideLIVE · press Enter to try again'; if (!g) WH.ztry = ''; WH.at = 0; LASTHTML = ''; soft(); });
   }
-  const zipNow = () => { try { const z = localStorage.getItem('msl_zip') || ''; const g = JSON.parse(localStorage.getItem('msl_zipg') || '{}')[z]; return { z, g: Array.isArray(g) ? g : null }; } catch (e) { return { z: '', g: null }; } };
+  const zipNow = () => { try { // where NEAR and MILES count from: this device's spot after Use my location (Neil's Mac, 2026-12-15: "location?"), else the saved ZIP
+    const me = localStorage.getItem('msl_near') === 'me' && JSON.parse(localStorage.getItem('msl_myloc') || 'null'); if (me && me.lat != null) return { z: '', me: true, g: [me.lat, me.lon] };
+    const z = localStorage.getItem('msl_zip') || ''; const g = JSON.parse(localStorage.getItem('msl_zipg') || '{}')[z]; return { z, g: Array.isArray(g) ? g : null }; } catch (e) { return { z: '', g: null }; } };
+  function whMe() { // Use my location on wide My Events: the same ask, record and refused sheet as the phone's Add an event
+    if (!('geolocation' in navigator)) return; WH.zmsg = 'Finding your location…'; LASTHTML = ''; soft();
+    navigator.geolocation.getCurrentPosition(p => { setLoc(p); try { localStorage.setItem('msl_myloc', JSON.stringify(NB.loc)); localStorage.setItem('msl_near', 'me'); } catch (e) {} LOG('searched', { detail: 'Local events · my location' }); WH.zmsg = ''; WH.at = 0; LASTHTML = ''; soft(); },
+      e => { WH.zmsg = e.code === 1 ? '' : 'Couldn’t find your location · enter a ZIP'; LASTHTML = ''; soft(); if (e.code === 1) { LOG('location refused', { detail: 'settings shown' }); openSheet(locSheet()); } },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 6e4 });
+  }
   function whLoad() { // the event index, today through 14 days (teams, brackets posted, place): at most every 5 min
     if (WH.busy || Date.now() - WH.at < 300000) return; WH.busy = true;
     evxDays(Date.now() - 864e5, LOCAL_DAYS + 2).then(a => { WH.rows = a ? Object.fromEntries(a.map(e => [e.id, e])) : WH.rows; WH.at = Date.now(); }).catch(() => {}).finally(() => { WH.busy = false; if (route()[0] === 'home') { LASTHTML = ''; soft(); } });
@@ -267,15 +275,15 @@ const WIDE = (() => {
     let near = '';
     if (zp.z && !zp.g && WH.ztry !== zp.z && !WH.zmsg) whZip(zp.z); // saved ZIP without its position: ask again
     if (WH.zmsg) near = `<div class="whnone">${E(WH.zmsg)}</div>`;
-    else if (zp.z && zp.g && !WH.rows) near = '<div class="whnone">Loading tournaments…</div>';
-    else if (zp.z && zp.g && WH.rows) {
+    else if (zp.g && !WH.rows) near = '<div class="whnone">Loading tournaments…</div>';
+    else if (zp.g && WH.rows) {
       const l = Object.values(WH.rows).filter(e => new Date(e.end) >= now && idxOk(e) && !(e.n >= 0 && e.n < 5) && e.g && ixMiles(zp.g, e.g) <= LOCAL_MI).map(e => ({ e, mi: ixMiles(zp.g, e.g) }));
       const seen = new Set(), k = x => String(x.e.title).toLowerCase().replace(/[^a-z0-9]+/g, '') + new Date(x.e.start).toDateString();
       near = l.sort((a, b) => a.mi - b.mi).filter(x => !seen.has(k(x)) && seen.add(k(x))).slice(0, 6).sort((a, b) => new Date(a.e.start) - new Date(b.e.start) || a.mi - b.mi)
         .map(({ e, mi }) => `<a class="whrow" href="#add/${e.id}"><div><b>${E(e.title)}</b><s>${E(e.place)}</s></div><em><b>${E(dayShort(e.start))}</b>${Math.round(mi)} mi</em></a>`).join('') || '<div class="whnone">No tournaments within 150 miles in the next 14 days</div>';
     }
-    const zipRow = zp.z ? `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" value="${E(zp.z)}" autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button></form>`
-      : `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" placeholder="ZIP" autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button></form>`;
+    const meBtn = 'geolocation' in navigator ? `<button type="button" class="zloc whme${zp.me ? ' on' : ''}" data-act="whme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>${zp.me ? 'My location' : 'Use my location'}</button>` : '';
+    const zipRow = `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" ${zp.z ? `value="${E(zp.z)}"` : 'placeholder="ZIP"'} autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button>${meBtn}</form>`;
     const fw = Store.get().fw || [];
     const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><div><b><i class="dot" style="background:${w.color && WCOLORS.some(x => x[1] === w.color) ? w.color : '#64748b'}"></i>${E(w.name)}</b><s>${E(w.team || '')}</s></div></a>`).join('');
     const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs" class="sbx"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off">${QX}</form>${zipRow}${near}</div>
@@ -296,6 +304,7 @@ const WIDE = (() => {
     if (a === 'whzip') whZipGo();
   }, true);
   document.addEventListener('click', e => { if (W.on && e.target.closest?.('[data-act="whzipgo"]')) { e.preventDefault(); e.stopImmediatePropagation(); return whZipGo(); } }, true);
+  document.addEventListener('click', e => { if (W.on && e.target.closest?.('[data-act="whme"]')) { e.preventDefault(); e.stopImmediatePropagation(); return whMe(); } }, true);
   document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(a.dataset.q), 0); }, true);
   W.home = home;
   W.page = page;

@@ -684,7 +684,7 @@ function render(isSoft) {
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
-  if (r[0] === 'wl') return draw(r[1] ? wlPage(r[1]) : wlScreen());
+  if (r[0] === 'wl') return draw(r[1] === 't' && r[2] ? wlTeam(decodeURIComponent(r[2])) : r[1] ? wlPage(r[1]) : wlScreen());
   if (r[0] === 'notif') return draw(NOTIFY.screen());
   if (r[0] === 'sent' && r[1]) { INBOX.done(r[1]); location.replace('#' + (Store.get().events[r[1]] ? `e/${r[1]}/auto` : `add/${r[1]}`)); return; } // a sent event (Neil, 2026-12-09)
   if (r[0] === 'alerts') { // opening Alerts marks every alert read (Neil, 2026-12-11: "Unread notifications should be marked as read once the notification screen is opened"); this visit still lists them under New
@@ -2404,7 +2404,7 @@ async function wlAsk(o) { // the Mac's answer, or null after 12 s
 async function wlSearch(q) {
   const t = Date.now(); WL = { ...WL, q, res: WL.res, busy: !WL.res, err: '', t }; wlShow();
   const r = await wlAsk({ q }); if (WL.t !== t) return;
-  WL.busy = false; if (r) WL.res = r.r || []; else WL.err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.';
+  WL.busy = false; if (r) { WL.res = r.r || []; WL.tres = r.t || []; } else WL.err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.';
   wlShow();
 }
 function wlShow() { if (route()[0] !== 'wl' || route()[1]) return; const el = document.getElementById('wlres'); if (el) { el.innerHTML = wlList(); fadeCut(); } else draw(wlScreen()); }
@@ -2414,7 +2414,9 @@ function wlList() {
   let list = '';
   if (WL.busy) list = `<div class="load">Searching…</div>`;
   else if (WL.err) list = `<div class="err">${E(WL.err)}</div>`;
-  else if (WL.res) { const dup = {}; WL.res.forEach(x => dup[x[1].toLowerCase()] = (dup[x[1].toLowerCase()] || 0) + 1); list = `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4]), ...(dup[x[1].toLowerCase()] > 1 ? [x[7] && E(x[7]), x[8] && 'last ' + new Date(x[8] + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: x[8].slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' })] : [])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('') + (WL.res.length ? '' : `<div class="mut" style="margin-top:8px">No wrestler found.</div>`); }
+  else if (WL.res) { const tr = (WL.tres || []).map(t => { const on = (Store.get().ft || []).some(x => x.toLowerCase() === t[0].toLowerCase());
+      return `<div class="wltr"><button class="wlts${on ? ' on' : ''}" data-act="wltf" data-t="${E(t[0])}" aria-label="Follow team">${on ? '★' : '☆'}</button><a class="hr" href="#wl/t/${encodeURIComponent(t[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(t[0])}</b><small>${t[1]} wrestler${t[1] === 1 ? '' : 's'}</small></span></a></div>`; }).join('');
+    if (tr) list += `<h3>Teams</h3>${tr}`; const dup = {}; WL.res.forEach(x => dup[x[1].toLowerCase()] = (dup[x[1].toLowerCase()] || 0) + 1); list += `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4]), ...(dup[x[1].toLowerCase()] > 1 ? [x[7] && E(x[7]), x[8] && 'last ' + new Date(x[8] + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: x[8].slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' })] : [])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('') + (WL.res.length || tr ? '' : `<div class="mut" style="margin-top:8px">No wrestler or team found.</div>`); }
   return list;
 }
 function wlScreen() {
@@ -2422,6 +2424,16 @@ function wlScreen() {
   return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
 async function wlPageLoad(k, n = 0) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); if (r && r.w && r.w.flq && n < 6) setTimeout(() => { if (route()[0] === 'wl' && route()[1] === k) wlPageLoad(k, n + 1); }, 6000); } // flq: the Mac is finding his Flo profile; ask again
+async function wlTeamLoad(n) { const r = await wlAsk({ id: 't:' + n.slice(0, 78) }); WL.tp[n] = r ? (r.tm || 0) : null; if (route()[0] === 'wl' && route()[1] === 't') draw(wlTeam(n)); }
+function wlTeam(n) { // a team's roster from the wrestler index, ☆ follows the team app-wide (Neil, 2026-12-15: "searching Davie doesnt return the team")
+  WL.tp = WL.tp || {}; const v = WL.tp[n]; if (!(n in WL.tp)) { WL.tp[n] = undefined; wlTeamLoad(n); }
+  const back = ['wl', 'Lookup'];
+  if (!v) return shell({ title: 'Team', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
+  const on = (Store.get().ft || []).some(x => x.toLowerCase() === v.n.toLowerCase());
+  const rows = v.w.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[x[4] && E(x[4]), x[3] && E(x[3])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('');
+  return shell({ title: 'Team', back, body: `<div class="pfid"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(v.n)}</div></div>
+    <button class="btn${on ? ' sec' : ''}" data-act="wltf" data-t="${E(v.n)}">${on ? '★ Following' : '☆ Follow team'}</button><h3>${v.w.length} wrestler${v.w.length === 1 ? '' : 's'}</h3>${rows}` });
+}
 function wlPage(k) {
   const v = WL.pg[k];
   if (v === undefined) { WL.pg[k] = undefined; wlPageLoad(k); }
@@ -2589,6 +2601,7 @@ document.addEventListener('click', async e => {
     case 'sndgo': return sendGo();
     case 'inbx': INBOX.done(v); return render();
     case 'alertall': ALERTS.read(null).then(() => go('home')); return; // done with them: straight back to My Events (Neil, 2026-12-09)
+    case 'wltf': { const t = a.dataset.t, st = Store.get(), on = (st.ft || []).some(x => x.toLowerCase() === t.toLowerCase()); st.ft = on ? st.ft.filter(x => x.toLowerCase() !== t.toLowerCase()) : [...(st.ft || []), t]; Store.set(st); LOG(on ? 'unfollowed team' : 'followed team', { detail: t + ' (lookup)' }); const el = document.getElementById('wlres'); if (el && route()[1] !== 't') { el.innerHTML = wlList(); return; } return render(); }
     case 'sugadd': SUG.add(a.dataset.id); return render();
     case 'suglater': SUG.hide(a.dataset.id, false); return render();
     case 'sugno': SUG.hide(a.dataset.id, true); return render();

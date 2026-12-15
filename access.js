@@ -190,7 +190,7 @@ const ACC = (() => {
     // an approved phone checks quietly behind the black MatSideLIVE splash, the same one the page starts on, so nothing with a header flashes
     // on the way to an alert's page (Neil, 2026-12-09: "still giving me a flash of the main menu before the black splash screen")
     if (st === 'check' && ls.get('msl_in')) return '<div class="splash"><img src="img/wordmark.png" alt="MatSideLIVE"></div>';
-    if (st === 'check') return page(`<div class="accc"><div class="spin"></div><div class="mut">Checking this phone…</div></div>`);
+    if (st === 'check') return page(`<div class="accc"><div class="spin"></div><div class="mut">Checking this ${phone ? 'phone' : devName}…</div></div>`);
     if (st === 'pc') return page(`<div class="accc"><div class="acct">MatSideLIVE is for phones</div><div class="mut">Open matsidelive.github.io on your iPhone or Android phone.</div><div class="accqr"><img src="img/qr-app.png" alt="QR code for matsidelive.github.io"></div><div class="mut">Scan with your phone's camera.</div></div>`); // A4
     if (st === 'deskadd') { // Neil's iPad or computer, through the private link
       const done = (where) => `<div class="card accbox">${where}</div>`;
@@ -206,7 +206,7 @@ const ACC = (() => {
       const app = os === 'android' ? 'Chrome' : 'Safari';
       if (!browser.ok) { // A3: any other browser or app
         const where = browser.name ? `You're in ${E(browser.name)}` : browser.inapp ? `You're inside another app` : `You're in another browser`;
-        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSideLIVE can only be added from ${app}. ${where}. You can keep using it for everything else.</div><a class="btn accopen" href="${os === 'android' ? 'intent://matsidelive.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmatsidelive.github.io%2F;end' : 'x-safari-https://matsidelive.github.io/'}">Open in ${app}</a><div class="mut accp">If that doesn't open ${app}:</div>${copyBtn(false)}<div class="mut accp" style="margin-top:4px">then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSideLIVE opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
+        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSideLIVE can only be added from ${app}. ${where}.</div><a class="btn accopen" href="${os === 'android' ? 'intent://matsidelive.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmatsidelive.github.io%2F;end' : 'x-safari-https://matsidelive.github.io/'}">Open in ${app}</a><div class="mut accp">If that doesn't open ${app}:</div>${copyBtn(false)}<div class="mut accp" style="margin-top:4px">then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSideLIVE opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
       }
       if (os === 'android') // A2
         return page(`<div class="accc"><div class="acct">Install MatSideLIVE</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSideLIVE</button>` : ''}<div class="card accbox"><b>Pick Install, not Create shortcut</b><span>Then open MatSideLIVE from your Home Screen</span></div>${howBtn}</div>`);
@@ -228,8 +228,8 @@ const ACC = (() => {
     }
     if (st === 'waiting') { const r = S.req || {}; // B2
       return page(`<div class="accc"><div class="accdot"></div><div class="acct">Request sent</div><div class="mut accp">Waiting for Neil to approve.</div><div class="card accbox" style="text-align:left"><b>${E(r.first)} ${E(r.last)}</b>${r.dev ? `<div class="mut">Adding this ${E(r.dev)}</div>` : ''}<div class="mut">${E(r.contact)}</div></div><button class="skip" data-acc="fix">Fix my request</button></div>`); }
-    if (st === 'welcome') return page(`<div class="accc"><div class="accok">✓</div><div class="acct">You're in, ${E(S.req?.first || '')}</div><div class="mut accp">Neil approved you. Add an event to get started.</div><button class="btn" data-acc="start">Add an event</button></div>`); // B3
-    if (st === 'no') return page(`<div class="accc"><div class="acclock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div class="acct">No access</div><div class="mut accp">Neil hasn't given this phone access, or turned it off. Ask Neil if you think this is a mistake.</div><button class="btn sec" data-acc="again">Request again</button></div>`); // B4
+    if (st === 'welcome') return page(`<div class="accc"><div class="accok">✓</div><div class="acct">You're in, ${E(S.req?.first || '')}</div><div class="mut accp">Neil approved you.</div><button class="btn" data-acc="start">Add an event</button></div>`); // B3
+    if (st === 'no') return page(`<div class="accc"><div class="acclock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div class="acct">No access</div><div class="mut accp">Neil hasn't given this ${phone ? 'phone' : devName} access, or turned it off.</div><button class="btn sec" data-acc="again">Request again</button></div>`); // B4
     return null;
   }
 

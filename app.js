@@ -1,4 +1,6 @@
 var BOOTING = true;
+// duals.js missing (a dropped download, or a parse error like the 2026-12-13 8:13 PM outage) must not take every event down with it: tournaments then work as usual
+try { if (typeof DUALS === 'undefined') window.DUALS = { is: () => false, page: () => null, tabLabel: () => null }; } catch (e) {}
 var UPDR = false; // set for ~8 s after an automatic update reload
 // start-up trace for the alert-flash test (Neil, 2026-12-09): what drew first and when, saved to /push/<uid>/diag; remove once settled
 var BOOTLOG = { v: (document.querySelector('script[src^="app.js"]')?.getAttribute('src') || '').split('v=')[1] || '', hash0: location.hash, t0: Math.round(performance.now()), nav: (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]?.type) || '', sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), draws: [] }; // nothing draws until the start-up alert check is done, so an alert's page never shows My Events first (Neil, 2026-12-09: "It shows the my events page briefly … kind of clunky")
@@ -533,8 +535,9 @@ function entN(m) { const seen = new Set(); for (const e of entrants(m)) seen.add
 function wtN(m) { return new Set(DUALS.is(m) || !m.bouts.length ? (m.people || []).map(p => p.weightClass).filter(Boolean) : m.bouts.map(b => b.wt)).size; } // a dual event has one team bracket; its weights come from the lineups
 function entrants(m) {
   const out = new Map();
-  for (const p of m.people) { const name = `${p.firstName} ${p.lastName}`.trim(); const k = key(name, p.teamName); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId }); }
-  for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && !out.has(s.key)) out.set(s.key, { key: s.key, name: s.name, team: s.team, code: s.code, wt: b.wt, div: b.div });
+  const PH = /^(forfeit|bye|tbd|unknown|open)$/i, dual = typeof DUALS !== 'undefined' && DUALS.is(m); // Flo lists "Forfeit" as an entrant (Tri County MS: "null, Forfeit"); a dual event's bracket sides are teams, not wrestlers
+  for (const p of m.people) { const name = [p.firstName, p.lastName].filter(x => x && x !== 'null').join(' ').trim(); if (!name || PH.test(name)) continue; const k = key(name, p.teamName); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId }); }
+  if (!dual) for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && !out.has(s.key) && !PH.test(s.name || '')) out.set(s.key, { key: s.key, name: s.name, team: s.team, code: s.code, wt: b.wt, div: b.div });
   for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && out.has(s.key)) { const e = out.get(s.key); if (s.seed) e.seed = s.seed; if (!e.div) e.div = b.div; if (!e.wt) e.wt = b.wt; } // Flo's entry list can lack the division (Glynn County): take it from his bracket
   return [...out.values()];
 }
@@ -1413,6 +1416,7 @@ async function eventRoute(id, page, rest, isSoft) {
   FROMALERT = false; startPolling(id);
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
+  if ((page === 'w' || page === 'pf') && /\|$/.test(rest[0] || '') && DUALS.is(m) && !entrantOf(m, rest[0])) { history.replaceState(null, '', `#e/${id}/t/${encodeURIComponent(rest[0].slice(0, -1))}`); page = 't'; rest = [rest[0].slice(0, -1)]; } // a dual bracket's sides are teams: a name there opens the team (2026-12-14: Iowa State opened an empty wrestler page)
   const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
   const WP = typeof WIDE !== 'undefined' && WIDE.on ? WIDE.page(id, m, page, rest) : null; if (WP) return draw(WP); // iPad, Mac, PC with ?wide=1 only (wide.js); null on phones
   const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
@@ -1933,12 +1937,12 @@ function bracketsTab(id, m) {
   const seg = divs.length > 1 ? `<div class="seg">${divs.map(x => `<button class="${x.name === u.div ? 'on' : ''}" data-act="div" data-v="${E(x.name)}">${E(x.name)}</button>`).join('')}</div>` : '';
   const f = fol(id);
   // Weight column wide enough for the longest weight on the list ("132/138"), the same for every row so names line up.
-  const numL = Math.max(0, ...brs.map(br => String(br.weight).length)), numW = numL > 4 ? ` style="width:${numL + 1}ch"` : '';
+  const lng = br => String(br.weight).length > 9, numL = Math.max(0, ...brs.filter(br => !lng(br)).map(br => String(br.weight).length)), numW = numL > 4 ? ` style="width:${numL + 1}ch"` : '';
   const rows = brs.map(br => {
     const bl = m.bouts.filter(b => b.bracketId === br.id && !b.bye); const left = bl.filter(b => !b.done).length;
     const mine = entrants(m).filter(p => String(p.wt) === String(br.weight) && (!p.div || p.div === d.name) && (followsW(id, p.key) || f.teams.includes(p.team)));
     const champ = plc(m, br.id).find(p => p.place === 1);
-    return `<a class="hr" href="#e/${id}/wt/${br.id}"><span class="num"${numW}>${E(br.weight)}</span><span class="o">${champ ? E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` : `${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
+    return `<a class="hr" href="#e/${id}/wt/${br.id}">${lng(br) ? '' : `<span class="num"${numW}>${E(br.weight)}</span>`}<span class="o">${lng(br) ? E(br.weight) + ' ' : ''}${champ ? (lng(br) ? '<small>' : '') + E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` + (lng(br) ? '</small>' : '') : `${lng(br) ? '<small>' : ''}${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>${lng(br) ? '</small>' : ''}`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
   }).join('');
   return shell({ ev: m.info.title, title: 'Brackets', meta: `${brs.length === d.brackets.length ? d.brackets.length : brs.length + ' of ' + d.brackets.length} ${DUALS.is(m) ? 'bracket' : 'weight'}${d.brackets.length === 1 ? '' : 's'}`, tabs: true, id, active: 'brackets', body: fb + seg + (rows || '<div class="card mut">No weights match these filters.</div>') });
 }
@@ -2204,7 +2208,7 @@ async function recGet(id, m, s) {
 }
 // record key for a wrestler with no Flo profile, the same as the Mac's (matside_records.py nkey)
 const nkey = e => 'n_' + `${e.name}|${e.team}`.replace(/[.$#\[\]\/]/g, '_');
-function recNow(id, m, s) { const e = entrantOf(m, s.key), pid = s.person || e?.person || (e ? nkey(e) : ''), c = RECC[id + '|' + pid]; return c && c.done ? (c.v ? { ...c.v, pid: s.person || e?.person || null } : false) : undefined; }
+function recNow(id, m, s) { const e = entrantOf(m, s.key), pid = s.person || e?.person || (e ? nkey(e) : ''), c = RECC[id + '|' + pid]; if (!pid) return false; /* nothing to look up (a dual team's name, 2026-12-14): asking again on every draw froze the page */ return c && c.done ? (c.v ? { ...c.v, pid: s.person || e?.person || null } : false) : undefined; }
 function recSum(v, m) {
   const c = v.c || [], cur = c[0]?.[0], sea = c.filter(x => x[0] === cur);
   const add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0);

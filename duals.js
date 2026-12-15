@@ -92,16 +92,48 @@ const DUALS = (() => {
   }
 
   // Duals: every dual by round (Live now, Coming up, Done), one row each
-  function dualsTab(id, m) {
-    const D = dm(id), A = acts(m), all = raw(m);
-    const liveOf = b => (A[b.id] || []).find(isLive) || (A[b.id] || []).find(x => x.dual);
-    const row = b => {
+  // one dual as a row (Duals tab, a team's page)
+  const dualRow = (id, m, D, A) => { const liveOf = b => (A[b.id] || []).find(isLive) || (A[b.id] || []).find(x => x.dual); return b => {
       const x = liveOf(b), fin = over(b, D, A), live = !!x && !fin;
       if (!b.top?.name && !b.bottom?.name) { const pl = /place/i.test(b.roundName || '') ? String(b.roundName).split(' ')[0].toUpperCase() : '';
         return `<a class="dl up" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2"><div><span class="cd2 pl">${E(pl)}</span><i>${E(src(m, b, true))}</i></div><div><span class="cd2"></span><i>${E(src(m, b, false))}</i></div></div><div class="bx"><b>#${E(b.matchNumber)}</b><span>LATER</span></div></a>`; }
       const t = teamsOf(m, b, x, D), lo = (a, c) => fin && a < c ? ' lo' : '';
       const box = live ? `<div class="bx live"><b>${x.dual ? `${where(x, D, b.id)} of ${x.dual.totalBouts}` : ''}</b><span>LIVE</span></div>` : fin ? `<div class="bx"><b>FINAL</b><span>#${E(b.matchNumber)}</span></div>` : `<div class="bx"><b>#${E(b.matchNumber)}</b><span>NEXT</span></div>`;
-      return `<a class="dl${live ? ' lv' : ''}" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2">${t.map((s, i) => `<div class="${lo(s.score, t[1 - i].score)}"><span class="cd2">${E(s.code)}</span><span class="tn">${E(s.name)}</span><em>${E(s.score)}</em></div>`).join('')}</div>${box}</a>`; };
+      return `<a class="dl${live ? ' lv' : ''}" href="#e/${id}/dual/${encodeURIComponent(b.id)}"><div class="nm2">${t.map((s, i) => `<div class="${lo(s.score, t[1 - i].score)}"><span class="cd2">${E(s.code)}</span><span class="tn">${E(s.name)}</span><em>${E(s.score)}</em></div>`).join('')}</div>${box}</a>`; }; };
+  // a team at a dual event (2026-12-14): its duals and each of its wrestlers' results from the duals, not the tournament team page
+  // (that one read the brackets, which at a dual event hold teams, so every wrestler showed 0-0 and Out)
+  function sideOf(dd, team) { return short(dd?.t?.[0]) === team ? 0 : short(dd?.u?.[0]) === team ? 1 : -1; }
+  function results(m, D, team, who) { // [{b, w, r, s}] for one team, or one wrestler of it
+    const o = [];
+    for (const b of raw(m)) { const dd = D[b.id], s = sideOf(dd, team); if (s < 0) continue;
+      for (const [w, r] of Object.entries(dd.b || {})) { const me = r[2 + s]; if (!me?.[0] || (who && me[0] !== who)) continue; o.push({ b, w, r, s }); } }
+    return o;
+  }
+  const how = (r, s) => { const wt = r[1] || '', a = r[2], c = r[3], sc = /^(F|FALL|FOR|FF|INJ|DQ|DFF|M FOR)$/i.test(wt) || a[2] == null ? '' : ` ${Math.max(a[2], c[2])}-${Math.min(a[2], c[2])}`; return (r[0] === s ? 'W' : 'L') + ' · ' + wt + sc; };
+  function teamPg(id, m, team) {
+    const D = dm(id), A = acts(m), row = dualRow(id, m, D, A);
+    const mine = raw(m).filter(b => [b.top?.name, b.bottom?.name].map(short).includes(team) || sideOf(D[b.id], team) >= 0);
+    let dw = 0, dl = 0; for (const b of mine) { if (!over(b, D, A)) continue; const t = teamsOf(m, b, null, D), i = t.findIndex(x => x.name === team); if (i < 0) continue; if (+t[i].score > +t[1 - i].score) dw++; else if (+t[i].score < +t[1 - i].score) dl++; }
+    const P = new Map(); for (const x of results(m, D, team)) { const me = x.r[2 + x.s], k = me[0]; const p = P.get(k) || P.set(k, { n: k, w: 0, l: 0, wt: x.w }).get(k); x.r[0] === x.s ? p.w++ : p.l++; }
+    const ppl = [...P.values()].sort((a, b) => wsort(a.wt, b.wt) || a.n.localeCompare(b.n));
+    let h = `<h2 class="dxn">${E(team)}</h2><div class="lbh">${E(codeOf(m, team, D))} · Duals ${dw}–${dl}</div>`;
+    if (mine.length) h += `<h3>Duals</h3><div class="dg">${[...mine].sort((a, b) => (+a.matchNumber || 0) - (+b.matchNumber || 0)).map(row).join('')}</div>`;
+    if (ppl.length) h += `<h3>Wrestlers</h3>` + ppl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.n + '|' + team)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.n)}</span><span class="r">${p.w}–${p.l} ›</span></a>`).join('');
+    return head(id, m, 'Team', { back: ['back', 'Back'], active: 'scores', body: h });
+  }
+  function wrPg(id, m, k) {
+    const [who, team] = [k.slice(0, k.lastIndexOf('|')), short(k.slice(k.lastIndexOf('|') + 1))], D = dm(id), xs = results(m, D, team, who);
+    if (!xs.length && !(m.people || []).some(p => `${p.firstName} ${p.lastName}` === who)) return null;
+    const w = xs.filter(x => x.r[0] === x.s).length;
+    let h = `<h2 class="dxn">${E(who)}</h2><div class="lbh"><a href="#e/${id}/t/${encodeURIComponent(team)}">${E(team)}</a> · ${w}–${xs.length - w}</div>`;
+    h += xs.length ? xs.map(x => { const o = x.r[3 - x.s], t = teamsOf(m, x.b, null, D), ot = t[1 - x.s]?.name || '';
+      return `<a class="hr" href="#e/${id}/lb/${encodeURIComponent(x.r[4] || '')}"><span class="num">${E(x.w)}</span><span class="o">${E(o?.[0] || '')} <small>${E(ot)} · ${E(x.b.roundName || '')}</small></span><span class="r">${E(how(x.r, x.s))}</span></a>`; }).join('') : '<div class="card mut">No bouts yet.</div>';
+    return head(id, m, 'Wrestler', { back: ['back', 'Back'], active: 'event', body: h });
+  }
+  function dualsTab(id, m) {
+    const D = dm(id), A = acts(m), all = raw(m);
+    const liveOf = b => (A[b.id] || []).find(isLive) || (A[b.id] || []).find(x => x.dual);
+    const row = dualRow(id, m, D, A);
     const rounds = []; for (const b of all) { let g = rounds.find(r => r.n === b.roundName); if (!g) rounds.push(g = { n: b.roundName, xs: [] }); g.xs.push(b); }
     const st = b => over(b, D, A) ? 'done' : liveOf(b) ? 'live' : 'up';
     const sec = (title, which, rev) => { let h = ''; const rs = rev ? [...rounds].reverse() : rounds;
@@ -190,6 +222,8 @@ const DUALS = (() => {
       if (page === 'bouts' || page === 'next') return dualsTab(id, m);
       if (page === 'dual') return dualPage(id, m, rest[0]);
       if (page === 'lb') return boutPg(id, m, rest[0]);
+      if (page === 't' && rest[0]) return teamPg(id, m, short(rest[0]));
+      if ((page === 'w' || page === 'pf') && rest[0] && rest[0].includes('|')) return wrPg(id, m, rest[0]);
       return null;
     },
   };

@@ -2364,7 +2364,7 @@ function wlScreen() {
   const body = `<form data-act="wls"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off"></form><div id="wlres">${wlList()}</div>`;
   return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
-async function wlPageLoad(k) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); }
+async function wlPageLoad(k, n = 0) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); if (r && r.w && r.w.flq && n < 6) setTimeout(() => { if (route()[0] === 'wl' && route()[1] === k) wlPageLoad(k, n + 1); }, 6000); } // flq: the Mac is finding his Flo profile; ask again
 function wlPage(k) {
   const v = WL.pg[k];
   if (v === undefined) { WL.pg[k] = undefined; wlPageLoad(k); }

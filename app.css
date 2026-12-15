@@ -1140,3 +1140,9 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .sbx{position:relative;display:block}.sbx .qclr{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:40px;border:0;background:none;padding:0;align-items:center;justify-content:center;z-index:1}
 .sbx.has .qclr{display:flex}.sbx.has .inp{padding-right:44px}
 .sgb.one{grid-template-columns:1fr}.sgb.one .btn{height:34px;margin:0;display:flex;align-items:center;justify-content:center;font-size:14px;border-radius:9px}
+/* plain screens' band (Add an event, Wrestler lookup …; 2026-12-15) */
+.hpl .evn{font-size:22px!important;height:28px}.hpl .hpbk{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:10px;font-size:13px;font-weight:600;color:#60a5fa}
+/* Add an event: search, OR and ZIP row stay put while results scroll (Neil, 2026-12-15: "Freeze controls so they don't scroll up") */
+.adtop{position:sticky;top:-16px;z-index:4;background:var(--bg);margin:-16px calc(-1 * max(18px,env(safe-area-inset-right,0px))) 0;padding:16px max(18px,env(safe-area-inset-right,0px)) 10px;border-bottom:1px solid var(--line)}
+.adsum{margin-top:12px;font-size:12px;font-weight:800;letter-spacing:.04em;white-space:nowrap;text-transform:uppercase;color:var(--t2)}
+.adtop+.card.sug,.adtop+div>.card.sug:first-child{margin-top:12px}

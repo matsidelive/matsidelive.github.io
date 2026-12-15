@@ -1357,6 +1357,10 @@ async function zipPos(z) { // [lat, lon] of a ZIP from the Mac (Apple's geocoder
   } catch (e) {}
   return null;
 }
+function nearCard(e) { // ZIP / my location results look like Suggested cards (Neil, 2026-12-15: "the same way you have the suggested event cards with the dotted border")
+  const have = !!Store.get().events[e.id], mi = e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
+  return `<div class="card evc sug"><a href="#add/${E(e.id)}"><div class="t">${E(e.title)}${ixStarted(e) && hasLive(e) ? ' <span class="pill live">● Live</span>' : ''}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${mi}</div><div class="mut">${E(e.place)}</div></a>${have ? `<div class="sgb one"><a class="btn sec" href="#e/${E(e.id)}">In My Events · Open</a></div>` : `<div class="sgb one"><button class="sg1" data-act="nearadd" data-id="${E(e.id)}">Add</button></div>`}</div>`;
+}
 function liveNowList(res) {
   const states = [...new Set(res.map(e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1]).filter(Boolean))].sort();
   let r = SR.st ? res.filter(e => new RegExp(',\\s*' + SR.st + '\\s*$').test(e.place)) : res;
@@ -1370,7 +1374,7 @@ function liveNowList(res) {
   const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'your location' : 'ZIP ' + SR.zip} · next ${LOCAL_DAYS} days`;
   return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
     <h3>${head}</h3>${SR.mode === 'live' && r.length > 1 && !SR.pos && 'geolocation' in navigator ? `<button class="zloc" style="margin:0 0 6px" data-act="liveme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.lerr ? `<div class="mut" style="color:#fb923c;margin-bottom:6px">${E(SR.lerr)}</div>` : ''}` +
-    r.slice(0, 100).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
+    r.slice(0, 100).map(e => SR.mode === 'local' ? nearCard(e) : `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
     (r.length ? '' : `<div class="mut" style="margin-top:8px">${SR.mode === 'live' ? 'No tournament with live data right now.' : 'No tournaments found nearby.'}</div>`);
 }
 async function doLiveNow(local, here) {
@@ -2626,6 +2630,9 @@ document.addEventListener('click', async e => {
     case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
     case 'zipgo': return zipGo();
     case 'qclr': { const b = a.closest('.sbx,form.qf'), q = b && b.querySelector('input'); if (q) { q.value = ''; b.classList.remove('has'); q.dispatchEvent(new Event('input', { bubbles: true })); q.focus(); } return; }
+    case 'nearadd': { const e = (SR.res || []).find(x => x.id === a.dataset.id); if (!e) return; const [venue, city] = e.place.split(' · ').length > 1 ? e.place.split(' · ') : [e.place, ''];
+      Store.saveEv(e.id, { title: e.title, start: e.start, end: e.end, venue: venue || '', city: (city || '').replace(/,\s*[A-Z]{2}$/, ''), state: ((city || '').match(/,\s*([A-Z]{2})$/) || [])[1] || '', setupDone: true });
+      LOG('added event', { event: e.id, title: e.title, detail: SR.zip === 'me' ? 'near my location' : 'near ZIP ' + SR.zip }); return draw(addScreen()); }
     case 'qgo': { const f = document.querySelector('form.qf'); if (f) f.requestSubmit(); return; } // arrow in the event box (Option A, Neil + ChatGPT review, 2026-12-15)
     case 'zipme': return zipMe();
     case 'liveme': SR.lerr = ''; navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Live now · my location' }); SR.pos = [p.coords.latitude, p.coords.longitude]; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, e => { SR.lerr = e.code === 1 ? 'Location is off for MatSideLIVE.' : 'Couldn’t find your location.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, { timeout: 15000, maximumAge: 6e5 }); return;

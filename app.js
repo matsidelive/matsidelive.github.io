@@ -2622,7 +2622,7 @@ document.addEventListener('click', async e => {
       const i = st.fw.findIndex(x => (p.pid && x.pid === p.pid) || x.key === fk);
       if (i >= 0) { st.fw.splice(i, 1); LOG('unfollowed wrestler', { detail: p.n }); } else { st.fw.push({ key: fk, name: p.n, team: p.t, ...(p.pid ? { pid: p.pid } : {}) }); LOG('followed wrestler', { detail: `${p.n} (lookup)` }); }
       Store.set(st); const y = scY(); draw(wlPage(v)); scTo(y); return; }
-    case 'localev': SR.zipOn = !SR.zipOn; SR.err = ''; draw(addScreen()); if (SR.zipOn) setTimeout(() => { const z = document.getElementById('zip'); if (z && !z.value) z.focus(); }, 50); return;
+    case 'localev': SR.zipOn = !SR.zipOn; SR.err = ''; draw(addScreen()); return; // no auto-focus: on iPhone it hid the "ZIP code" hint without opening the keyboard (Neil's screenshot, 2026-12-15)
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones

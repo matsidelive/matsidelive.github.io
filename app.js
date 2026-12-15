@@ -1367,12 +1367,12 @@ function liveNowList(res) {
   const mi = e => e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
   const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'you' : SR.zip} · next ${LOCAL_DAYS} days`;
   return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
-    <h3>${head}</h3>` +
+    <h3>${head}</h3>${SR.mode === 'live' && r.length > 1 && !SR.pos && 'geolocation' in navigator ? `<button class="zloc" style="margin:0 0 6px" data-act="liveme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.lerr ? `<div class="mut" style="color:#fb923c;margin-bottom:6px">${E(SR.lerr)}</div>` : ''}` +
     r.slice(0, 100).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
     (r.length ? '' : `<div class="mut" style="margin-top:8px">${SR.mode === 'live' ? 'No tournament with live data right now.' : 'No tournaments found nearby.'}</div>`);
 }
 async function doLiveNow(local, here) {
-  const t = Date.now(); SR = { ...SR, q: '', res: null, busy: true, err: '', st: null, live: null, mode: local ? 'local' : 'live', zip: local || '', step: here ? 'Finding tournaments near you…' : local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
+  const t = Date.now(); SR = { ...SR, q: '', res: null, busy: true, err: '', st: null, live: null, lerr: '', mode: local ? 'local' : 'live', zip: local || '', step: here ? 'Finding tournaments near you…' : local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
   const redraw = () => { if (route()[0] === 'add' && !route()[1]) draw(addScreen()); };
   if (local) { SR.pos = here || await zipPos(local); if (SR.t !== t) return;
     if (!SR.pos) { SR.busy = false; SR.res = null; SR.mode = null; SR.zipOn = true; SR.err = SR.pos === 0 ? `ZIP ${local} wasn’t found.` : 'Couldn’t reach MatSideLIVE. Check the connection and try again.'; return redraw(); }
@@ -2624,6 +2624,7 @@ document.addEventListener('click', async e => {
     case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
     case 'zipgo': return zipGo();
     case 'zipme': return zipMe();
+    case 'liveme': SR.lerr = ''; navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Live now · my location' }); SR.pos = [p.coords.latitude, p.coords.longitude]; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, e => { SR.lerr = e.code === 1 ? 'Location is off for MatSideLIVE.' : 'Couldn’t find your location.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, { timeout: 15000, maximumAge: 6e5 }); return;
     case 'wlev': { const k = route()[1], o = WL.open[k] || (WL.open[k] = {}); o[v] = !o[v]; const y = scY(); draw(wlPage(k)); scTo(y); return; }
     case 'wlfol': { const p = WL.pg[v]; if (!p) return; const st = Store.get(), fk = key(p.n, p.t); st.fw = st.fw || [];
       const i = st.fw.findIndex(x => (p.pid && x.pid === p.pid) || x.key === fk);

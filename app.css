@@ -1045,3 +1045,5 @@ a.antile:active,a.anev:active{background:var(--chip)}a.ancol:active i{opacity:.7
 .anev .anyou{font-style:normal;font-size:11px;color:var(--t3);border:1px solid var(--border);border-radius:8px;padding:0 6px;margin-left:6px}
 
 .dux .dxn{margin:2px 0 2px;text-align:center;font-size:20px;font-weight:800;color:var(--t1)} /* name on a dual event's team or wrestler page */
+
+.hr .pdv{flex:none;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mut);margin:0 12px 0 8px;white-space:nowrap} /* placers: division before the weight */

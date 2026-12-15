@@ -1578,7 +1578,9 @@ function eventTab(id, m) {
     body += g[0] ? `<div class="card" style="text-align:center"><div class="mut">Team champion</div><div class="big" style="font-size:24px">${E(g[0].teamName)}</div><div class="mut">${E(g[0].score)} points</div></div>` : '';
     body += `<table>${g.slice(0, 5).map(t => `<tr class="${followsT(id, t.teamName) ? 'me' : ''}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)}</td><td class="p">${E(t.score)}</td></tr>`).join('')}</table>`;
     body += followCard();
-    for (const t of f.teams) { const pl = placersOf(m, t); if (pl.length) body += `<h3>${E(t)} placers</h3>` + pl.map(p => `<div class="hr"><span class="wl w" style="width:34px">${E(p.label)}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></div>`).join(''); }
+    // placers: at multi-division events each row carries its division, so two 57s read 57 · 8U G and 57 · 10U (Neil's Blue Collar screenshot, 2026-12-15: "This screen missing important distinctions between wrestlers"); a row opens the wrestler
+    const pmd = divsOf(m).length > 1;
+    for (const t of f.teams) { const pl = placersOf(m, t); if (pl.length) body += `<h3>${E(t)} placers</h3>` + pl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span>${pmd && p.div ? `<span class="pdv">${E(divShort(p.div))}</span>` : ''}<span class="r">${E(p.wt)}</span></a>`).join(''); }
   } else if (live) {
     title = 'Event'; meta = `<span class="ldot"></span><b class="lvt">LIVE</b> · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));
@@ -1633,8 +1635,9 @@ function entrantOf(m, k) { return entrants(m).find(p => p.key === k); }
 function plc(m, br) { return REPLAY && m.bouts.some(b => b.bracketId === br && !b.done) ? [] : (m.br[br]?.data?.placements || []); }
 function placersOf(m, team) {
   const out = [];
-  for (const [bid, br] of Object.entries(m.br)) for (const p of plc(m, bid)) if (p.teamName === team) out.push({ ...p, wt: br.weight });
-  return out.sort((a, b) => parseFloat(a.wt) - parseFloat(b.wt));
+  const dv = divsOf(m), di = d => { const i = dv.indexOf(d); return i < 0 ? 99 : i; };
+  for (const [bid, br] of Object.entries(m.br)) for (const p of plc(m, bid)) if (p.teamName === team) out.push({ ...p, wt: br.weight, div: br.div });
+  return out.sort((a, b) => parseFloat(a.wt) - parseFloat(b.wt) || di(a.div) - di(b.div));
 }
 function placeOf(m, k) {
   for (const bid of Object.keys(m.br)) for (const p of plc(m, bid)) if (key(p.name, p.teamName) === k) return `${p.label || ord(p.place)} place`;
@@ -1864,7 +1867,7 @@ function boutsTab(id, m) {
   let wl = ''; if (mode === 'following') { let w = 0, l = 0; for (const b of done) for (const s of [b.top, b.bot]) if (mineSide(id, s)) s.winner ? w++ : l++; wl = `${E(f.teams.length === 1 && !f.wrestlers.length ? schoolName(f.teams[0]) : 'Followed')} ${w}–${l} · `; }
   const nf = fAny(u) && !(mode === 'following' && !u.fFol && !u.fWr?.length && !u.fTeam && !u.fDiv && !u.fWt && !u.fMat);
   const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;
-  fetchColors(m, done.slice(0, capD)); // finished bouts on screen without a color yet (replay too, so it looks like a real event; Neil, 2026-12-08: "formatting should match mats page")
+  fetchColors(m, done.slice(0, Math.min(capD, 12))); // never the whole list: each batch of 8 redraws the screen, and Show all 604 meant ~75 redraws in a row, which froze the phone (Neil, 2026-12-15: "Clicking show all doesn't work") // finished bouts on screen without a color yet (replay too, so it looks like a real event; Neil, 2026-12-08: "formatting should match mats page")
   let body = fb;
   if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
   else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b></div>`;

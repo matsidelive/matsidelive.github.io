@@ -71,7 +71,7 @@ const ACC = (() => {
   const q = () => (on && T?.id ? '?auth=' + encodeURIComponent(T.id) : '');
   async function db(method, path, body, extra = '') {
     await fresh();
-    const r = await fetch(`${FB}${path}.json${q()}${extra ? (q() ? '' : '?') + extra.replace(/^&/, q() ? '&' : '') : ''}`, { method, cache: 'no-store', ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const r = await fetch(`${FB}${path}.json${q()}${extra ? (q() ? '' : '?') + extra.replace(/^&/, q() ? '&' : '') : ''}`, { method, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     if (!r.ok) throw new Error(r.status + ' ' + path);
     return r.json();
   }
@@ -89,13 +89,22 @@ const ACC = (() => {
     if (r?.dev && !r.m) { S.req = null; S.st = 'ask'; S.mode = 'have'; return; }
     S.st = r && !S.fix ? 'waiting' : 'ask';
   }
+  // No signal at start (Neil, 2026-12-17): a device approved before (msl_accok, saved at each approved check) opens on what it last had, and checks
+  // again as soon as the network is back; a device never approved still gets the network error.
+  const offOk = () => { const k = ls.get('msl_accok'); if (!k || !T || k.uid !== T.uid) return false; S.acc = { s: 'approved', of: k.of || undefined }; S.owner = !!k.owner; S.ownerU = k.ownerU || ''; S.ownDev = !!k.ownDev; S.offline = true; S.st = ls.get('msl_in') ? 'ready' : 'welcome'; rerender(); return true; };
+  let reTry = null; const retryOnline = () => { if (reTry) return; reTry = () => { removeEventListener('online', reTry); clearInterval(reTry.iv); reTry = null; load(); }; addEventListener('online', reTry); reTry.iv = setInterval(() => { if (navigator.onLine !== false && reTry) reTry(); }, 30000); };
+  const a0 = S => S.acc?.s === 'approved' ? { uid: T.uid, of: S.acc.of || '', owner: S.owner, ownerU: S.ownerU, ownDev: S.ownDev } : null;
   async function load() {
-    try { await fresh(); } catch (e) { S.st = e.code === 'nokey' ? 'nokey' : 'neterr'; return rerender(); }
+    const net = e => !/^\d{3} /.test(e && e.message || '') && e.code !== 'nokey';
+    try { await fresh(); } catch (e) { if (net(e) && offOk()) return retryOnline(); S.st = e.code === 'nokey' ? 'nokey' : 'neterr'; return rerender(); }
     try {
       const [a, r, o, ow] = await Promise.all([db('GET', `/acc/${T.uid}`), db('GET', `/req/${T.uid}`), db('GET', '/owner').catch(() => null), db('GET', `/owners/${T.uid}`).catch(() => null)]);
       S.acc = a; S.req = r; S.owner = (!!o && o === T.uid) || ow === true; S.ownerU = o || ''; // owners: Neil's iPhone (/owner) and the devices Claude lists in /owners, never set from a phone (Neil, 2026-12-14: "specify that Mac and iPad above our owner, along with the iPhone")
       S.ownDev = !!o && (o === T.uid || a?.of === o); // one of Neil's own devices (his phone, or a device linked to him): wide screens turn on by themselves (2026-12-14)
-    } catch (e) { S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
+    } catch (e) { if (net(e) && offOk()) return retryOnline(); S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
+    const wasOff = S.offline; S.offline = false;
+    ls.set('msl_accok', a0(S));
+    if (wasOff && S.acc?.s === 'approved') { decide(); listen(); return; } // back online after a no-signal start: carry on, no redraw from the top
     if (S.acc?.s === 'approved') await pfPull(); // never reloads at start (2026-12-14: a reload here looped on Neil's phone) // the person's profile is on this device before its first screen
     decide(); listen(); rerender();
   }

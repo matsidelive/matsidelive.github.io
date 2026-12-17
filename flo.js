@@ -30,7 +30,26 @@ const FLO = (() => {
 
   // ---------- Through the Mac (Firebase) ----------
   // /ev/<id>/v holds a short hash per value; a phone re-reads only values whose hash changed (a whole event is ~450 KB, the list ~2 KB).
-  const fbJSON = async path => { const r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status + ' MatSideLIVE server'); return r.json(); };
+  // No signal (Neil, 2026-12-17: "a priority before the weekend"): every read is also saved on the phone (cache msl-data, its time in a header);
+  // when the network fails or hangs 20 s, the saved copy is used and OFF.on says so (status row "No signal"). Any read that gets through clears it.
+  const DC = 'msl-data', dkey = path => `https://msl.data${path}`, hasC = typeof caches !== 'undefined';
+  const OFF = { on: false, at: {} }; // at[event id]: when the newest saved copy shown for that event was saved
+  const evOf = path => (path.match(/^\/(?:ev|status)\/([^/]+)/) || [])[1];
+  function dPut(path, val) { if (!hasC || !evOf(path)) return; caches.open(DC).then(c => c.put(dkey(path), new Response(JSON.stringify(val), { headers: { 'x-at': String(Date.now()) } }))).catch(() => {}); }
+  async function dGet(path) { if (!hasC) return null; try { const r = await (await caches.open(DC)).match(dkey(path)); if (!r) return null; return { val: await r.json(), at: +r.headers.get('x-at') || 0 }; } catch (e) { return null; } }
+  function dDrop(keep) { if (!hasC) return; caches.open(DC).then(async c => { for (const q of await c.keys()) { const id = evOf(new URL(q.url).pathname); if (id && !keep.has(id)) c.delete(q); } }).catch(() => {}); } // events no longer in My Events
+  const netFail = e => !/^\d{3} /.test(e && e.message || '');
+  const fbJSON = async path => {
+    let r;
+    try { r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); }
+    catch (e) { const d = netFail(e) && await dGet(path); if (!d) throw e; OFF.on = true; OFF.last = path; const id = evOf(path); if (id) OFF.at[id] = Math.max(OFF.at[id] || 0, d.at); return d.val; }
+    if (!r.ok) throw new Error(r.status + ' MatSideLIVE server');
+    const j = await r.json(); if (OFF.on) back(); dPut(path, j); return j;
+  };
+  // signal back: clear the flag and tell the app to read again (app.js 'msl-online'); checked when the phone says it's online and every 20 s
+  function back() { OFF.on = false; OFF.at = {}; dispatchEvent(new Event('msl-online')); }
+  const probe = () => { if (OFF.on && OFF.last && navigator.onLine !== false) fbJSON(OFF.last).catch(() => {}); };
+  addEventListener('online', probe); setInterval(probe, 20000);
   const wantAt = {}, verP = {}, cache = {};
   function want(id) { // tells the Mac this event is open (it reads events opened in the last 30 min); at most once a minute
     if (RP(id) || Date.now() - (wantAt[id] || 0) < 60000) return; wantAt[id] = Date.now();
@@ -58,6 +77,8 @@ const FLO = (() => {
       else { L.map = { ...(L.map || {}) }; if (data == null) delete L.map[path]; else L.map[path] = data; }
       L.ok = true; L.at = L.beat = Date.now();
       verP[id] = { t: Date.now(), v: Promise.resolve(L.map) };
+      if (OFF.on) back();
+      if (Date.now() - (L.saved || 0) > 10000 && L.map.event) { L.saved = Date.now(); dPut(`/ev/${id}/v`, L.map); }
       onChange();
     };
     L.es.addEventListener('put', e => got(e, false));
@@ -77,6 +98,7 @@ const FLO = (() => {
   const rewatch = id => { const L = live[id]; if (!L) return; delete verP[id]; watch(id, L.fn); try { L.fn(); } catch (e) {} };
   setInterval(() => { Object.keys(live).forEach(id => { if (!alive(live[id])) rewatch(id); }); }, 10000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Object.keys(live).forEach(rewatch); });
+  addEventListener('online', () => Object.keys(live).forEach(rewatch)); // signal back: reconnect at once
   const pushedAt = id => live[id]?.at || 0;
   function versions(id) { // memoized for 4 s so one refresh asks once
     want(id);
@@ -315,5 +337,6 @@ const FLO = (() => {
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src() || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
-  return { rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  const offline = () => OFF.on, offAt = id => OFF.at[id] || 0;
+  return { offline, offAt, dDrop, rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

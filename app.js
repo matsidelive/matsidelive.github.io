@@ -13,6 +13,8 @@ function lsFree() { try {
 } catch (e) {} }
 try { let n = 0; const big = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), l = (localStorage.getItem(k) || '').length; n += l; if (l > 20000) big.push(k + ':' + l); } BOOTLOG.ls = n + ' ' + big.join(' '); } catch (e) {}
 lsFree();
+// saved event data for no-signal use (flo.js msl-data): kept for My Events that haven't been over 3 days, dropped for the rest
+try { const ev = JSON.parse(localStorage.getItem('msl') || '{}').events || {}; FLO.dDrop(new Set(Object.keys(ev).filter(k => Date.now() - new Date(ev[k].end || ev[k].start || Date.now()).getTime() < 3 * 864e5))); } catch (e) {}
 // app.js: MatSideLIVE screens. Reads Flo through flo.js; keeps only the phone's own picks in localStorage.
 'use strict';
 const $app = document.getElementById('app');
@@ -422,6 +424,7 @@ function startPolling(id) {
 }
 function stopPolling() { if (pollId) { clearInterval(model(pollId).timer); FLO.unwatch?.(pollId); pollId = null; } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pollId) { const m = model(pollId); refreshSched(m).then(soft); } });
+addEventListener('msl-online', () => { if (pollId && model(pollId).loaded) pull(model(pollId)); else soft(); }); // signal back after No signal (flo.js)
 
 // ---------------- Following ----------------
 // App-wide following (Neil, 2026-12-09: "following a wrestler is an app wide setting, not event specific"; teams too: "yes"). The phone keeps one list of
@@ -506,7 +509,7 @@ function mineSide(id, s) { return s && (followsW(id, s.key) || followsT(id, s.te
 function mineBout(id, b) { return b && (mineSide(id, b.top) || mineSide(id, b.bot)); }
 function toggleW(id, p) { const f = fol(id); LOG(f.wrestlers.some(x => x.key === p.key) ? 'unfollowed wrestler' : 'followed wrestler', { event: id, detail: `${p.name} (${p.team})` }); const w = f.wrestlers.some(x => x.key === p.key) ? f.wrestlers.filter(x => x.key !== p.key) : [...f.wrestlers, { key: p.key, name: p.name, team: p.team }]; Store.saveEv(id, { wrestlers: w, noWrestler: false }); }
 function toggleT(id, t) { const f = fol(id), was = f.teams.includes(t); LOG(was ? 'unfollowed team' : 'followed team', { event: id, detail: t }); Store.saveEv(id, { teams: was ? f.teams.filter(x => x !== t) : [...f.teams, t], noTeam: false });
-  if (followsT(id, t) === was) try { const m = M[id], st = Store.get(); ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { folErr: { at: Date.now(), t, was, ft: st.ft, saved: JSON.parse(localStorage.getItem('msl') || '{}').ft || null, mt: m ? m.teams.length : -1, ents: m ? entrants(m).length : -1, ev: (st.events[id] || {}).teams || null } }); } catch (e) {} } // a tap that didn't take is reported (Neil's phone, 2026-12-10)
+  if (followsT(id, t) === was) try { const m = M[id], st = Store.get(); ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { folErr: { at: Date.now(), t, was, ft: st.ft, saved: JSON.parse(localStorage.getItem('msl') || '{}').ft || null, mt: m ? m.teams.length : -1, ents: m ? entrants(m).length : -1, ev: (st.events[id] || {}).teams || null } }).catch(() => {}); } catch (e) {} } // a tap that didn't take is reported (Neil's phone, 2026-12-10)
 // Wrestlers followed before Flo lists them (Neil, 2026-12-07: "Needs to have a selection of wrestler not listed"): kept by name, and swapped
 // for the real entry once Flo posts it: same first and last name, on one of the followed teams when the person picked teams.
 const nm = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/\s+/);
@@ -651,7 +654,9 @@ function evTick(m) {
   const num = n => `<i class="tn">${n}</i>`;
   const upd0 = !polling ? '' : pushed ? `Updated:${num(ps < 100 ? ps + 's' : Math.min(99, Math.round(ps / 60)) + 'm')} ago` /* pushed: counting up from the Mac's last change */
     : m.reading ? 'updating…' : stale ? `Updated: ${ago(last)}` : left > 0 ? `update in${num(Math.min(left, POLL_LIVE / 1000) + 's')}` : 'updating…';
-  const upd = upd0 && `<span class="tup">${upd0}</span>`;
+  // no signal (Neil, 2026-12-17): the phone shows what it saved last, and how old that is
+  const off = FLO.offline?.(), oa = off ? Math.max(0, Math.round((now - (FLO.offAt(m.id) || last)) / 1000)) : 0;
+  const upd = off ? `<span class="tup toff"><b>No signal</b> ·${num(oa < 100 ? oa + 's' : oa < 6000 ? Math.round(oa / 60) + 'm' : Math.round(oa / 3600) + 'h')} ago</span>` : upd0 && `<span class="tup">${upd0}</span>`;
   const mid = t => `<span class="tmid">${t}</span>${upd || ''}`;
   if (st === 'live') return mid(`<span class="ldot"></span><b class="lvt">LIVE</b>`);
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
@@ -820,7 +825,7 @@ async function recentTap() {
 // TEMPORARY trace of alert taps while the app is open (Neil, 2026-12-09: "every notification was taking me to" the page already open): what arrived, when, and where it went; sent to /push/<uid>/diag2
 const WARM = []; let warmT = null;
 function warm(ev, x) { WARM.push([new Date().toTimeString().slice(0, 8), ev, document.hidden ? 'hidden' : 'shown', location.hash.slice(0, 34), x == null ? '' : String(x).slice(0, 60)]); if (WARM.length > 40) WARM.shift();
-  clearTimeout(warmT); warmT = setTimeout(() => { try { if (ACC.me()) ACC.write('PUT', `/push/${ACC.me().uid}/diag2`, { at: Date.now(), v: BOOTLOG.v, rows: WARM }); } catch (e) {} }, 2500); }
+  clearTimeout(warmT); warmT = setTimeout(() => { try { if (ACC.me()) ACC.write('PUT', `/push/${ACC.me().uid}/diag2`, { at: Date.now(), v: BOOTLOG.v, rows: WARM }).catch(() => {}); } catch (e) {} }, 2500); }
 // iPhone may bring a Home Screen app back without a visibilitychange, so every sign of coming back looks for a tapped alert
 const back = ev => { warm(ev); setTimeout(() => alertGo().then(g => warm(ev + ' → alertGo', g + ' ' + (BOOTLOG.how || ''))), 150); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) back('visible'); else warm('hidden'); });
@@ -2816,7 +2821,7 @@ async function freshCheck() {
   let booting = true; // an alert that opened the app goes first, so My Events never flashes on the way to it
   ACC.init(() => { if (!booting) render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
   alertGo(true).then(go => { BOOTLOG.go = go; BOOTLOG.goAt = Math.round(performance.now()); booting = false; BOOTING = false; render(); });
-  setTimeout(() => { try { if (ACC.me()) ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { ...BOOTLOG, at: Date.now() }); } catch (e) {} }, 6000);
+  setTimeout(() => { try { if (ACC.me()) ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { ...BOOTLOG, at: Date.now() }).catch(() => {}); } catch (e) {} }, 6000);
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest
 })();
 window.addEventListener('resize', () => fitSets());
@@ -2899,6 +2904,6 @@ document.addEventListener('keydown', e => {
     const r = t.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) > 4 || (vv.scale > 0.99 && vv.scale < 1.01 && Math.abs(vv.offsetTop) > 4); };
   let repAt = 0; const report = why => { if (Date.now() - repAt < 30000) return; repAt = Date.now(); try { const t = document.querySelector('.tabs')?.getBoundingClientRect(), h = document.querySelector('.top')?.getBoundingClientRect(), de = document.documentElement;
     ACC.write('PATCH', `/push/${ACC.me().uid}/diag/tab/${Date.now()}`, { why, v: (document.querySelector('script[src*="app.js"]')?.src || '').split('v=')[1] || '', r: location.hash, sy: Math.round(scrollY), by: Math.round(scY()), ih: innerHeight, iw: innerWidth, vh: Math.round(vv.height), vt: Math.round(vv.offsetTop), vs: vv.scale, pt: Math.round(vv.pageTop),
-      tt: t ? Math.round(t.top) : null, tb: t ? Math.round(t.bottom) : null, ht: h ? Math.round(h.top) : null, dh: de.scrollHeight, ch: de.clientHeight, sa: matchMedia('(display-mode: standalone)').matches, ks: document.activeElement?.tagName || '' }); } catch (e) {} };
+      tt: t ? Math.round(t.top) : null, tb: t ? Math.round(t.bottom) : null, ht: h ? Math.round(h.top) : null, dh: de.scrollHeight, ch: de.clientHeight, sa: matchMedia('(display-mode: standalone)').matches, ks: document.activeElement?.tagName || '' }).catch(() => {}); } catch (e) {} };
   setInterval(() => { if (!document.hidden && ACC.on && ACC.me && off()) { report('still'); home(); } }, 2000);
 })();

@@ -1,9 +1,33 @@
 // Service worker: lets Chrome on Android offer "Install" for MatSideLIVE (Home Screen access, access.js), and shows MatSideLIVE alerts
-// sent by the Mac (notify.js, tools/matside_alerts.py; Neil, 2026-12-09). Network only: nothing is cached, so phones always get the live site.
+// sent by the Mac (notify.js, tools/matside_alerts.py; Neil, 2026-12-09), and keeps a copy of the app so it opens with no signal.
+// Network first, always: with a signal phones get the live site exactly as before; the copy (cache msl-shell) is used only when the network fails
+// (Neil, 2026-12-17: open MatSideLIVE in a gym with no signal and see what it last had; the data side is flo.js msl-data).
+const SHELL = 'msl-shell', HOME = new URL('./', self.registration.scope).href;
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-// the start page always comes fresh from the site, never the phone's 10-minute copy, so a change is there the next time the app opens (Neil's alert test, 2026-12-09)
-self.addEventListener('fetch', e => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(() => fetch(e.request))); });
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(() => fetch(HOME, { cache: 'no-store' })).then(keepShell).catch(() => {})));
+// the start page and every file it names (app.js?v=…, app.css?v=…, logo) are kept; copies of older versions are dropped
+async function keepShell(res) {
+  if (!res || !res.ok) return;
+  const html = await res.clone().text(), c = await caches.open(SHELL);
+  await c.put(HOME, res);
+  const want = new Set([...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(m => new URL(m[1], HOME).href));
+  for (const u of want) if (!(await c.match(u))) await fetch(u).then(r => r.ok && c.put(u, r)).catch(() => {});
+  for (const q of await c.keys()) if (/\?v=/.test(q.url) && !want.has(q.url)) await c.delete(q);
+}
+const keepable = u => (u.origin === self.location.origin && !u.pathname.includes('/replay/')) || /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
+self.addEventListener('fetch', e => {
+  const r = e.request;
+  // the start page always comes fresh from the site, never the phone's 10-minute copy, so a change is there the next time the app opens (Neil's alert test, 2026-12-09)
+  if (r.mode === 'navigate') {
+    e.respondWith(fetch(r, { cache: 'no-store' }).then(res => { if (res.ok && new URL(r.url).origin === self.location.origin) e.waitUntil(keepShell(res.clone()).catch(() => {})); return res; })
+      .catch(() => fetch(r)).catch(() => caches.open(SHELL).then(c => c.match(HOME)).then(x => x || Response.error())));
+    return;
+  }
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url); if (!keepable(u)) return;
+  e.respondWith(fetch(r).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); e.waitUntil(caches.open(SHELL).then(c => c.put(r, cp)).catch(() => {})); } return res; })
+    .catch(() => caches.open(SHELL).then(c => c.match(r, /\?v=/.test(u.search) ? {} : { ignoreSearch: true })).then(x => x || Response.error())));
+});
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   // each alert is also kept for the app's Alerts list (Neil, 2026-12-09); id = its tag, read = no longer in Notification Center

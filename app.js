@@ -537,11 +537,12 @@ function wtN(m) { return new Set(DUALS.is(m) || !m.bouts.length ? (m.people || [
 function entrants(m) {
   const out = new Map();
   const PH = /^(forfeit|bye|tbd|unknown|open)$/i, dual = typeof DUALS !== 'undefined' && DUALS.is(m); // Flo lists "Forfeit" as an entrant (Tri County MS: "null, Forfeit"); a dual event's bracket sides are teams, not wrestlers
-  for (const p of m.people) { const name = [p.firstName, p.lastName].filter(x => x && x !== 'null').join(' ').trim(); if (!name || PH.test(name)) continue; const k = key(name, p.teamName); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId }); }
+  for (const p of m.people) { const name = [p.firstName, p.lastName].filter(x => x && x !== 'null').join(' ').trim(); if (!name || PH.test(name)) continue; const k = key(name, p.teamName), en = (out.get(k)?.ents || []).concat([{ wt: p.weightClass, div: p.division, place: p.currentPlacement }]); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId, ents: en }); } // every entry kept: one wrestler can be entered in two divisions (Harris, Combat Christmas: 160 in 13-14 and 15-16)
   if (!dual) for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && !out.has(s.key) && !PH.test(s.name || '')) out.set(s.key, { key: s.key, name: s.name, team: s.team, code: s.code, wt: b.wt, div: b.div });
   for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && out.has(s.key)) { const e = out.get(s.key); if (s.seed) e.seed = s.seed; if (!e.div) e.div = b.div; if (!e.wt) e.wt = b.wt; } // Flo's entry list can lack the division (Glynn County): take it from his bracket
   return [...out.values()];
 }
+function entIn(p, wt, div) { return (p.ents || [p]).some(x => String(x.wt) === String(wt) && (!x.div || !div || x.div === div)); } // any of his entries in that weight and division
 function wrestlerBouts(m, k) { return m.bouts.filter(b => !b.bye && ((b.top && b.top.key === k) || (b.bot && b.bot.key === k))).sort((a, b) => a.num - b.num); }
 function record(m, k) { let w = 0, l = 0, f = 0; for (const b of wrestlerBouts(m, k)) if (b.done) { const me = b.top?.key === k ? b.top : b.bot; if (me.winner) { w++; if (/^F/i.test(b.winType || '') && !/^FOR|^FF/i.test(b.winType || '')) f++; } else l++; } return { w, l, f }; }
 const opp = (b, k) => (b.top && b.top.key === k ? b.bot : b.top);
@@ -1696,12 +1697,13 @@ function eventTab(id, m) {
   // no Teams dropdown once wrestlers are entered: teams are followed from their heading in Group by Team (Neil, 2026-12-11: "I don't think we need teams, just have the grid below and have it open by default")
   const tHtml = `<div class="fset folw${m.ui.folT ? ' on' : ''}"><button class="fsh" data-act="folt"><b>Teams</b><span>${fTeams.length ? fN(fTeams.length) : E(tSum)}</span><i>▾</i></button>${m.ui.folT ? `<div class="folb">${T.length ? `<div class="mut" style="margin:0 2px 8px">Tap ☆ to follow a team</div><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut">No teams are posted on FloWrestling yet. They appear here as soon as the event lists them.</div>'}</div>` : ''}</div>`;
   const ents = (() => { const seen = new Set(); return entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; }).sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' })); })();
+  const rows = ents.flatMap(e => { const u = [...new Map((e.ents || []).map(x => [`${x.div}|${x.wt}`, x])).values()]; return u.length > 1 ? u.map(x => ({ ...e, div: x.div, wt: x.wt, place: x.place })) : [e]; }); // one row per division entered (Neil, 2026-12-17: Harris "registered for 13/14 and 15/16")
   const leftEnd = body.length; // wide: the columns before the wrestler list go in one pane (Neil, 2026-12-15)
   if (!ents.length) body += tHtml;
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;
   const wOpen = true; // always open, no collapse (Neil, 2026-12-11: "Don't give the option to collapse this menu. It's fixed as it's the primary data on the page")
   const eq = (m.ui.ewq || '').trim().toLowerCase();
-  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><span class="sbx${m.ui.ewq ? ' has' : ''}"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${QX}</span>${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, ents, eq)}</div>` : ''}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
+  body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><span class="sbx${m.ui.ewq ? ' has' : ''}"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${QX}</span>${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, rows, eq)}</div>` : ''}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
   const floL = `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
   body = document.documentElement.classList.contains('wide') ? `<div class="evL">${body.slice(0, leftEnd)}${floL}</div>${body.slice(leftEnd)}` : body + floL;
   return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
@@ -2016,14 +2018,14 @@ function bracketsTab(id, m) {
   const d = divs.find(x => x.name === u.div);
   const fo = u.nowMode === 'following', wr = !!u.fWr?.length;
   const who = p => (!(fo || wr) || (fo && folPick(id, u.fFol, p)) || (wr && wrPick(m, u.fWr, p.key))) && fIn(u.fTeam, p.team);
-  const brs = d.brackets.filter(br => (!u.fWt || u.fWt.map(String).includes(String(br.weight))) && (!(fo || wr || u.fTeam) || entrants(m).some(p => String(p.wt) === String(br.weight) && (!p.div || p.div === d.name) && who(p))));
+  const brs = d.brackets.filter(br => (!u.fWt || u.fWt.map(String).includes(String(br.weight))) && (!(fo || wr || u.fTeam) || entrants(m).some(p => entIn(p, br.weight, d.name) && who(p))));
   const seg = divs.length > 1 ? `<div class="seg">${divs.map(x => `<button class="${x.name === u.div ? 'on' : ''}" data-act="div" data-v="${E(x.name)}">${E(x.name)}</button>`).join('')}</div>` : '';
   const f = fol(id);
   // Weight column wide enough for the longest weight on the list ("132/138"), the same for every row so names line up.
   const lng = br => String(br.weight).length > 9, numL = Math.max(0, ...brs.filter(br => !lng(br)).map(br => String(br.weight).length)), numW = numL > 4 ? ` style="width:${numL + 1}ch"` : '';
   const rows = brs.map(br => {
     const bl = m.bouts.filter(b => b.bracketId === br.id && !b.bye); const left = bl.filter(b => !b.done).length;
-    const mine = entrants(m).filter(p => String(p.wt) === String(br.weight) && (!p.div || p.div === d.name) && (followsW(id, p.key) || f.teams.includes(p.team)));
+    const mine = entrants(m).filter(p => entIn(p, br.weight, d.name) && (followsW(id, p.key) || f.teams.includes(p.team)));
     const champ = plc(m, br.id).find(p => p.place === 1);
     return `<a class="hr" href="#e/${id}/wt/${br.id}">${lng(br) ? '' : `<span class="num"${numW}>${E(br.weight)}</span>`}<span class="o">${lng(br) ? E(br.weight) + ' ' : ''}${champ ? (lng(br) ? '<small>' : '') + E(champ.name) + ` <small>Champion · ${E(teamCode(m, champ.teamName))}</small>` + (lng(br) ? '</small>' : '') : `${lng(br) ? '<small>' : ''}${bl.length} bouts <small>${left ? left + ' still to wrestle' : 'all wrestled'}</small>${lng(br) ? '</small>' : ''}`}</span><span class="r">${mine.length ? `<span class="st">★ ${mine.length}</span> ` : ''}›</span></a>`;
   }).join('');
@@ -2351,7 +2353,7 @@ function wrestlerPage(id, m, rest) {
   body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followw" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button>`;
   if (on) { const c = wColor(id, k); body += `<button class="skip" data-act="wcolor" data-v="${E(k)}"><i class="cdi" style="background:${c || 'var(--lblue)'}"></i> Color in lineups: ${c ? E(WCOLORS.find(x => x[1] === c)?.[0] || 'Custom') : 'Standard'} ›</button>`; }
   const status = nx ? 'still alive' : place || (bl.length ? 'done for the day' : '');
-  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
+  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${(() => { const d = [...new Set((p.ents || []).map(x => x.div).filter(Boolean))]; return d.length > 1 ? ' · ' + d.map(x => E(divShort(x))).join(', ') : ''; })()}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
 }
 
 // Wrestler profile (Neil, 2026-12-12: "a wrestler profile page with as much data as we can fit onto it, not for current event, but as much history
@@ -2384,7 +2386,7 @@ function profilePage(id, m, rest) {
   if (W) tl.push(`<a href="#" data-act="pfgo" data-v="pf-how"><b>${Math.round(100 * (F + T + MJ) / W)}%</b><span>Bonus</span><small>career</small></a>`);
   if (tl.length) b += `<div class="pfsec"><b>Record</b></div><div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
   // past results against wrestlers in his bracket today
-  const ev = (v?.e || []).filter(e => e.n), mates = entrants(m).filter(x => x.key !== k && String(x.wt) === String(p.wt) && (x.div || '') === (p.div || ''));
+  const ev = (v?.e || []).filter(e => e.n), mates = entrants(m).filter(x => x.key !== k && (p.ents || [p]).some(q => entIn(x, q.wt, q.div)));
   const nm = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').trim(), byN = new Map(mates.map(x => [nm(x.name), x]));
   const oppLink = (name, code) => { const x = byN.get(nm(name)) || entrants(m).find(y => nm(y.name) === nm(name)); return x ? `<a href="#e/${id}/pf/${encodeURIComponent(x.key)}">${E(name)}</a>` : E(name || 'Forfeit'); };
   const td = []; for (const e of ev) for (const r of e.r || []) if (byN.has(nm(r[1]))) td.push([r, e]);

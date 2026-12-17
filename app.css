@@ -1151,4 +1151,5 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .whzip .whme{margin:0 0 0 auto;font-size:13px;white-space:nowrap;cursor:pointer}.whzip .whme.on{color:#fff}
 
 /* no signal in the status row (2026-12-17) */
-.evh.bnd .evb .tup.toff b{color:#fff;font-weight:700}
+.offbar{flex:none;background:#c81e1e;color:#fff;text-align:center;font-size:13px;line-height:18px;padding:5px 10px;white-space:nowrap;overflow:hidden}
+.offbar b{font-weight:800;letter-spacing:.06em}

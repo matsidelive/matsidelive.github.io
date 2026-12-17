@@ -337,6 +337,6 @@ const FLO = (() => {
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src() || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
-  const offline = () => OFF.on, offAt = id => OFF.at[id] || 0;
-  return { offline, offAt, dDrop, rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  const offline = () => OFF.on, offAt = id => OFF.at[id] || 0, offAtAny = () => Math.max(0, ...Object.values(OFF.at));
+  return { offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

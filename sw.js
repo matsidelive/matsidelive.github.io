@@ -12,6 +12,12 @@ async function keepShell(res) {
   await c.put(HOME, res);
   const want = new Set([...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(m => new URL(m[1], HOME).href));
   for (const u of want) if (!(await c.match(u))) await fetch(u).then(r => r.ok && c.put(u, r)).catch(() => {});
+  // the heading font (Barlow Condensed) too: without it the phone falls back to a wider font offline and labels run off the edge (Neil's iPhone, 2026-12-17)
+  for (const [, f] of html.matchAll(/href="(https:\/\/fonts\.googleapis\.com\/[^"]+)"/g)) {
+    const u = f.replace(/&amp;/g, '&'); const r = await fetch(u).catch(() => null); if (!r || !r.ok) continue;
+    const css = await r.clone().text(); await c.put(u, r);
+    for (const [, w] of css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)) if (!(await c.match(w))) await fetch(w).then(x => x.ok && c.put(w, x)).catch(() => {});
+  }
   for (const q of await c.keys()) if (/\?v=/.test(q.url) && !want.has(q.url)) await c.delete(q);
 }
 const keepable = u => (u.origin === self.location.origin && !u.pathname.includes('/replay/')) || /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);

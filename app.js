@@ -654,9 +654,8 @@ function evTick(m) {
   const num = n => `<i class="tn">${n}</i>`;
   const upd0 = !polling ? '' : pushed ? `Updated:${num(ps < 100 ? ps + 's' : Math.min(99, Math.round(ps / 60)) + 'm')} ago` /* pushed: counting up from the Mac's last change */
     : m.reading ? 'updating…' : stale ? `Updated: ${ago(last)}` : left > 0 ? `update in${num(Math.min(left, POLL_LIVE / 1000) + 's')}` : 'updating…';
-  // no signal (Neil, 2026-12-17): the phone shows what it saved last, and how old that is
-  const off = FLO.offline?.(), oa = off ? Math.max(0, Math.round((now - (FLO.offAt(m.id) || last)) / 1000)) : 0;
-  const upd = off ? `<span class="tup toff"><b>No signal</b> ·${num(oa < 100 ? oa + 's' : oa < 6000 ? Math.round(oa / 60) + 'm' : Math.round(oa / 3600) + 'h')} ago</span>` : upd0 && `<span class="tup">${upd0}</span>`;
+  const off = offNow();
+  const upd = off ? '' : upd0 && `<span class="tup">${upd0}</span>`; // offline: the red bar under the header says it
   const mid = t => `<span class="tmid">${t}</span>${upd || ''}`;
   if (st === 'live') return mid(`<span class="ldot"></span><b class="lvt">LIVE</b>`);
   const mins = Math.ceil((new Date(m.info.start) - now) / 6e4);
@@ -722,13 +721,27 @@ function fitTitle() {
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
 let DRAWN = null;
 let LASTHTML = '';
+// Offline bar (Neil, 2026-12-17, his iPhone in Airplane Mode: "Needs to be a red bar across the top that says offline and when the data was last updated"):
+// under the header on every screen while reads fail or the phone says it's offline; the time is when the data on screen was saved
+const offNow = () => !REPLAY && (FLO.offline?.() || navigator.onLine === false);
+function offBar() {
+  let el = document.getElementById('offbar');
+  if (!offNow()) { if (el) el.remove(); return; }
+  const id = (location.hash.match(/^#e\/([^/]+)/) || [])[1], t = (id && FLO.offAt(id)) || FLO.offAtAny?.() || 0;
+  const d = t && new Date(t), tm = d ? (Date.now() - t > 864e5 ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' : '') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  const html = `<b>OFFLINE</b>${tm ? ` · Last updated ${tm}` : ''}`;
+  if (!el) { el = document.createElement('div'); el.id = 'offbar'; el.className = 'offbar'; }
+  const hd = $app.querySelector(':scope>header'); if (hd) { if (hd.nextSibling !== el) hd.after(el); } else if ($app.firstChild !== el) $app.prepend(el);
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+setInterval(offBar, 1000); addEventListener('online', offBar); addEventListener('offline', offBar); addEventListener('msl-online', offBar);
 function draw(html, after) { if (html === LASTHTML && DRAWN === location.hash && !BOOTING) { after && after(); return; } LASTHTML = html; // same screen: nothing to redraw (battery, 2026-12-13)
  if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = tp.content.querySelector(':scope>.body');
     if (ob && nb && DRAWN === location.hash) { const y = ob.scrollTop; [...$app.childNodes].forEach(n => { if (n !== ob) n.remove(); }); let before = true;
       [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); });
       for (const a of [...ob.attributes]) if (!nb.hasAttribute(a.name) && a.name !== 'style') ob.removeAttribute(a.name); for (const a of [...nb.attributes]) ob.setAttribute(a.name, a.value);
       ob.replaceChildren(...nb.childNodes); if (ob.scrollTop !== y) ob.scrollTop = y; }
-    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); after && after(); }
+    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); offBar(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts

@@ -1598,6 +1598,8 @@ function evClock() { if (EVCL) return; const tick = () => { const els = document
 function nDivs(m) { return new Set(entrants(m).map(e => e.div).filter(Boolean)).size; }
 function wsortBar(m) { const one = nDivs(m) < 2, v = one && m.ui.wsort === 'div' ? 'name' : (m.ui.wsort || 'name'); // NAME (no grouping, the default) beside DIV, TEAM, WEIGHT; a picked segment tapped again goes back to NAME (Neil, 2026-12-15: "change it to name and just make it a button beside div")
   return `<div class="wsrt"><em>Group by</em><span class="wsg"></span>${[['name', 'Name'], ['div', 'Div'], ['team', 'Team'], ['wt', 'Weight']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}${k === 'div' && one ? ' na' : ''}"${k === 'div' && one ? ' disabled' : ` data-act="wsort" data-v="${v === k ? 'name' : k}"`} data-k="${k}"><i>${l}</i></button>`).join('')}</div>`; }
+function divAge(d) { const t = String(d || '').toLowerCase(); if (/\bpre-?k|\bpk\b/.test(t)) return 0; const gr = /grade|\d(st|nd|rd|th)\b|\bk\s*-\s*\d/.test(t); if (/\bk\b|kinder/.test(t) && !/\d/.test(t.split(/\bk\b|kinder/)[0])) return 5; const n = t.match(/\d+/); if (n) return +n[0] + (gr ? 5 : 0); if (/\bms\b|middle/.test(t)) return 13; if (/\bjv\b/.test(t)) return 16; if (/\bhs\b|high|varsity/.test(t)) return 17; if (/college|open|senior/.test(t)) return 19; return 99; }
+const divCmp = (a, b) => divAge(a) - divAge(b) || String(a).localeCompare(String(b), undefined, { numeric: true }); // youngest first (Neil, 2026-12-17: "this list should be young to old")
 function wrList(id, m, ents, eq) {
   const v = m.ui.wsort === 'div' && nDivs(m) < 2 ? 'name' : (m.ui.wsort || 'name'), wn = w => { const n = parseFloat(w); return isNaN(n) ? 1e9 : n; };
   // groups start collapsed; a heading opens its group (Neil, 2026-12-11: "When you click group by that it has sub-grouping that are collapsed"); a search shows every match
@@ -1611,7 +1613,7 @@ function wrList(id, m, ents, eq) {
   const key = e => v === 'wt' ? String(e.wt || '–') + (md ? '|' + (e.div || '') : '') : v === 'div' ? (e.div || '–') : (e.team || '–'), groups = new Map();
   for (const e of ents) { const g = key(e); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); }
   if (v === 'div') for (const l of groups.values()) l.sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || wn(a.wt) - wn(b.wt) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' }));
-  const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || (md ? dix(a.split('|')[1]) - dix(b.split('|')[1]) : 0) || a.localeCompare(b) : v === 'div' ? a.localeCompare(b) : schoolName(a).localeCompare(schoolName(b)));
+  const order = [...groups.keys()].sort((a, b) => v === 'wt' ? wn(a) - wn(b) || (md ? divCmp(a.split('|')[1], b.split('|')[1]) : 0) || a.localeCompare(b) : v === 'div' ? divCmp(a, b) : schoolName(a).localeCompare(schoolName(b)));
   return order.map(g => { const l = groups.get(g), vis = l.filter(e => !eq || (e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase()).includes(eq)).length;
     const head = v === 'team' ? `<span class="wgn">${E(schoolName(g))}</span> <em>${E(teamCode(m, g))}</em>` : v === 'wt' && md ? `${E(g.split('|')[0])} <em>${E(divShort(g.split('|')[1]))}</em>` : E(g), tOn = v === 'team' && followsT(id, g);
     // only the ☆ follows; the row opens the wrestler's page (Neil, 2026-12-12: "only selecting the star follows the wrestler or team, not the whole row")

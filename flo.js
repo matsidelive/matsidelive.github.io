@@ -44,8 +44,12 @@ const FLO = (() => {
     try { r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); }
     catch (e) { const d = netFail(e) && await dGet(path); if (!d) throw e; OFF.on = true; OFF.last = path; const id = evOf(path); if (id) OFF.at[id] = Math.max(OFF.at[id] || 0, d.at); return d.val; }
     if (!r.ok) throw new Error(r.status + ' MatSideLIVE server');
-    const j = await r.json(); if (OFF.on) back(); dPut(path, j); return j;
+    const j = await r.json(); if (OFF.on) back(); dPut(path, j); good(evOf(path)); return j;
   };
+  // when each event last got through (localStorage msl_good: {id: ms}), so the offline bar always has a time even when nothing is read offline
+  let GOOD = (() => { try { return JSON.parse(localStorage.getItem('msl_good') || '{}'); } catch (e) { return {}; } })(), goodT = 0;
+  function good(id) { if (!id) return; GOOD[id] = Date.now(); GOOD._ = GOOD[id]; if (Date.now() - goodT > 5000) { goodT = Date.now(); try { localStorage.setItem('msl_good', JSON.stringify(GOOD)); } catch (e) {} } }
+  addEventListener('pagehide', () => { try { localStorage.setItem('msl_good', JSON.stringify(GOOD)); } catch (e) {} });
   // signal back: clear the flag and tell the app to read again (app.js 'msl-online'); checked when the phone says it's online and every 20 s
   function back() { OFF.on = false; OFF.at = {}; dispatchEvent(new Event('msl-online')); }
   const probe = () => { if (OFF.on && OFF.last && navigator.onLine !== false) fbJSON(OFF.last).catch(() => {}); };
@@ -77,7 +81,7 @@ const FLO = (() => {
       else { L.map = { ...(L.map || {}) }; if (data == null) delete L.map[path]; else L.map[path] = data; }
       L.ok = true; L.at = L.beat = Date.now();
       verP[id] = { t: Date.now(), v: Promise.resolve(L.map) };
-      if (OFF.on) back();
+      if (OFF.on) back(); good(id);
       if (Date.now() - (L.saved || 0) > 10000 && L.map.event) { L.saved = Date.now(); dPut(`/ev/${id}/v`, L.map); }
       onChange();
     };
@@ -337,6 +341,6 @@ const FLO = (() => {
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src() || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
-  const offline = () => OFF.on, offAt = id => OFF.at[id] || 0, offAtAny = () => Math.max(0, ...Object.values(OFF.at));
+  const offline = () => OFF.on, offAt = id => OFF.at[id] || GOOD[id] || 0, offAtAny = () => Math.max(0, GOOD._ || 0, ...Object.values(OFF.at));
   return { offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

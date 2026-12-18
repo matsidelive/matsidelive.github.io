@@ -1533,6 +1533,7 @@ async function eventRoute(id, page, rest, isSoft) {
   if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
   if ((page === 'w' || page === 'pf') && /\|$/.test(rest[0] || '') && DUALS.is(m) && !entrantOf(m, rest[0])) { history.replaceState(null, '', `#e/${id}/t/${encodeURIComponent(rest[0].slice(0, -1))}`); page = 't'; rest = [rest[0].slice(0, -1)]; } // a dual bracket's sides are teams: a name there opens the team (2026-12-14: Iowa State opened an empty wrestler page)
+  if (page === 'tv' && typeof TV !== 'undefined') return draw(TV.page(id, m)); // TV Cast: one 16:9 picture for any device (tv.js; Neil, 2026-12-18)
   const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
   const WP = typeof WIDE !== 'undefined' && WIDE.on ? WIDE.page(id, m, page, rest) : null; if (WP) return draw(WP); // iPad, Mac, PC with ?wide=1 only (wide.js); null on phones
   const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
@@ -2615,7 +2616,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? `${m.n} waiting` : '', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${r0[0] === 'e' && r0[1] && M[r0[1]]?.loaded && typeof TV !== 'undefined' && !!ACC.ownDev ? row('tvcast', '', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="12.5" rx="1.8"/><path d="M8 20.5h8"/></svg>', 'TV Cast', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${own}</div></div>`;
 }
 // ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
@@ -2704,6 +2705,7 @@ document.addEventListener('click', async e => {
   e.preventDefault();
   switch (act) {
     case 'alertgo': { const u = a.dataset.v || './'; ALERTS.read([a.dataset.id]); const h = (u.split('#')[1] || 'home'); location.hash = h; return; }
+    case 'tvcast': closeSheet(); TV.open(id); return;
     case 'sendev': closeSheet(); Object.assign(SEND, { id, pick: new Set(), dir: null, busy: false, msg: '' }); openSheet(sendSheet());
       ACC.write('GET', '/dir').then(d => { SEND.dir = d || {}; sendRedraw(); }, () => { SEND.dir = {}; SEND.msg = "Couldn't load the list. Try again."; sendRedraw(); }); return;
     case 'sndp': SEND.pick.has(v) ? SEND.pick.delete(v) : SEND.pick.add(v); sendRedraw(); return;

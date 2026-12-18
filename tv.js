@@ -76,7 +76,7 @@ const TV = (() => {
     return `<div class="tvx"><div class="tvs">
       <div class="tvhd"><img src="img/wordmark.png" alt=""><i class="tvsl"></i><div class="tvtt"><b>${E(inf.title || '')}</b><s>${E(when)}${where ? ' | ' + E(where) : ''}</s></div><div class="tvrt">${stw}<s>${total ? `${done} of ${total} bouts · ` : ''}${E(now)}</s></div></div>
       <div class="tvbd"><div class="tvmw">${body}</div><div class="tvrail">${rail(id, m)}</div></div>
-    </div><a class="tvex" href="#e/${E(id)}/event" aria-label="Leave TV Cast">✕</a><div class="tvrot"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M50 40a14 14 0 0 1-14 14M36 54l4-4M36 54l4 4"/></svg><b>Turn sideways</b></div></div>`;
+    </div><a class="tvex" href="#e/${E(id)}/event" aria-label="Leave TV Cast">✕</a><div class="tvrot"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M50 40a14 14 0 0 1-14 14M36 54l4-4M36 54l4 4"/></svg><b>Turn sideways</b><a class="tvrx" href="#e/${E(id)}/event">Leave TV Cast</a></div></div>`;
   }
 
   async function wakeOn() { try { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }

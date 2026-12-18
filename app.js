@@ -1263,7 +1263,7 @@ function addScreen() {
     // name or place has a word starting with it, so part of a word works ("combat chri"). Every word matched = a full match.
     const terms = (SR.plan?.terms || [SR.q.toLowerCase()]).map(t => ({ phrase: t.trim(), words: t.split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean) }));
     const score = e => { const t = (e.title + ' ' + e.place).toLowerCase(); let b = 0, full = false;
-      for (const x of terms) { const hit = x.words.filter(w => new RegExp('\\b' + w).test(t)).length; b = Math.max(b, (t.includes(x.phrase) ? 100 : 0) + hit * 10); if (x.words.length && hit === x.words.length) full = true; }
+      for (const x of terms) { const ww = x.words.filter(w => !/^(19|20)\d\d$/.test(w)), hit = ww.filter(w => new RegExp('\\b' + w).test(t)).length + x.words.filter(w => /^(19|20)\d\d$/.test(w) && t.includes(w)).length * 5; b = Math.max(b, (t.includes(x.phrase) ? 100 : 0) + hit * 10); if (ww.length && ww.every(w => new RegExp('\\b' + w).test(t))) full = true; }
       return { s: b + (e.atAddr ? 1000 : 0), full }; };
     r.forEach(e => { const o = score(e); e._s = o.s; e._full = o.full; });
     if (r.some(e => e._full)) r = r.filter(e => e._full || e.atAddr); // keep only events that match every word, when there are any
@@ -1304,6 +1304,7 @@ function searchPlan(q) {
   }
   text = text.replace(/[,]+/g, ' ').replace(/\s+/g, ' ').trim();
   const qs = text ? [text] : [];
+  const noYr = text.replace(/\b(19|20)\d\d\b/g, ' ').replace(/\s+/g, ' ').trim(); if (noYr && noYr !== text) qs.push(noYr); // a year never narrows: every year of that tournament comes back, the year typed first (Neil, 2026-12-18: "Anything that said combat Christmas classic should've been returned")
   if (text) { let x = text; ABBR.forEach(([re, to]) => { x = x.replace(re, to); }); if (x.toLowerCase() !== text.toLowerCase()) qs.push(x); }
   // A state by name is also searched by its code, the way Flo writes places ("North Carolina" -> "NC")
   if (text) { const lo = text.toLowerCase(), k = Object.keys(STATES).sort((a, b) => b.length - a.length).find(n => new RegExp('\\b' + n + '\\b').test(lo)); if (k) qs.push(lo.replace(k, STATES[k]).replace(/\s+/g, ' ').trim()); }
@@ -1323,7 +1324,7 @@ async function doSearch(q) {
     const up = res.filter(e => new Date(e.end) >= day0);
     // Still nothing upcoming from a long search: try its two longest words, so one wrong word doesn't hide the event
     const w = plan.qs[0].split(' ').filter(x => x.length > 2);
-    const fullHit = e => w.every(x => new RegExp('\\b' + x.toLowerCase().replace(/[^a-z0-9]/g, '')).test((e.title + ' ' + e.place).toLowerCase())); // past events count too since they're listed (2026-12-18)
+    const fullHit = e => w.filter(x => !/^(19|20)\d\d$/.test(x)).every(x => new RegExp('\\b' + x.toLowerCase().replace(/[^a-z0-9]/g, '')).test((e.title + ' ' + e.place).toLowerCase())); // past events count too since they're listed (2026-12-18)
     if (!res.some(fullHit) && w.length > 2) { const two = [...w].sort((a, b) => b.length - a.length).slice(0, 2).join(' '); const more = await FLO.search(two).catch(() => []); more.forEach(e => { if (!seen.has(e.id)) { seen.add(e.id); res.push(e); } }); plan.terms.push(two.toLowerCase()); }
     // An address: read the upcoming events' own addresses (at most 30) and mark the ones on that street or zip
     // (not through the Mac: each read would have the Mac start reading that event; the town search alone is used)

@@ -311,7 +311,10 @@ const FLO = (() => {
   async function pace(id) { if (!viaMac) return null; const p = await fbGet(id, 'pace').catch(() => null); return p && { ...p, starts: normKeys(p.starts), live: normKeys(p.live), past: normKeys(p.past) }; }
   async function schedule(id) { if (viaMac) return macSchedule(id); return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
   async function boutDetail(id, boutId) { if (viaMac) throw new Error('not read through the Mac yet'); return (await getJSON(`${API}${id}/brackets/bout-detail/${boutId}`)).data; }
-  async function teamScores(id) {
+  // every team at 0 = an event without team scoring (2025 Combat Christmas Classic: all 0, all 1st): no team scores at all, never a "champion" at 0
+  const noTS = gs => (gs || []).every(g => (g.items || []).every(t => !+t.score)) ? [] : gs;
+  async function teamScores(id) { return noTS(await teamScores0(id)); }
+  async function teamScores0(id) {
     if (viaMac) return (await fbGet(id, 'scores').catch(() => null)) || [];
     const groups = (await getJSON(`${API}${id}/team-scores`)).results || [];
     const res = await pool(groups, 3, g => getJSON(`${API}${id}/team-scores/group?groupFilter=${encodeURIComponent(JSON.stringify({ id: 'teamScoreGroup', type: 'string', value: g.id }))}`));

@@ -2192,7 +2192,7 @@ function weightPage(id, m, rest) {
 // 14 · Scores
 function scoresTab(id, m) {
   const u = m.ui; const g = m.scores;
-  if (!g.length || !g.some(x => x.items.length)) return shell({ ev: m.info.title, title: 'Scores', tabs: true, id, active: 'scores', body: filterBar(id, m, 'scores') + '<div class="card">Team scores are not on FloWrestling yet.</div>' });
+  if (!g.length || !g.some(x => x.items.length)) return shell({ ev: m.info.title, title: 'Scores', tabs: true, id, active: 'scores', body: filterBar(id, m, 'scores') + `<div class="card">${evState(m) === 'final' ? 'No team scores at this event.' : 'Team scores are not on FloWrestling yet.'}</div>` });
   u.scoreGroup = g.some(x => x.id === u.scoreGroup) ? u.scoreGroup : (g.find(x => x.items.length) || g[0]).id;
   const cur = g.find(x => x.id === u.scoreGroup);
   const seg = g.length > 1 ? `<div class="seg">${g.map(x => `<button class="${x.id === u.scoreGroup ? 'on' : ''}" data-act="scoregroup" data-v="${E(x.id)}">${E(x.title)}</button>`).join('')}</div>` : '';

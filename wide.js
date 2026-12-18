@@ -234,7 +234,7 @@ const WIDE = (() => {
       const [teams, scores] = await Promise.all([g('teams'), g('scores')]);
       const brs = await Promise.all(Object.keys(v).filter(k => k.startsWith('b_')).map(k => g(k)));
       let n = 0; for (const b of brs) for (const x of (b && b.bouts) || []) if (x.state === 'completed' && x.top && x.bottom && String(x.winType || '').toUpperCase() !== 'BYE') n++;
-      const items = (scores && scores[0] && scores[0].items) || [];
+      const items = ((scores && scores[0] && scores[0].items) || []).some(x => +x.score) ? scores[0].items : []; // all 0 = no team scoring
       pfGet()[id] = { t: (teams || []).length || items.length, b: n, s: items.map(x => [x.teamName, x.place, x.score]) };
       try { localStorage.setItem('msl_pf', JSON.stringify(WH.pf)); } catch (e) {}
       if (route()[0] === 'home') { LASTHTML = ''; soft(); }

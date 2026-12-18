@@ -360,6 +360,7 @@ async function loadEvent(id, force) {
     await pace(2); step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
     buildBouts(m); fixTeamNames(m, id); await pace(3); step('mats');
+    m.partial = !list.length || list.some((b, i) => !res[i]) || !m.people.length ? Date.now() : 0; // the Mac was still reading it (a past event's first open): keep filling in, below
     await Promise.all([refreshSched(m), refreshScores(m)]);
     await pace(4); step('done'); await pace(4); // all four ticked, held a moment before the screen
     m.loaded = true; m.loadedAt = Date.now(); m.err = '';
@@ -397,9 +398,26 @@ function isLiveDay(m) {
 }
 let pollId = null;
 // One refresh: mat queue first, then scores and brackets. Runs on a timer, and through the Mac also the moment a change is pushed.
+// An event opened before the Mac finished its first read: refreshes keep running, even for a past event, until its brackets and entries are all in
+// (2025 Mark Adams, 2026-12-18: brackets and wrestlers never arrived on a past event, since refreshes run only on event day); at most 3 minutes
+const filling = m => !!m.partial && Date.now() - m.partial < 180e3;
+async function fill(m) {
+  try {
+    const divs = await FLO.divisions(m.id).catch(() => null); if (divs) m.divs = divs;
+    const list = (divs || m.divs).flatMap(d => d.brackets.map(b => ({ ...b, div: d.name })));
+    for (const b of list) if (!m.br[b.id]) m.br[b.id] = { div: b.div, weight: b.weight, data: null };
+    const res = await FLO.brackets(m.id, list.map(b => b.id)); list.forEach((b, i) => { if (res[i]) m.br[b.id].data = res[i]; });
+    m.nWts = list.length;
+    if (!m.people.length) { m.people = await FLO.participants(m.id).catch(() => []); for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase(); }
+    if (!m.teams.length) { m.teams = await FLO.teams(m.id).catch(() => []); for (const t of m.teams) if (t.abbreviation) m.codes[t.name] = t.abbreviation.toUpperCase(); m.nTeams = m.teams.length; }
+    buildBouts(m); fixTeamNames(m, m.id); await refreshScores(m);
+    if (list.length && list.every((b, i) => res[i]) && m.people.length) m.partial = 0;
+  } catch (e) {}
+}
 async function pull(m) {
   if (m.pulling) { m.pullAgain = true; return; } m.pulling = true;
   try {
+    if (filling(m)) await fill(m);
     m.tick = (m.tick || 0) + 1;
     m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
     if (m.tick % (POLL_SCORES / POLL_LIVE) === 0 || FLO.streaming?.(m.id)) await refreshScores(m); // pushed: scores only re-read when their version changed
@@ -414,10 +432,10 @@ function startPolling(id) {
   if (pollId === id) return; stopPolling(); pollId = id;
   const m = model(id);
   m.tickAt = Date.now();
-  if (FLO.SRC === 'mac' && !REPLAY) FLO.watch(id, () => { if (!document.hidden && isLiveDay(m) && m.loaded) pull(m); }); // pushed changes refresh at once
+  if (FLO.SRC === 'mac' && !REPLAY) FLO.watch(id, () => { if (!document.hidden && (isLiveDay(m) || filling(m)) && m.loaded) pull(m); }); // pushed changes refresh at once
   m.timer = setInterval(async () => {
     m.tickAt = Date.now(); // the status line counts down to the next one of these
-    if (document.hidden || !isLiveDay(m)) return;
+    if (document.hidden || !(isLiveDay(m) || filling(m))) return;
     if (FLO.streaming?.(id) && Date.now() - (m.lastPull || 0) < 30000) return; // while pushed, a safety re-read every 30 s
     pull(m);
   }, POLL_LIVE);

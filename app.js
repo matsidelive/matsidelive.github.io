@@ -717,7 +717,12 @@ function fitTitle() {
     if (s.scrollWidth <= t.clientWidth + 1) TFIT[k] = [f, true];
     else { const lh = s.offsetHeight / f; t.classList.remove('one'); f = 16; t.style.fontSize = f + 'px'; while ((s.offsetHeight > 2 * lh * f + 1 || s.scrollWidth > t.clientWidth + 1) && f > 11) { f -= 0.5; t.style.fontSize = f + 'px'; } TFIT[k] = [f, false]; } }
   const [f, one] = TFIT[k]; t.style.fontSize = f + 'px'; t.classList.toggle('one', one);
+  // measured in the stand-in font (iPhone has no Arial Narrow, so the name came out too small; Neil's screenshots 2026-12-18): don't keep that size, measure again when the real font arrives
+  if (!titleFontIn()) { delete TFIT[k]; titleFontWait(); }
 }
+function titleFontIn() { try { return !document.fonts || document.fonts.check("italic 800 22px 'Barlow Condensed'"); } catch (e) { return true; } }
+let TFW = 0;
+function titleFontWait() { if (TFW || !document.fonts) return; TFW = 1; document.fonts.load("italic 800 22px 'Barlow Condensed'").then(() => { TFW = 0; for (const k in TFIT) delete TFIT[k]; if (titleFontIn()) fitTitle(); }, () => { TFW = 0; }); }
 if (document.fonts) document.fonts.ready.then(() => { for (const k in TFIT) delete TFIT[k]; fitTitle(); }); // measure again once the band's font has loaded
 let DRAWN = null;
 let LASTHTML = '';
@@ -1622,9 +1627,9 @@ function wrList(id, m, ents, eq) {
   const v = m.ui.wsort === 'div' && nDivs(m) < 2 ? 'name' : (m.ui.wsort || 'name'), wn = w => { const n = parseFloat(w); return isNaN(n) ? 1e9 : n; };
   // groups start collapsed; a heading opens its group (Neil, 2026-12-11: "When you click group by that it has sub-grouping that are collapsed"); a search shows every match
   const opened = g => (m.ui.wopen?.[v] || []).includes(g), md = nDivs(m) > 1;
-  const row = (e, g) => { const on = followsW(id, e.key), k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase();
+  const row = (e, g) => { const on = followsW(id, e.key), wc = on && wColor(id, e.key), cl = wc ? ` style="--fc:${wc}"` : '', k = e.lf.toLowerCase() + ' ' + (e.code || '').toLowerCase() + ' ' + String(e.wt || '').toLowerCase();
     const c1 = v === 'team' ? '' : `<i class="wc">${E((e.code || '').toUpperCase())}</i>`, c2 = v === 'wt' ? '' : `<i class="ww">${E(e.wt || '')}</i>`, c0 = v !== 'div' && v !== 'wt' && md && e.div ? `<i class="wd">${E(divShort(e.div))}</i>` : ''; // division between the name and the weight, under DIVISION, at multi-division events (Neil, 2026-12-13: "How do I know division for wrestlers for this team?", then "Put the division between the name and the weight")
-    return `<button class="wrr${on ? ' on' : ''}${v === 'team' ? ' gt' : ''}${g != null && !opened(g) ? ' gc' : ''}" data-href="#e/${id}/w/${encodeURIComponent(e.key)}" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs" data-act="followw" data-v="${E(e.key)}">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c0}${c1}${c2}</button>`; };
+    return `<button class="wrr${on ? ' on' : ''}${v === 'team' ? ' gt' : ''}${g != null && !opened(g) ? ' gc' : ''}"${cl} data-href="#e/${id}/w/${encodeURIComponent(e.key)}" data-v="${E(e.key)}" data-k="${E(k)}"${g != null ? ` data-g="${E(g)}"` : ''}${eq && !k.includes(eq) ? ' hidden' : ''}><s class="fs" data-act="followw" data-v="${E(e.key)}">${on ? '★' : '☆'}</s><b>${E(e.lf)}</b>${c0}${c1}${c2}</button>`; };
   if (v === 'name') return ents.map(e => row(e)).join('');
   // several divisions: a weight is one group per division (138 MS, 138 12U, 138 HS G), the way Flo has one bracket each (Neil's Blue Collar screenshot, 2026-12-13)
   const dix = d => { const i = (m.divs || []).findIndex(x => x.name === d); return i < 0 ? 999 : i; };
@@ -1717,7 +1722,7 @@ function eventTab(id, m) {
   // no Teams dropdown once wrestlers are entered: teams are followed from their heading in Group by Team (Neil, 2026-12-11: "I don't think we need teams, just have the grid below and have it open by default")
   const tHtml = `<div class="fset folw${m.ui.folT ? ' on' : ''}"><button class="fsh" data-act="folt"><b>Teams</b><span>${fTeams.length ? fN(fTeams.length) : E(tSum)}</span><i>▾</i></button>${m.ui.folT ? `<div class="folb">${T.length ? `<div class="mut" style="margin:0 2px 8px">Tap ☆ to follow a team</div><div class="teams">${T.map(t => { const on = followsT(id, t.name); return `<button class="tm${on ? ' picked' : ''}" data-act="followteam" data-v="${E(t.name)}"><span>${E(t.name)}</span><s>${on ? '★' : '☆'}</s></button>`; }).join('')}</div>` : '<div class="mut">No teams are posted on FloWrestling yet. They appear here as soon as the event lists them.</div>'}</div>` : ''}</div>`;
   const ents = (() => { const seen = new Set(); return entrants(m).map(e => ({ ...e, lf: lastFirst(m, e.key), pid: pidOf(m, e.key) })).filter(e => { const d = e.pid || e.key; if (seen.has(d)) return false; seen.add(d); return true; }).sort((a, b) => followsW(id, b.key) - followsW(id, a.key) || a.lf.localeCompare(b.lf, undefined, { sensitivity: 'base' })); })();
-  const rows = ents.flatMap(e => { const u = [...new Map((e.ents || []).map(x => [`${x.div}|${x.wt}`, x])).values()]; return u.length > 1 ? u.map(x => ({ ...e, div: x.div, wt: x.wt, place: x.place })) : [e]; }); // one row per division entered (Neil, 2026-12-17: Harris "registered for 13/14 and 15/16")
+  const rows = ents.flatMap(e => { const u = [...new Map((e.ents || []).map(x => [`${x.div}|${x.wt}`, x])).values()]; return u.length > 1 ? u.sort((p, q) => divCmp(p.div, q.div) || parseFloat(p.wt) - parseFloat(q.wt)).map(x => ({ ...e, div: x.div, wt: x.wt, place: x.place })) : [e]; }); // a wrestler's own rows youngest division first (Neil, 2026-12-18) // one row per division entered (Neil, 2026-12-17: Harris "registered for 13/14 and 15/16")
   const leftEnd = body.length; // wide: the columns before the wrestler list go in one pane (Neil, 2026-12-15)
   if (!ents.length) body += tHtml;
   const wSum = !ents.length ? 'None posted yet' : `${ents.length} wrestlers`;

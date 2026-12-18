@@ -66,7 +66,7 @@ const FLO = (() => {
   const RP = id => typeof RPX !== 'undefined' && RPX.is(id);
   function watchReplay(id, onChange) {
     const L = live[id] = { map: null, ok: false, at: 0, beat: Date.now(), fn: onChange, es: { close() { clearInterval(L.iv); } } };
-    RPX.load().then(() => { const tick = () => { L.map = RPX.versions(); L.ok = true; L.at = L.beat = Date.now(); verP[id] = { t: Date.now(), v: Promise.resolve(L.map) }; onChange(); }; tick(); L.iv = setInterval(tick, 1000); }).catch(() => {});
+    RPX.load(id).then(() => { const tick = () => { L.map = RPX.versions(id); L.ok = true; L.at = L.beat = Date.now(); verP[id] = { t: Date.now(), v: Promise.resolve(L.map) }; onChange(); }; tick(); L.iv = setInterval(tick, 1000); }).catch(() => {});
     return true;
   }
   function watch(id, onChange) {
@@ -106,7 +106,7 @@ const FLO = (() => {
   const pushedAt = id => live[id]?.at || 0;
   function versions(id) { // memoized for 4 s so one refresh asks once
     want(id);
-    if (RP(id)) return RPX.load().then(() => RPX.versions());
+    if (RP(id)) return RPX.load(id).then(() => RPX.versions(id));
     if (streaming(id)) return Promise.resolve(live[id].map); // pushed: always current, no read needed
     const p = verP[id];
     if (p && Date.now() - p.t < 4000) return p.v;
@@ -127,7 +127,7 @@ const FLO = (() => {
     if (!h) throw new Error('not on the MatSideLIVE server: ' + key);
     const c = cache[id + '/' + key];
     if (c && c.h === h) return c.val;
-    const val = RP(id) ? RPX.get(key) : JSON.parse(await fbJSON(`/ev/${id}/r/${key}`));
+    const val = RP(id) ? RPX.get(id, key) : JSON.parse(await fbJSON(`/ev/${id}/r/${key}`));
     cache[id + '/' + key] = { h, val };
     return val;
   }
@@ -343,7 +343,7 @@ const FLO = (() => {
   const liveBout = async (id, ids, n) => { if (!viaMac) return null; const v = await versions(id).catch(() => ({}));
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
-  const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src() || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
+  const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src(id) || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
   const offline = () => OFF.on, offAt = id => OFF.at[id] || GOOD[id] || 0, offAtAny = () => Math.max(0, GOOD._ || 0, ...Object.values(OFF.at));
   return { offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

@@ -4,10 +4,17 @@
 // so the app runs its normal screens on it. Times are moved to today, so bout times, "updated" and the clocks read as live.
 'use strict';
 const RPX = (() => {
-  const ID = 'replay', FILE = 'replay/bc.json?v=1';
-  let D = null, P = null, IX = null;
-  const is = id => String(id) === ID;
-  const load = () => P || (P = fetch(FILE, { cache: 'force-cache' }).then(r => { if (!r.ok) throw new Error('replay ' + r.status); return r.json(); }).then(d => { D = d; index(); return d; }).catch(e => { P = null; throw e; }));
+  // every replay event (Neil, 2026-12-18: "may have more than one replay event in the future"): add a row here and its file in app/replay/
+  const LIST = [
+    { id: 'replay', file: 'replay/bc.json?v=1', title: 'Blue Collar Cycle Championship', venue: 'Highland Recreation Center', city: 'Hickory', note: 'busiest hour, looped' },
+  ];
+  let ID = LIST[0].id, D = null, IX = null;
+  const vcache = { t: 0, v: null };
+  const S = {}, P = {};   // per replay: its data and index; the one in use sits in ID, D, IX (one event is open at a time)
+  const is = id => LIST.some(r => r.id === String(id));
+  const use = id => { const k = String(id); if (k === ID) return; S[ID] = { D, IX, vv: vcache.v, vt: vcache.t }; ID = k; const x = S[k] || {}; D = x.D || null; IX = x.IX || null; vcache.v = x.vv || null; vcache.t = x.vt || 0; };
+  const load = id => { id = String(id || LIST[0].id); const r = LIST.find(x => x.id === id); if (!r) return Promise.reject(new Error('no replay ' + id));
+    return P[id] || (P[id] = fetch(r.file, { cache: 'force-cache' }).then(q => { if (!q.ok) throw new Error('replay ' + q.status); return q.json(); }).then(d => { use(id); D = d; index(); return d; }).catch(e => { P[id] = null; throw e; })); };
   const LEN = () => D.w1 - D.w0;
   const T = () => D.w0 + (Date.now() % LEN());                 // the source moment being shown
   const SH = () => Date.now() - (Date.now() % LEN()) - D.w0;     // source time + SH = time shown (constant through one loop)
@@ -122,8 +129,8 @@ const RPX = (() => {
     return d;
   }
   // ---------- what flo.js asks ----------
-  const vcache = { t: 0, v: null };
-  function versions() {
+  function versions(id) {
+    use(id);
     const now = T(); if (vcache.v && Math.abs(Date.now() - vcache.t) < 900) return vcache.v;
     const v = { event: 'e' + SH(), divisions: 'd', teams: 't', people: 'p', mats: 'm' };
     const si = snapAt(now), live = D.q[si][1].filter(x => x[2] === 'live').map(x => x[0]);
@@ -138,8 +145,8 @@ const RPX = (() => {
     vcache.t = Date.now(); vcache.v = v; return v;
   }
   const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h.toString(36); };
-  function get(key) {
-    const now = T();
+  function get(id, key) {
+    use(id); const now = T();
     switch (key) {
       case 'event': return event();
       case 'divisions': case 'teams': case 'people': return D[key];
@@ -155,6 +162,8 @@ const RPX = (() => {
   }
   // shown only on Neil's own devices for now (Neil, 2026-12-15: "dont want this available to anyone but me at the moment")
   const allowed = () => { try { return typeof ACC !== 'undefined' && !!ACC.ownDev; } catch (e) { return false; } };
-  const card = () => ({ id: ID, title: 'Replay Event · Blue Collar Cycle Championship', venue: 'Highland Recreation Center', city: 'Hickory' });
-  return { ID, is, load, versions, get, src: () => D && D.src, ready: () => !!D, allowed, card, T, SH };
+  const card = id => { const r = LIST.find(x => x.id === String(id)) || LIST[0]; return { id: r.id, title: 'Replay Event · ' + r.title, venue: r.venue, city: r.city, note: r.note }; };
+  const list = () => LIST.map(r => card(r.id));
+  const src = id => { use(id); return D && D.src; };
+  return { is, load, versions, get, src, allowed, card, list };
 })();

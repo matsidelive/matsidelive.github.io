@@ -34,7 +34,7 @@ const Store = {
       s.gf = 1; try { localStorage.setItem('msl', JSON.stringify(s)); } catch (e) {} }
     s.fw = s.fw || []; s.ft = s.ft || []; return s; },
   set(s) { this.ver++; const j = JSON.stringify(s); try { localStorage.setItem('msl', j); } catch (e) { lsFree(); try { localStorage.setItem('msl', j); } catch (e2) { BOOTLOG.saveErr = String(e2).slice(0, 80); try { ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { saveErr: BOOTLOG.saveErr, ls: BOOTLOG.ls, errAt: Date.now() }); } catch (e3) {} } } try { NOTIFY.sync(); } catch (e) {} }, // the Mac keeps each phone's events and follows (notify.js)
-  ev(id) { if (typeof RPX !== 'undefined' && RPX.is(id)) return RPX.allowed() ? { ...RPX.card(), teams: [], wrestlers: [], setupDone: true } : null; // the Replay event is never saved (not in the profile, follows or alerts)
+  ev(id) { if (typeof RPX !== 'undefined' && RPX.is(id)) return RPX.allowed() ? { ...RPX.card(id), teams: [], wrestlers: [], setupDone: true } : null; // the Replay event is never saved (not in the profile, follows or alerts)
     const e = this.get().events[id]; return e && { ...e, teams: e.teams || [], wrestlers: e.wrestlers || [] }; }, // events added in one tap (2026-12-11) carry no team or wrestler lists
   // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
   saveEv(id, patch) { if (typeof RPX !== 'undefined' && RPX.is(id)) return; if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
@@ -890,7 +890,7 @@ async function ntestScreen() {
   document.getElementById('nref').onclick = () => ntestScreen();
 }
 let HPREV = false; // Previous Events opened (this visit only)
-let HRPL = false; // Replay Event opened (this visit only); it sits under Previous Events, collapsed (Neil, 2026-12-15)
+let HRPL = false; // Replay Events opened (this visit only); its own collapsed section after Previous Events (Neil, 2026-12-15, 2026-12-18)
 // ---------------- Suggested based on who you follow (Neil, 2026-12-15; board Mockups/Suggested events) ----------------
 // The Mac writes /sug/<uid> {at, e: {id: [title, place, start, end, why]}}: tournaments a followed wrestler (his Flo Live & Upcoming) or team
 // (Flo's entered teams) is in, not on My Events. Add saves it; Maybe later hides it until the app is next opened; Not now hides it for good
@@ -951,7 +951,7 @@ function home() {
   if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
   const sug = SUG.list(); if (sug.length) body += `<h3 id="sec-sug">Suggested based on who you follow</h3>` + sug.map(e => SUG.card(e)).join('');
   if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
-  if (typeof RPX !== 'undefined' && RPX.allowed()) body += `<h3 id="sec-rpl" class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Event <span>(1)</span></h3>` + (HRPL ? `<div class="card evc"><a href="#e/${RPX.ID}/auto"><div class="t"><span class="pill live">● Replay</span> Blue Collar Cycle Championship</div><div class="mut">Highland Recreation Center, Hickory · busiest hour, looped</div></a></div>` : '');
+  if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); body += `<h3 id="sec-rpl" class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? rl.map(r => `<div class="card evc"><a href="#e/${r.id}/auto"><div class="t"><span class="pill live">● Replay</span> ${E(r.title.replace(/^Replay Event · /, ''))}</div><div class="mut">${E(r.venue)}, ${E(r.city)} · ${E(r.note)}</div></a></div>`).join('') : ''); } // its own section, one card per replay (Neil, 2026-12-18)
   body += `<div class="hbtns"><a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" onclick="WL.from='home'">Wrestler lookup</a></div>`; // side by side, half height (Neil, 2026-12-15)
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';

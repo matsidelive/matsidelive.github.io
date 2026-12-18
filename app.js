@@ -758,12 +758,26 @@ function offBar() {
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 setInterval(offBar, 1000); addEventListener('online', offBar); addEventListener('offline', offBar); addEventListener('msl-online', offBar);
+// patch a live node to match a freshly built one, keeping every element that didn't change (images don't reload, nothing flashes)
+function domPatch(o, n) {
+  if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { o.replaceWith(n); return; }
+  if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+  if (o.outerHTML === n.outerHTML) return;
+  for (const a of [...o.attributes]) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
+  for (const a of [...n.attributes]) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+  domKids(o, n);
+}
+function domKids(o, n) { const oc = [...o.childNodes], nc = [...n.childNodes]; nc.forEach((c, i) => i < oc.length ? domPatch(oc[i], c) : o.appendChild(c)); for (let i = nc.length; i < oc.length; i++) oc[i].remove(); }
 function draw(html, after) { if (html === LASTHTML && DRAWN === location.hash && !BOOTING) { after && after(); return; } LASTHTML = html; // same screen: nothing to redraw (battery, 2026-12-13)
- if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = tp.content.querySelector(':scope>.body');
-    if (ob && nb && DRAWN === location.hash) { const y = ob.scrollTop; [...$app.childNodes].forEach(n => { if (n !== ob) n.remove(); }); let before = true;
-      [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); });
+ if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = [...tp.content.children].find(n => n.classList.contains('body')); // ':scope>' matches nothing in a template fragment (2026-12-18), so this never kept anything
+    if (ob && nb && DRAWN === location.hash) { const y = ob.scrollTop;
+      // the header and tab bar are patched in place, never rebuilt: rebuilt every second (the Updated count, a replay) the logo and title flashed (Neil, 2026-12-18)
+      const oo = [...$app.childNodes].filter(n => n !== ob), nn = [...tp.content.childNodes].filter(n => n !== nb), oi = [...$app.childNodes].indexOf(ob), ni = [...tp.content.childNodes].indexOf(nb);
+      if (oo.length === nn.length && oi === ni) oo.forEach((o, i) => domPatch(o, nn[i]));
+      else { oo.forEach(n => n.remove()); let before = true; [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); }); }
       for (const a of [...ob.attributes]) if (!nb.hasAttribute(a.name) && a.name !== 'style') ob.removeAttribute(a.name); for (const a of [...nb.attributes]) ob.setAttribute(a.name, a.value);
       ob.replaceChildren(...nb.childNodes); if (ob.scrollTop !== y) ob.scrollTop = y; }
+    else if (DRAWN === location.hash && $app.querySelector(':scope>.tvx') && [...tp.content.children].some(n => n.classList.contains('tvx'))) domKids($app, tp.content); // TV Cast: patched in place, no flashing
     else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); offBar(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place

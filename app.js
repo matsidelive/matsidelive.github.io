@@ -1255,7 +1255,7 @@ function addScreen() {
     // live in person or upcoming events that are tournament based"). Kept: not yet ended, or on today's date (Flo often gives no end
     // time). Duals and tri/quad meets by name are left out, the same test flo.js uses (multi-mat tournaments only).
     const today = new Date().toDateString();
-    const cur = res.filter(e => (new Date(e.end) >= now || new Date(e.start).toDateString() === today) && liveOk(e));
+    const yr = pastYr(SR.q), cur = res.filter(e => (new Date(e.end) >= now || new Date(e.start).toDateString() === today || inYr(e, yr)) && liveOk(e));
     const hidden = res.length - cur.length;
     let r = cur.filter(e => SR.when === 'all' || new Date(e.start) <= wk);
     if (SR.st) r = r.filter(e => new Date(0) && e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
@@ -1270,8 +1270,8 @@ function addScreen() {
     if (r.some(e => e.atAddr)) r = r.filter(e => e.atAddr); // an address: only events at that address, when there are any
     // Live first (started and not over, or started today), then best match, then soonest (Neil, 2026-12-08: "live events showing first")
     const isLive = e => { const s = new Date(e.start), en = new Date(e.end); return now >= s && (now <= en || s.toDateString() === today); };
-    r.sort((a, b) => isLive(b) - isLive(a) || b._s - a._s || new Date(a.start) - new Date(b.start));
-    const pill = e => { const s = new Date(e.start); return isLive(e) ? (s.toDateString() === today ? '<span class="pill live">● Today</span>' : '<span class="pill live">● Under way</span>') : s.toDateString() === today ? '<span class="pill">Today</span>' : '<span class="pill">Upcoming</span>'; };
+    r.sort((a, b) => isLive(b) - isLive(a) || inYr(b, yr) - inYr(a, yr) || b._s - a._s || new Date(a.start) - new Date(b.start)); // the year asked for first
+    const pill = e => { const s = new Date(e.start); return isLive(e) ? (s.toDateString() === today ? '<span class="pill live">● Today</span>' : '<span class="pill live">● Under way</span>') : s.toDateString() === today ? '<span class="pill">Today</span>' : inYr(e, yr) ? '<span class="pill pst">Final</span>' : '<span class="pill">Upcoming</span>'; };
     list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
       <h3>${r.length} tournament${r.length === 1 ? '' : 's'} · live first, then soonest</h3>` +
       r.slice(0, 60).map(e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`).join('') +
@@ -1309,6 +1309,9 @@ function searchPlan(q) {
   const streetWords = street.toLowerCase().replace(/^\d+[a-z]?\s+/, '').replace(STREET, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2);
   return { qs, terms: qs.map(x => x.toLowerCase()), street: streetWords, zip };
 }
+// a past year typed ("2025 combat christmas classic") also lists that year's finished events (Neil, 2026-12-18: "Looking for last years event" → "Yes, do that")
+const pastYr = q => { const y = (String(q).match(/\b(19|20)\d\d\b/) || [])[0]; return y && +y < new Date().getFullYear() ? +y : 0; };
+const inYr = (e, y) => y && new Date(e.start).getFullYear() === y && new Date(e.end) < Date.now();
 async function doSearch(q) {
   const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
   SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null, mode: '' }; draw(addScreen());
@@ -1333,7 +1336,7 @@ async function doSearch(q) {
   // One listing per tournament (Neil, 2026-12-08: "Don't show duplicates, it's confusing"): Flo makes a separate listing for each team
   // that puts a tournament on its season schedule (Battle of the Braids, Jan 9, 2027, Carlisle: three). Same name, day and place ->
   // keep the oldest (the lowest number, normally the host's own).
-  if (res && SR.q === q) { const day0 = new Date(); day0.setHours(0, 0, 0, 0); SR.live = await liveCheck(res.filter(e => new Date(e.end) >= day0).map(e => e.id)); }
+  if (res && SR.q === q) { const day0 = new Date(); day0.setHours(0, 0, 0, 0); const y = pastYr(q); SR.live = await liveCheck(res.filter(e => new Date(e.end) >= day0 || inYr(e, y)).map(e => e.id)); }
   if (res) { const k = e => [String(e.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), String(e.start).slice(0, 10), String(e.place).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()].join('|');
     const best = {}; for (const e of res) { const x = k(e); if (!best[x] || liveOk(e) > liveOk(best[x]) || (liveOk(e) === liveOk(best[x]) && +e.id < +best[x].id)) best[x] = e; } res = res.filter(e => best[k(e)] === e); }
   if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile

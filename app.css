@@ -1160,3 +1160,4 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .sheet .wrr .wst{order:9;margin:-8px -4px -8px 6px}.sheet .wrr i{order:8}
 .folw .wrl.al .wrr .ww{max-width:50px;overflow:hidden}
 /* a followed wrestler with his own color shows it in the list (Neil, 2026-12-18) */ .wrl .wrr.on[style] b,.wrl .wrr.on[style] i,.wrl .wrr.on[style] .fs{color:var(--fc)}
+.pill.pst{background:#1e293b;color:var(--mut)}

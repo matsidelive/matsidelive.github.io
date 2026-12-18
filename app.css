@@ -1229,7 +1229,7 @@ html.tvui .tvex{opacity:1;pointer-events:auto}
 .dmx .lr{display:grid;grid-template-columns:36px 1fr 52px 1fr;gap:6px;align-items:center;padding:5px 9px;border-top:1px solid var(--line);min-height:44px;text-decoration:none;color:inherit}
 .dmx .lr:first-child{border-top:0}
 .dmx .lr .w{font:700 16px 'Barlow Condensed',sans-serif;color:var(--hi);text-align:center}
-.dmx .lr .p{min-width:0}.dmx .lr .p.b{text-align:right}
+.dmx .lr .p{min-width:0;text-align:left}
 .dmx .lr .p .n{display:block;font-size:14px;font-weight:700;color:var(--hi);white-space:nowrap;overflow:hidden;text-decoration:none}
 .dmx .lr .p .n.lo{color:var(--dim);font-weight:600}
 .dmx .lr .p .k{font:600 11.5px Inter,sans-serif;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden}

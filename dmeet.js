@@ -46,7 +46,7 @@ const DMEET = (() => {
     return `<div class="dmf">${one(P.met[0], 'LAST MET')}${P.met[1] ? one(P.met[1], 'BEFORE THAT') : ''}</div>`;
   }
   function side(p, cls) {
-    if (!p) return `<div class="p ${cls}"><span class="n lo">No one at this weight</span></div>`;
+    if (!p) return `<div class="p ${cls}"><span class="n lo">No one</span></div>`;
     return `<div class="p ${cls}"><span class="n">${E(p[1])}</span><div class="k">${kLine(p)}${p[5] ? ` · <em>or ${E(short(p[5][1]))}</em>` : ''}</div></div>`;
   }
   function mid(x) {

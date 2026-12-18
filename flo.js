@@ -307,6 +307,7 @@ const FLO = (() => {
     });
   }
   // when each bout went live on each mat, measured by the Mac all day (null when not reading through the Mac)
+  async function dualMeet(id) { if (!viaMac) return {}; const [p, r] = await Promise.all([fbGet(id, 'dmp').catch(() => null), fbGet(id, 'dmr').catch(() => null)]); return { p, r }; } // dual meets: lineup preview and Flo's results (the Mac, matside_dualmeet.py)
   async function duals(id) { if (!viaMac) return null; return fbGet(id, 'dm').catch(() => null); } // dual events: every bout of every dual (the Mac, from Flo's results)
   async function pace(id) { if (!viaMac) return null; const p = await fbGet(id, 'pace').catch(() => null); return p && { ...p, starts: normKeys(p.starts), live: normKeys(p.live), past: normKeys(p.past) }; }
   async function schedule(id) { if (viaMac) return macSchedule(id); return (await getJSON(`${API}${id}/activities/schedule?fresh=true`)).data || []; }
@@ -345,5 +346,5 @@ const FLO = (() => {
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src(id) || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
   const offline = () => OFF.on, offAt = id => OFF.at[id] || GOOD[id] || 0, offAtAny = () => Math.max(0, GOOD._ || 0, ...Object.values(OFF.at));
-  return { offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, dualMeet, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

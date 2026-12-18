@@ -359,7 +359,7 @@ async function loadEvent(id, force) {
     list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
     await pace(2); step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
-    buildBouts(m); fixTeamNames(m, id); await pace(3); step('mats');
+    buildBouts(m); fixTeamNames(m, id); if (!list.length && typeof DMEET !== 'undefined') await DMEET.load(m); await pace(3); step('mats'); // no brackets: a dual meet's preview (dmeet.js)
     m.partial = !list.length || list.some((b, i) => !res[i]) || !m.people.length ? Date.now() : 0; // the Mac was still reading it (a past event's first open): keep filling in, below
     await Promise.all([refreshSched(m), refreshScores(m)]);
     await pace(4); step('done'); await pace(4); // all four ticked, held a moment before the screen
@@ -418,6 +418,7 @@ async function pull(m) {
   if (m.pulling) { m.pullAgain = true; return; } m.pulling = true;
   try {
     if (filling(m)) await fill(m);
+    if (!REPLAY && typeof DMEET !== 'undefined' && !Object.keys(m.br).length) await DMEET.load(m); // dual meets: preview and Flo's results
     m.tick = (m.tick || 0) + 1;
     m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
     if (m.tick % (POLL_SCORES / POLL_LIVE) === 0 || FLO.streaming?.(m.id)) await refreshScores(m); // pushed: scores only re-read when their version changed
@@ -599,12 +600,13 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   now: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
   bouts: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
   brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
+  dm: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', ta: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>', tb: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
 let HOMECNT = [];
 function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
   const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
-  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${TABS.map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}${typeof WIDE !== 'undefined' && WIDE.on && id ? WIDE.railExtra(id, active) : ''}</div></nav>` : '';
+  const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${((id && typeof DMEET !== 'undefined' && DMEET.tabs(M[id])) || TABS).map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}${typeof WIDE !== 'undefined' && WIDE.on && id ? WIDE.railExtra(id, active) : ''}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
   const lg = logo || ev === 'MatSideLIVE' ? `<img class="logo ${logo || 'sm'}" src="img/wordmark.png" alt="MatSideLIVE">` : `<div class="ev">${E(ev)}</div>`;
@@ -652,6 +654,7 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, share, tabs,
   return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
+  if (typeof DMEET !== 'undefined' && DMEET.is(m)) { if (DMEET.state(m) || HSTART[m.id]?.over) return 'final'; if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); return m.dmr ? 'live' : 'pre'; } // dual meets: Flo's results, no bouts
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
   if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); // the Mac's over/started, every 30 s
   if (!REPLAY && (HSTART[m.id]?.over || (m.info.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
@@ -1247,8 +1250,12 @@ const isDual = e => /\s@|@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\
 // each result (tools/matside_check.py): brackets posted (b individual, d team = a dual tournament) → shown; started or over with no
 // brackets (x: results only, cancelled) → not; not started and no brackets yet (Flo shows them only once posted) → shown when the name
 // isn't a dual's, tri's or quad's and 3 or more teams are entered (duals have 1-2) or Flo lists none yet. No answer → name test.
+// Two-team duals ("Davie @ Hough", "Davie vs. Watauga") are shown: the Mac gives them a lineup preview and Flo's results (dmeet.js;
+// Neil, 2026-12-18: "keep its own tab bar, build it"). Tri and quad meets, double duals and dual tournaments' names stay out.
+const twoTeam = e => { const p = String(e.title || '').split(/\s+(?:@|vs\.?|v\.|at)\s+/i); return p.length === 2 && p.every(x => x.trim()) && !/[\/&,+]|\band\b|\btri\b|\bquad|\bdouble\b|\bduals\b|\btournament|\binvitational/i.test(e.title); };
 function liveOk(e) {
   const v = SR.live && SR.live[e.id];
+  if (twoTeam(e) && FLO.SRC === 'mac' && (!v || v[0] !== 'b' && v[0] !== 'd')) return !v || v[0] === 'u' || v[0] === 'x' || v[1] === 2 || v[1] < 0;
   if (!v || v[0] === 'u') return !isDual(e);
   if (v[0] === 'b' || v[0] === 'd') return true;
   if (v[0] === 'x') return false;
@@ -1305,7 +1312,7 @@ function addScreen() {
     const pa = r.filter(isPast).sort((a, b) => b._s - a._s || new Date(b.start) - new Date(a.start)).slice(0, 20); r = r.filter(e => !isPast(e));
     r.sort((a, b) => isLive(b) - isLive(a) || b._s - a._s || new Date(a.start) - new Date(b.start));
     const pill = e => { const s = new Date(e.start); return isLive(e) ? (s.toDateString() === today ? '<span class="pill live">● Today</span>' : '<span class="pill live">● Under way</span>') : s.toDateString() === today ? '<span class="pill">Today</span>' : isPast(e) ? '<span class="pill pst">Final</span>' : '<span class="pill">Upcoming</span>'; };
-    const row = e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`;
+    const row = e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${twoTeam(e) && FLO.SRC === 'mac' ? 'Dual · ' : ''}${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`;
     list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
       ${r.length || !pa.length ? `<h3>${r.length} tournament${r.length === 1 ? '' : 's'} · live first, then soonest</h3>` : ''}` + r.slice(0, 60).map(row).join('') +
       (r.length || pa.length ? '' : `<div class="mut" style="margin-top:8px">No tournament on Flo matches that.</div>`) + (pa.length ? `<h3${r.length ? ' style="margin-top:18px"' : ''}>Past events · ${pa.length}</h3>` + pa.map(row).join('') : '');
@@ -1548,6 +1555,7 @@ async function eventRoute(id, page, rest, isSoft) {
   resolvePending(id, m);
   if ((page === 'w' || page === 'pf') && /\|$/.test(rest[0] || '') && DUALS.is(m) && !entrantOf(m, rest[0])) { history.replaceState(null, '', `#e/${id}/t/${encodeURIComponent(rest[0].slice(0, -1))}`); page = 't'; rest = [rest[0].slice(0, -1)]; } // a dual bracket's sides are teams: a name there opens the team (2026-12-14: Iowa State opened an empty wrestler page)
   if (page === 'tv' && typeof TV !== 'undefined') return draw(TV.page(id, m)); // TV Cast: one 16:9 picture for any device (tv.js; Neil, 2026-12-18)
+  const DMP = typeof DMEET !== 'undefined' ? DMEET.page(id, m, page, rest) : null; if (DMP) return draw(DMP); // dual meets only (dmeet.js); null for every tournament
   const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
   const WP = typeof WIDE !== 'undefined' && WIDE.on ? WIDE.page(id, m, page, rest) : null; if (WP) return draw(WP); // iPad, Mac, PC with ?wide=1 only (wide.js); null on phones
   const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
@@ -2520,6 +2528,7 @@ function wlList() {
   return list;
 }
 function wlScreen() {
+  WL.ret = null;
   const body = `<div class="adtop"><form data-act="wls" class="sbx${WL.q ? ' has' : ''}"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off">${QX}</form></div><div id="wlres">${wlList()}</div>`;
   return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
@@ -2527,7 +2536,7 @@ async function wlPageLoad(k, n = 0) { const r = await wlAsk({ id: k }); WL.pg[k]
 async function wlTeamLoad(n) { const r = await wlAsk({ id: 't:' + n.slice(0, 78) }); WL.tp[n] = r ? (r.tm || 0) : null; if (route()[0] === 'wl' && route()[1] === 't') draw(wlTeam(n)); }
 function wlTeam(n) { // a team's roster from the wrestler index, ☆ follows the team app-wide (Neil, 2026-12-15: "searching Davie doesnt return the team")
   WL.tp = WL.tp || {}; const v = WL.tp[n]; if (!(n in WL.tp)) { WL.tp[n] = undefined; wlTeamLoad(n); }
-  const back = ['wl', 'Lookup'];
+  const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Team', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
   const on = (Store.get().ft || []).some(x => x.toLowerCase() === v.n.toLowerCase());
   const rows = v.w.map(x => `<a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[x[4] && E(x[4]), x[3] && E(x[3])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>`).join('');
@@ -2589,7 +2598,7 @@ function ixNow(id, p) {
 function wlPage(k) {
   const v = WL.pg[k];
   if (v === undefined) { WL.pg[k] = undefined; wlPageLoad(k); }
-  const back = ['wl', 'Lookup'];
+  const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Wrestler lookup', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
   const st = Store.get(), fk = key(v.n, v.t), on = (st.fw || []).some(x => (v.pid && x.pid === v.pid) || x.key === fk);
   return shell({ title: v.n, label: 'Wrestler', back, body: ixBody(v, k, { pre: `<div class="pfb"><button class="${on ? 'on' : ''}" data-act="wlfol" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button></div>` }) });

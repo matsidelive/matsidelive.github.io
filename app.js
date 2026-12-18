@@ -1699,7 +1699,8 @@ function eventTab(id, m) {
     body += followCard();
     // placers: at multi-division events each row carries its division, so two 57s read 57 · 8U G and 57 · 10U (Neil's Blue Collar screenshot, 2026-12-15: "This screen missing important distinctions between wrestlers"); a row opens the wrestler
     const pmd = divsOf(m).length > 1;
-    for (const t of f.teams) { const pl = placersOf(m, t); if (!pl.length) continue; body += `<h3>${E(t)} placers</h3>`;
+    // a followed team's placers are not listed: following a team is team-level only (Neil, 2026-12-18: "all I am doing is following a team, not those wrestlers")
+    if (false) for (const t of f.teams) { const pl = placersOf(m, t); if (!pl.length) continue; body += `<h3>${E(t)} placers</h3>`;
       const row = p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></a>`;
       if (!pmd) { body += pl.map(row).join(''); continue; }
       // grouped by division, smallest first (Neil, 2026-12-15: "Group by divisions small to large")
@@ -1945,7 +1946,7 @@ function bcard(id, m, b, pos, mode, own) { // own: under a followed wrestler's n
     const mc = s.tbd ? '' : matCol(m, b, s);
     return `<span class="p${me ? ' me' : ''}${s.tbd ? ' tbd' : ''}${res}"><span class="d"${mc ? ` style="background:${MATC[mc]};box-shadow:none"` : ''}></span><span class="sd">${E(s.seed || '')}</span><span class="n"${s.tbd ? '' : ` data-full="${E(s.name)}"` + cst(id, s.key)}>${E(s.tbd ? s.name : s.name)}</span><span class="c">${E(s.code || '')}</span></span>`; };
   let box;
-  if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => s && followsT(id, s.team)); box = doneBox(m, id, b, me); }
+  if (b.done) { const me = [b.top, b.bot].find(s => s && followsW(id, s.key)); box = doneBox(m, id, b, me); } // WON / LOST only for a followed wrestler, never for a followed team (Neil, 2026-12-18: "all I am doing is following a team, not those wrestlers")
   else { const e = etaFor(m, b, pos), mt = whereLbl(m, b, pos);
     const ld = pos[b.id]?.act?.detail, lt = ld?.topEventParticipant, lb = ld?.bottomEventParticipant;
     const lsc = lt && lb && lt.score != null && lb.score != null ? `${mcSpan(m, b, b.top, lt.score)}<i class="dash">-</i>${mcSpan(m, b, b.bot, lb.score)}` : '';

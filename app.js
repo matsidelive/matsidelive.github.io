@@ -793,6 +793,8 @@ function draw(html, after) { if (html === LASTHTML && DRAWN === location.hash &&
       if (oo.length === nn.length && oi === ni) oo.forEach((o, i) => domPatch(o, nn[i]));
       else { oo.forEach(n => n.remove()); let before = true; [...tp.content.childNodes].forEach(n => { if (n === nb) { before = false; return; } before ? $app.insertBefore(n, ob) : $app.appendChild(n); }); }
       for (const a of [...ob.attributes]) if (!nb.hasAttribute(a.name) && a.name !== 'style') ob.removeAttribute(a.name); for (const a of [...nb.attributes]) ob.setAttribute(a.name, a.value);
+      const keepI = new Map(); ob.querySelectorAll('img[src]').forEach(i => { const k = i.getAttribute('src') + '|' + i.className; if (!keepI.has(k)) keepI.set(k, i); }); // an image already drawn stays the same element: a new one blinked while it decoded (live bout avatars, Neil 2026-12-19: "something causes the avatars to flash")
+      nb.querySelectorAll('img[src]').forEach(i => { const k = i.getAttribute('src') + '|' + i.className, o = keepI.get(k); if (o) { keepI.delete(k); i.replaceWith(o); } });
       ob.replaceChildren(...nb.childNodes); if (ob.scrollTop !== y) ob.scrollTop = y; }
     else if (DRAWN === location.hash && $app.querySelector(':scope>.tvx') && [...tp.content.children].some(n => n.classList.contains('tvx'))) domKids($app, tp.content); // TV Cast: patched in place, no flashing
     else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); offBar(); after && after(); }
@@ -2328,9 +2330,11 @@ function isGirls(m, b) {
   const G = /\b(girls?|women'?s?|female|ladies)\b/i, B = /\b(boys?|men'?s?|male|co-?ed|mixed|open)\b/i, d = String(b.div || ''), t = String(m.info?.title || '');
   return B.test(d) ? false : G.test(d) ? true : G.test(t) && !B.test(t);
 }
+const AVPRE = new Set(), AVIMG = [];
 function lvAvatar(r, b, live, run, ctlI, lose, girl, cname, I) {
   const c = [cname(0), cname(1)], ri = c.indexOf('red'), oi = 1 - ri;
   if (ri < 0 || !(c[oi] === 'green' || c[oi] === 'blue')) return '';
+  const set = (girl ? 'g-' : '') + '|' + (c[oi] === 'blue' ? '-blue' : ''); if (!AVPRE.has(set)) { AVPRE.add(set); for (const x of ['ready', 'neutral', 'a-top', 'b-top', 'a-wins', 'b-wins']) { const im = new Image(); im.src = `img/av/${girl ? 'g-' : ''}${x}${c[oi] === 'blue' ? '-blue' : ''}.webp`; AVIMG.push(im); } } // every pose loaded ahead, so a change of pose never shows a gap
   const k = i => i === ri ? 'b' : 'a';
   let n;
   const fin = r.st === 90 || r.st === 100, wi = r.wi === 0 || r.wi === 1 ? I.indexOf(r.wi) : -1; // Flo's feed can say a bout is over before the bracket has the result

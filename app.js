@@ -478,7 +478,7 @@ function fol(id) {
     wrestlers = []; let pidNew = false;
     for (const g of st.fw) {
       if (g.pending) { if (g.ev === String(id)) wrestlers.push({ ...g, gk: g.key }); continue; }
-      const hit = ents.find(x => g.pid && x.person === g.pid) || ents.find(x => x.key === g.key) || ents.find(x => nameEq(x.name, g.name) && teamEq(x.team, g.team));
+      const hit = ents.find(x => g.pid && (x.person === g.pid || (g.pids || []).includes(x.person))) || ents.find(x => x.key === g.key) || ents.find(x => nameEq(x.name, g.name) && teamEq(x.team, g.team));
       if (hit && !wrestlers.some(w => w.key === hit.key)) wrestlers.push({ key: hit.key, name: hit.name, team: hit.team, color: g.color || '', gk: g.key });
       if (hit && hit.person && !g.pid) { g.pid = hit.person; pidNew = true; } // keep his Flo personId, so later events match him by ID
     }
@@ -2541,6 +2541,33 @@ async function wlAsk(o) { // the Mac's answer, or null after 12 s
   } catch (e) {}
   return null;
 }
+// One wrestler followed twice under two Flo profiles (Harris: Davie and Combat Athletics; Logan: North Davie and "Logan Wagstaff (130)"):
+// follows with the same name ask the Mac's index whether their Flo ids are one wrestler, and those become one follow (the first one's
+// name and color, the other ids kept in pids so every event still matches him). Asked once a day per set of names (Neil, 2026-12-19).
+const fwName = n => String(n || '').replace(/\s*\(\d+\)\s*$/, '').trim().toLowerCase();
+async function folDedupe() {
+  const st = Store.get(), G = {};
+  for (const g of st.fw || []) if (g.pid && !g.pending) (G[fwName(g.name)] = G[fwName(g.name)] || []).push(g);
+  const groups = Object.values(G).filter(L => L.length > 1); if (!groups.length) return;
+  const sig = groups.map(L => L.map(g => g.pid).sort().join(',')).sort().join('|'), seen = JSON.parse(localStorage.getItem('msl_fdd') || '{}');
+  if (seen.sig === sig && Date.now() - seen.at < 864e5) return;
+  let changed = false;
+  for (const L of groups) {
+    const r = await wlAsk({ id: 's:' + L.slice(0, 4).map(g => g.pid).join(',') }); if (!r) return; // no answer: try again next open
+    const sm = r.sm || {}, byRec = {};
+    for (const g of L) if (sm[g.pid]) (byRec[sm[g.pid]] = byRec[sm[g.pid]] || []).push(g);
+    for (const M2 of Object.values(byRec)) {
+      if (M2.length < 2) continue;
+      const cur = Store.get(), keep = M2.slice().sort((a, b) => /\(\d+\)\s*$/.test(a.name) - /\(\d+\)\s*$/.test(b.name) || cur.fw.indexOf(a) - cur.fw.indexOf(b))[0];
+      const k = cur.fw.find(g => g.key === keep.key); if (!k) continue;
+      const drop = M2.filter(g => g.key !== keep.key).map(g => g.key);
+      k.pids = [...new Set([...(k.pids || []), ...M2.map(g => g.pid).filter(p => p !== k.pid), ...M2.flatMap(g => g.pids || [])])];
+      cur.fw = cur.fw.filter(g => !drop.includes(g.key)); Store.set(cur); changed = true;
+      LOG('follows merged', { kept: k.key, dropped: drop.join(' · ') });
+    }
+  }
+  if (changed) render(); else localStorage.setItem('msl_fdd', JSON.stringify({ sig, at: Date.now() })); // remember only names the index says are different wrestlers; a fold that comes back through another device's sync is asked again
+}
 async function wlSearch(q) {
   const t = Date.now(); WL = { ...WL, q, res: WL.res, busy: !WL.res, err: '', t }; wlShow();
   const r = await wlAsk({ q }); if (WL.t !== t) return;
@@ -2632,7 +2659,7 @@ function wlPage(k) {
   if (v === undefined) { WL.pg[k] = undefined; wlPageLoad(k); }
   const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Wrestler lookup', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
-  const st = Store.get(), fk = key(v.n, v.t), on = (st.fw || []).some(x => (v.pid && x.pid === v.pid) || x.key === fk);
+  const st = Store.get(), fk = key(v.n, v.t), on = (st.fw || []).some(x => (v.pid && (x.pid === v.pid || (x.pids || []).includes(v.pid))) || x.key === fk);
   return shell({ title: v.n, label: 'Wrestler', back, body: ixBody(v, k, { pre: `<div class="pfb"><button class="${on ? 'on' : ''}" data-act="wlfol" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button></div>` }) });
 }
 
@@ -2791,7 +2818,7 @@ document.addEventListener('click', async e => {
     case 'liveme': SR.lerr = ''; navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Live now · my location' }); SR.pos = [p.coords.latitude, p.coords.longitude]; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, e => { SR.lerr = e.code === 1 ? 'Location is off for MatSideLIVE.' : 'Couldn’t find your location.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, { timeout: 15000, maximumAge: 6e5 }); return;
     case 'wlev': { const k = a.dataset.k || route()[1], o = WL.open[k] || (WL.open[k] = {}); o[v] = !o[v]; if (route()[0] !== 'wl') return soft(); const y = scY(); draw(wlPage(k)); scTo(y); return; }
     case 'wlfol': { const p = WL.pg[v]; if (!p) return; const st = Store.get(), fk = key(p.n, p.t); st.fw = st.fw || [];
-      const i = st.fw.findIndex(x => (p.pid && x.pid === p.pid) || x.key === fk);
+      const i = st.fw.findIndex(x => (p.pid && (x.pid === p.pid || (x.pids || []).includes(p.pid))) || x.key === fk);
       if (i >= 0) { st.fw.splice(i, 1); LOG('unfollowed wrestler', { detail: p.n }); } else { st.fw.push({ key: fk, name: p.n, team: p.t, ...(p.pid ? { pid: p.pid } : {}) }); LOG('followed wrestler', { detail: `${p.n} (lookup)` }); }
       Store.set(st); const y = scY(); draw(wlPage(v)); scTo(y); return; }
     case 'localev': SR.zipOn = !SR.zipOn; SR.err = ''; draw(addScreen()); return; // no auto-focus: on iPhone it hid the "ZIP code" hint without opening the keyboard (Neil's screenshot, 2026-12-15)
@@ -3035,3 +3062,6 @@ document.addEventListener('keydown', e => {
       tt: t ? Math.round(t.top) : null, tb: t ? Math.round(t.bottom) : null, ht: h ? Math.round(h.top) : null, dh: de.scrollHeight, ch: de.clientHeight, sa: matchMedia('(display-mode: standalone)').matches, ks: document.activeElement?.tagName || '' }).catch(() => {}); } catch (e) {} };
   setInterval(() => { if (!document.hidden && ACC.on && ACC.me && off()) { report('still'); home(); } }, 2000);
 })();
+
+// follows of one wrestler under two Flo profiles become one (folDedupe): a few seconds after start, again later in case sign-in was slow
+setTimeout(() => folDedupe().catch(() => {}), 6000); setTimeout(() => folDedupe().catch(() => {}), 40000);

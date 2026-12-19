@@ -2306,8 +2306,14 @@ function lvBlock(id, m, b, r) {
     if (wt === 'TF' && sc.length === 2 && sc.some(x => x > 0) && !/\d+-\d+/.test(rt)) rt = `${Math.max(...sc)}-${Math.min(...sc)}${rt ? ' · ' + rt : ''}`;
     h += `<div class="lvfin">${w ? `${E(last(w.name))} won${HOW[wt] ? ' ' + HOW[wt] : ''}${rt && HOW[wt] ? ' · ' + E(rt) : ''}` : E(resultText(b))}</div>`; }
   // moves by period, in Flo's order; a +1 paired with the other side's notice (Penalty) shows as one move
-  const per = []; for (const mv of r.mv || []) { let g = per[per.length - 1]; if (!g || g.n !== mv[1]) per.push(g = { n: mv[1], rows: [] }); g.rows.push(mv); }
-  if (live && r.per && (!per.length || per[per.length - 1].n !== r.per)) per.push({ n: r.per, rows: [] });
+  // periods by number: Flo's feeds say "2nd" and "Period 2" for the same period, and a scoreless period has no moves; every regulation
+  // period up to the current one gets its heading (Neil, 2026-12-19: "period 1 is missing", #113 at Combat Christmas showed Period 2 twice)
+  const pnum = x => { const t = String(x || '').trim().match(/^(?:period\s*|p)?(\d)(?:st|nd|rd|th)?(?:\s*period)?$/i); return t ? +t[1] : null; };
+  const per = []; const gOf = lab => { const n = pnum(lab), k = n != null ? 'p' + n : 'x' + lab; let g = per.find(x => x.k === k); if (!g) per.push(g = { k, num: n, n: n != null ? 'Period ' + n : lab, rows: [] }); return g; };
+  for (const mv of r.mv || []) gOf(mv[1]).rows.push(mv);
+  if (live && r.per && (pnum(r.per) != null || !per.some(g => g.num == null))) gOf(r.per); // overtime: Flo's moves say "Overtime 1" while the bout says "SV"
+  const topN = Math.max(0, +r.pn || 0, ...per.map(g => g.num || 0)); for (let n = 1; n <= Math.min(topN, 3); n++) gOf('Period ' + n);
+  per.sort((a, c) => (a.num != null ? a.num : 9) - (c.num != null ? c.num : 9)); // stable: overtime (SV, TB) after regulation, in Flo's order
   // a bare +N / -N is the table adding or taking away points by hand (CVYWA #1024, 2026-12-13: a takedown moved from red to green read "+3 Penalty");
   // Penalty only when Flo pairs the points with a notice on the other wrestler (the pen argument)
   const chip = (e, i, pen) => { const plus = /^\+\d/.test(e[0]), minus = /^-\d/.test(e[0]), name = pen || (plus ? 'Points added' : minus ? 'Points removed' : e[0]), p = e[2] || e[3] ? '' : plus || minus ? e[0] : e[1] || '';

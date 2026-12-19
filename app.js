@@ -600,6 +600,12 @@ const SC = () => document.querySelector('#app>.body'), scY = () => SC()?.scrollT
 function scTo(y, smooth) { const b = SC(); if (b) b.scrollTo({ top: Math.max(0, y), behavior: smooth ? 'smooth' : 'auto' }); }
 let FOY = 0;
 document.addEventListener('scroll', e => { if (e.target !== SC()) return; const h = document.documentElement; if (h.classList.contains('fopen') && !sheetOpen && Math.abs(scY() - FOY) > 40) h.classList.remove('fopen'); }, { passive: true, capture: true });
+// Alerts and Notifications (opened from the ☰ menu on any screen) go back to the screen they were opened from, not My Events
+// (Neil, 2026-12-19: "clicked the back button "notifications" and it took me to the my events screen vs the last screen i was on")
+const MENUBK = {}, mpg = h => (String(h).match(/^#(notif|alerts|ntest)(?=\/|$)/) || [])[1];
+window.addEventListener('hashchange', e => { try { const o = '#' + (String(e.oldURL).split('#')[1] || 'home'), to = mpg(location.hash), from = mpg(o);
+  if (to && to !== from && !(to === 'alerts' && from === 'notif')) MENUBK[to] = o; } catch (x) {} }); // Notifications opened from Alerts goes back to Alerts
+const menuBack = () => MENUBK[mpg(location.hash)] || '#home';
 window.addEventListener('hashchange', () => { document.documentElement.classList.remove('fopen'); closeSheet(); scTo(0); render(); if (!gateShown) setTimeout(() => LOG('viewed'), 1500); });
 let lastRender = 0;
 function soft() { // data refresh: redraw without losing place or the keyboard
@@ -861,7 +867,7 @@ function alertsScreen() {
   // one list, newest first, unread marked with the dot (Neil, 2026-12-11: "the most current notifications need to be at top"; an older unread alert sat above the newer one)
   if (L.length) body += `<div class="al">${[...L].sort((a, b) => b.at - a.at).map(it).join('')}</div>`;
   body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a>`;
-  return `<header class="top accph"><a class="hbk hbt" href="#home"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' new' : ''}</span></header><main class="body acc">${body}</main>`;
+  return `<header class="top accph"><a class="hbk hbt" href="${menuBack()}"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' new' : ''}</span></header><main class="body acc">${body}</main>`;
 }
 function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (r === 'alerts' || r === 'home') render(); }); }
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.alerts) alertsChanged(); });
@@ -1974,7 +1980,7 @@ function doneBox(m, id, b, me) { // WON / LOST for your wrestler, FINAL otherwis
   if (/^F(ALL)?$/.test(wt)) { t = { html: mcSpan(m, b, W, 'Fall') }; u = rest; } // the result word in the winner's mat color
   else if (/FOR|FF|MFF/.test(wt)) { t = { html: mcSpan(m, b, W, 'Forfeit') }; u = ''; }
   else if (/^(DQ|INJ|DEF)$/.test(wt)) { t = { html: mcSpan(m, b, W, WT[wt] || wt) }; u = rest; }
-  else if (wt === 'NC') { t = WT[wt] || wt; u = ''; }
+  else if (wt === 'NC') { t = 'NC'; u = ''; } // scorebook NC: "No contest" didn't fit the box (Neil, 2026-12-19)
   else { const a = me || W, o = a === b.top ? b.bot : b.top; const sc = a && o && a.score != null && o.score != null && a.score !== '' ? `${a.score}–${o.score}` : rest.replace('-', '–');
     if (a && o && a.score != null && o.score != null && a.score !== '') t = { html: `${mcSpan(m, b, a, a.score)}<i class="dash">-</i>${mcSpan(m, b, o, o.score)}` };
     t = t || (sc ? { html: E(sc).replace('–', '<i class="dash">-</i>') } : '') || (WT[wt] || 'Final'); u = { DEC: 'DEC', D: 'DEC', MD: 'MD', TF: 'TF', SV: 'SV', TB: 'TB', UTB: 'UTB' }[wt] || ''; } // scorebook abbreviations: one style that always fits

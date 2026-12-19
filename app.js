@@ -570,11 +570,12 @@ function wtN(m) { return new Set(DUALS.is(m) || !m.bouts.length ? (m.people || [
 function entrants(m) {
   const out = new Map();
   const PH = /^(forfeit|bye|tbd|unknown|open)$/i, dual = typeof DUALS !== 'undefined' && DUALS.is(m); // Flo lists "Forfeit" as an entrant (Tri County MS: "null, Forfeit"); a dual event's bracket sides are teams, not wrestlers
-  for (const p of m.people) { const name = [p.firstName, p.lastName].filter(x => x && x !== 'null').join(' ').trim(); if (!name || PH.test(name)) continue; const k = key(name, p.teamName), en = (out.get(k)?.ents || []).concat([{ wt: p.weightClass, div: p.division, place: p.currentPlacement }]); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId, ents: en }); } // every entry kept: one wrestler can be entered in two divisions (Harris, Combat Christmas: 160 in 13-14 and 15-16)
+  for (const p of m.people) { const name = [p.firstName, p.lastName].filter(x => x && x !== 'null').join(' ').trim(); if (!name || PH.test(name)) continue; const k = key(name, p.teamName), en = (out.get(k)?.ents || []).concat([{ wt: p.weightClass, div: p.division, place: p.currentPlacement }]); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId, ents: en, aw: p.actualWeight || out.get(k)?.aw }); } // every entry kept: one wrestler can be entered in two divisions (Harris, Combat Christmas: 160 in 13-14 and 15-16)
   if (!dual) for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && !out.has(s.key) && !PH.test(s.name || '')) out.set(s.key, { key: s.key, name: s.name, team: s.team, code: s.code, wt: b.wt, div: b.div });
   for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && out.has(s.key)) { const e = out.get(s.key); if (s.seed) e.seed = s.seed; if (!e.div) e.div = b.div; if (!e.wt) e.wt = b.wt; } // Flo's entry list can lack the division (Glynn County): take it from his bracket
   const byP = new Map(); for (const e of out.values()) if (e.person && e.ents) byP.set(e.person, (byP.get(e.person) || []).concat(e.ents));
-  for (const e of out.values()) if (e.person && byP.get(e.person).length > e.ents.length) e.ents = byP.get(e.person); // one Flo person under two names keeps every entry (Combat Christmas 2026: "Wagstaff (150)" 15-16 and "Wagstaff (160)" 13-14; the list dropped the second)
+  for (const e of out.values()) if (e.person && byP.get(e.person).length > e.ents.length) e.ents = byP.get(e.person);
+  const awP = new Map(); for (const e of out.values()) if (e.person && e.aw) awP.set(e.person, e.aw); for (const e of out.values()) if (!e.aw && awP.has(e.person)) e.aw = awP.get(e.person); // one weigh-in for every entry of the same Flo person // one Flo person under two names keeps every entry (Combat Christmas 2026: "Wagstaff (150)" 15-16 and "Wagstaff (160)" 13-14; the list dropped the second)
   return [...out.values()];
 }
 function entIn(p, wt, div) { return (p.ents || [p]).some(x => String(x.wt) === String(wt) && (!x.div || !div || x.div === div)); } // any of his entries in that weight and division
@@ -1887,8 +1888,11 @@ function nowTab(id, m) {
     const names = [...new Set([...Object.keys(q), ...Object.values(m.matSeen || {})])].sort((a, b) => (parseInt(a.replace(/\D/g, '')) || 0) - (parseInt(b.replace(/\D/g, '')) || 0) || a.localeCompare(b));
     const mk = mat => { const all = q[mat] || []; const hit = all.map((x, i) => [x, i]).filter(([x]) => fIn(u.fMat, mat) && (!(u.nowMode === 'following' || u.fWr?.length || u.fTeam || u.fWt || u.fDiv) || keep(x))); return { mat, all, hit, ok: !filt || hit.length > 0 }; };
     const list = names.map(mk); list.sort((a, b) => (b.ok - a.ok)); // stable: matching mats first, mat order kept within each group
+    // iPad, Mac, PC: every mat's line-up open at once (Neil, 2026-12-19: "i want to be able to expand the mat view for all mats on the pc / mac/ ipad. the screen will hold it"); kept on the device
+    const wideOn = typeof WIDE !== 'undefined' && WIDE.on, xall = wideOn && localStorage.getItem('msl_mexp') === '1', many = list.some(x => x.all.length > 1);
+    if (wideOn && many) body += `<div class="mxall"><button class="mxab${xall ? ' on' : ''}" data-act="mexpall"><i>▾</i>${xall ? 'Collapse all' : 'Expand all'}</button></div>`;
     for (const { mat, all, hit, ok } of list) {
-      const open = u.expand === mat, live = all[0]?.activityStatus === 'live';
+      const open = xall ? !(u.mshut || []).includes(mat) : u.expand === mat, live = all[0]?.activityStatus === 'live';
       const rows = ok && filt ? hit : all.map((x, i) => [x, i]);
       const sub = !all.length ? 'Nothing on this mat right now' : ok && filt ? `${hit.length} matching · ${all.length} assigned` : filt ? `No match · ${all.length} assigned` : `${live ? 'Live now' : 'Between bouts'} · ${all.length} assigned`;
       body += `<div class="mgrp${ok ? '' : ' off'}"><div class="bsh mh"><b>${E(ML(mat))}</b><span>${sub}</span>${all.length > 1 ? `<button class="mexp${open ? ' on' : ''}" data-act="expand" data-v="${E(mat)}" aria-label="${open ? 'Hide' : 'Show'} upcoming on ${E(mat)}"><i>▾</i></button>` : ''}</div>${rows.length || (open && all.length) ? `<div class="blist">${(open ? all.map((x, i) => [x, i]) : rows.slice(0, 1)).map(([x, i]) => card(mat, x, i)).join('')}</div>` : ''}</div>`; // a small expand icon, not a full line (Neil, 2026-12-08)
@@ -2441,7 +2445,7 @@ function wrestlerPage(id, m, rest) {
   else if (ix === undefined) body += `<h3 style="margin-top:18px">Profile</h3><div class="load">Loading…</div>`;
   else { body += `<div id="recbox"><div class="rkh"><h3>Record</h3><span><a href="#e/${id}/pf/${encodeURIComponent(p.key)}">Profile ›</a></span></div></div>`; setTimeout(() => recFill(id, m, p), 0); }
   const status = nx ? 'still alive' : place || (bl.length ? 'done for the day' : '');
-  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${(() => { const d = [...new Set((p.ents || []).map(x => x.div).filter(Boolean))].sort(divCmp); return d.length > 1 ? ' · ' + d.map(x => E(divShort(x))).join(', ') : ''; })()}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
+  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${p.aw ? ` · weighed in ${E(String(p.aw))}` : ''}${(() => { const d = [...new Set((p.ents || []).map(x => x.div).filter(Boolean))].sort(divCmp); return d.length > 1 ? ' · ' + d.map(x => E(divShort(x))).join(', ') : ''; })()}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
 }
 
 // Wrestler profile (Neil, 2026-12-12: "a wrestler profile page with as much data as we can fit onto it, not for current event, but as much history
@@ -2837,7 +2841,8 @@ document.addEventListener('click', async e => {
     case 'fwt': m.ui.fWt = fTog(m.ui.fWt, v); reSheet(nowFilterSheet(id, m)); return;
     case 'fmat': m.ui.fMat = fTog(m.ui.fMat, v); reSheet(nowFilterSheet(id, m)); return;
     case 'clearfilters': m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = m.ui.fWr = m.ui.fDiv = null; m.ui.nowMode = 'all'; closeSheet(); return render();
-    case 'expand': m.ui.expand = m.ui.expand === v ? null : v; return soft();
+    case 'expand': if (typeof WIDE !== 'undefined' && WIDE.on && localStorage.getItem('msl_mexp') === '1') { const sh = m.ui.mshut || []; m.ui.mshut = sh.includes(v) ? sh.filter(x => x !== v) : [...sh, v]; return soft(); } m.ui.expand = m.ui.expand === v ? null : v; return soft();
+    case 'mexpall': { const on = localStorage.getItem('msl_mexp') !== '1'; try { localStorage.setItem('msl_mexp', on ? '1' : '0'); } catch (e) {} m.ui.mshut = []; m.ui.expand = null; LOG(on ? 'expanded all mats' : 'collapsed all mats', { event: id }); return soft(); }
     case 'bmode': m.ui.bMode = v; return soft();
     case 'bfilter': return openSheet(boutsFilterSheet(id, m));
     case 'bdiv': case 'bwt': case 'bmat': case 'bteam': { const k = { bdiv: 'bDiv', bwt: 'bWt', bmat: 'bMat', bteam: 'bTeam' }[act]; if (k === 'bDiv') m.ui.bWt = null; m.ui[k] = m.ui[k] === v ? null : v; closeSheet(); openSheet(boutsFilterSheet(id, m)); return soft(); }

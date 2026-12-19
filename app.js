@@ -562,6 +562,8 @@ function entrants(m) {
   for (const p of m.people) { const name = [p.firstName, p.lastName].filter(x => x && x !== 'null').join(' ').trim(); if (!name || PH.test(name)) continue; const k = key(name, p.teamName), en = (out.get(k)?.ents || []).concat([{ wt: p.weightClass, div: p.division, place: p.currentPlacement }]); out.set(k, { key: k, name, team: p.teamName, code: teamCode(m, p.teamName, p.teamAbbreviation), wt: p.weightClass, div: p.division, place: p.currentPlacement, person: p.personId, ents: en }); } // every entry kept: one wrestler can be entered in two divisions (Harris, Combat Christmas: 160 in 13-14 and 15-16)
   if (!dual) for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && !out.has(s.key) && !PH.test(s.name || '')) out.set(s.key, { key: s.key, name: s.name, team: s.team, code: s.code, wt: b.wt, div: b.div });
   for (const b of m.bouts) for (const s of [b.top, b.bot]) if (s && out.has(s.key)) { const e = out.get(s.key); if (s.seed) e.seed = s.seed; if (!e.div) e.div = b.div; if (!e.wt) e.wt = b.wt; } // Flo's entry list can lack the division (Glynn County): take it from his bracket
+  const byP = new Map(); for (const e of out.values()) if (e.person && e.ents) byP.set(e.person, (byP.get(e.person) || []).concat(e.ents));
+  for (const e of out.values()) if (e.person && byP.get(e.person).length > e.ents.length) e.ents = byP.get(e.person); // one Flo person under two names keeps every entry (Combat Christmas 2026: "Wagstaff (150)" 15-16 and "Wagstaff (160)" 13-14; the list dropped the second)
   return [...out.values()];
 }
 function entIn(p, wt, div) { return (p.ents || [p]).some(x => String(x.wt) === String(wt) && (!x.div || !div || x.div === div)); } // any of his entries in that weight and division
@@ -2428,7 +2430,7 @@ function wrestlerPage(id, m, rest) {
   else if (ix === undefined) body += `<h3 style="margin-top:18px">Profile</h3><div class="load">Loading…</div>`;
   else { body += `<div id="recbox"><div class="rkh"><h3>Record</h3><span><a href="#e/${id}/pf/${encodeURIComponent(p.key)}">Profile ›</a></span></div></div>`; setTimeout(() => recFill(id, m, p), 0); }
   const status = nx ? 'still alive' : place || (bl.length ? 'done for the day' : '');
-  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${(() => { const d = [...new Set((p.ents || []).map(x => x.div).filter(Boolean))]; return d.length > 1 ? ' · ' + d.map(x => E(divShort(x))).join(', ') : ''; })()}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
+  return shell({ ev: m.info.title, title: p.name, label: 'Wrestler', meta: `${E(p.team)} · ${E(p.wt || '')}${(() => { const d = [...new Set((p.ents || []).map(x => x.div).filter(Boolean))].sort(divCmp); return d.length > 1 ? ' · ' + d.map(x => E(divShort(x))).join(', ') : ''; })()}${status ? ' · ' + E(status) : ''}`, back: ['back', 'Back'], tabs: true, id, active: 'brackets', body });
 }
 
 // Wrestler profile (Neil, 2026-12-12: "a wrestler profile page with as much data as we can fit onto it, not for current event, but as much history

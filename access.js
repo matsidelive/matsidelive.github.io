@@ -54,12 +54,18 @@ const ACC = (() => {
   let T = ls.get('msl_auth'); // {uid, id, rt, exp}
   const tokenFns = [];
   const keep = (uid, id, rt, secs) => { T = { uid, id, rt, exp: Date.now() + (+secs || 3600) * 1000 }; ls.set('msl_auth', T); tokenFns.forEach(f => { try { f(); } catch (e) {} }); };
-  async function signIn() {
+  // One sign-in at a time (2026-12-19: Neil's Mac woke at 8:43 with an expired token; ~200 reads each renewed it at once, Google refused
+  // most as TOO_MANY_ATTEMPTS, and each refusal made a new ID: 200 new IDs in 0.7 s and the Mac lost its approval).
+  let signing = null;
+  const signIn = () => signing || (signing = signIn1().finally(() => { signing = null; }));
+  async function signIn1() {
     if (!API_KEY) throw Object.assign(new Error('nokey'), { code: 'nokey' });
     if (T?.rt) {
       const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(T.rt) });
       if (r.ok) { const d = await r.json(); keep(d.user_id, d.id_token, d.refresh_token, d.expires_in); return; }
-      if (r.status >= 500) throw new Error('signin ' + r.status); // keep the same ID; try again later
+      // a new ID only when Google says this one is gone; anything else (busy, rate limit, network) keeps the same ID and tries again later
+      const e = JSON.stringify(await r.json().catch(() => ({})));
+      if (!/INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|TOKEN_EXPIRED/.test(e)) throw new Error('signin ' + r.status);
     }
     const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
     const d = await r.json().catch(() => ({}));

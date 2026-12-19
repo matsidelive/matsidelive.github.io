@@ -414,6 +414,16 @@ async function fill(m) {
     if (list.length && list.every((b, i) => res[i]) && m.people.length) m.partial = 0;
   } catch (e) {}
 }
+// Entries and teams change on event day (weigh-ins move wrestlers to another weight, scratches): re-read when the Mac's version changes; an
+// unchanged version costs nothing (fbGet keeps the copy). Combat Christmas 2026-12-19: a phone left open since the night before still listed 160 in 13 & 14.
+async function refreshPeople(m) {
+  const inf = await FLO.event(m.id).catch(() => null); // the wrestling start the Mac found after the event opened (2026-12-19: Flo's 7:00 AM was weigh-ins; wrestling began at 9)
+  if (inf && inf.start && inf.start !== m.info.start) { m.info = { ...m.info, start: inf.start, floStart: inf.floStart, startSrc: inf.startSrc }; if (Store.ev(m.id)) Store.saveEv(m.id, { start: inf.start }); }
+  const p = await FLO.participants(m.id).catch(() => null);
+  if (p && p.length && p !== m.people) { m.people = p; for (const x of p) if (x.teamAbbreviation && !m.codes[x.teamName]) m.codes[x.teamName] = x.teamAbbreviation.toUpperCase(); }
+  const t = await FLO.teams(m.id).catch(() => null);
+  if (t && t.length && t !== m.teams) { m.teams = t; for (const x of t) if (x.abbreviation) m.codes[x.name] = x.abbreviation.toUpperCase(); m.nTeams = t.length; fixTeamNames(m, m.id); }
+}
 async function pull(m) {
   if (m.pulling) { m.pullAgain = true; return; } m.pulling = true;
   try {
@@ -424,6 +434,7 @@ async function pull(m) {
     if (m.tick % (POLL_SCORES / POLL_LIVE) === 0 || FLO.streaming?.(m.id)) await refreshScores(m); // pushed: scores only re-read when their version changed
     // Through the Mac every bracket is checked: the phone reads a ~2 KB list of versions and fetches only brackets that changed
     if (!REPLAY && FLO.SRC === 'mac') await refreshBrackets(m, Object.keys(m.br));
+    if (!REPLAY && FLO.SRC === 'mac') await refreshPeople(m);
     else if (!REPLAY && m.tick % (POLL_ALL / POLL_LIVE) === 0) { const ids = Object.keys(m.br); const part = ids.slice(m.rot || 0, (m.rot || 0) + 8); m.rot = ((m.rot || 0) + 8) % Math.max(ids.length, 1); await refreshBrackets(m, part); }
     if (REPLAY && REPLAY.auto) { REPLAY.cut = Math.min(1, REPLAY.cut + 1 / Math.max(m.replayTotal || 100, 1)); buildBouts(m); await refreshSched(m); }
     soft();

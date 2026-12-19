@@ -125,8 +125,8 @@ const ACC = (() => {
       for (const [k, v] of Object.entries(f)) localStorage.setItem('msl_f_' + k, v);
       if (o.c) localStorage.setItem('msl_cc', o.c);
       const a = JSON.parse(o.a || '{}'), p = ls.get('msl_push') || {}; ls.set('msl_push', { ...p, types: a.types || p.types || {}, skip: a.skip || p.skip || {} }); } catch (e) {} }
-  function pfUnion(loc, rem) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
-    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) if (!R.fw.some(x => x.key === w.key)) R.fw.push(w);
+  function pfUnion(loc, rem, mine) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
+    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) { const i = R.fw.findIndex(x => x.key === w.key); if (i < 0) R.fw.push(w); else if (mine) R.fw[i] = w; } // mine: this device's unsaved follow or color wins
     R.ft = [...(R.ft || [])]; for (const t of L.ft || []) if (!R.ft.includes(t)) R.ft.push(t); if (L.gf) R.gf = 1;
     let f = {}; try { f = { ...JSON.parse(loc.f || '{}'), ...JSON.parse(rem.f || '{}') }; } catch (e) {}
     return { msl: JSON.stringify(R), f: JSON.stringify(f), a: pfHasA(rem.a) ? rem.a : loc.a, c: rem.c || loc.c || '' }; }
@@ -136,18 +136,20 @@ const ACC = (() => {
     const loc = pfSnap(), linked = ls.get('msl_plink') === pfPath();
     if (!r || !r.msl) { PF.base = null; PF.ready = true; await pfPush(true); ls.set('msl_plink', pfPath()); return none; }
     if (PF.at && (r.at || 0) <= PF.at) { PF.ready = true; return none; }
-    const want = linked ? { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a, c: r.c || loc.c || '' } : pfUnion(loc, r);
-    PF.at = r.at || 0; PF.base = want; ls.set('msl_plink', pfPath()); PF.ready = true;
+    const base = PF.base || ls.get('msl_pbase'), dirty = linked && base && !pfSame(loc, base); // changes on this device not yet saved (a failed save, or left within 1.5 s): never dropped (Neil's iPad, 2026-12-19: a follow and its color vanished)
+    const want = linked && !dirty ? { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a, c: r.c || loc.c || '' } : pfUnion(loc, r, dirty);
+    PF.at = r.at || 0; PF.base = dirty ? null : want; if (!dirty) ls.set('msl_pbase', want); ls.set('msl_plink', pfPath()); PF.ready = true;
     const ch = { any: !pfSame(want, loc), a: want.a !== loc.a };
     if (ch.any) pfPut(want);
-    if (!linked && !pfSame(want, { msl: r.msl, f: r.f || '{}', a: r.a || '', c: r.c || '' })) { PF.base = null; pfPush(true); } // the first link's additions go up for the other devices
+    if ((dirty || !linked) && !pfSame(want, { msl: r.msl, f: r.f || '{}', a: r.a || '', c: r.c || '' })) { PF.base = null; pfPush(true); } // the first link's additions go up for the other devices
     return ch; }
   async function pfPush(now) {
     if (!PF.ready || S.acc?.s !== 'approved') return; clearTimeout(PF.t);
     if (!now) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
     const o = pfSnap(); if (PF.base && pfSame(o, PF.base)) return; if (PF.busy) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
     PF.busy = true;
-    try { const b = { ...o, by: T.uid, at: { '.sv': 'timestamp' } }; if (!b.c) delete b.c; await db('PUT', pfPath(), b); PF.base = o; const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; } catch (e) {}
+    try { const b = { ...o, by: T.uid, at: { '.sv': 'timestamp' } }; if (!b.c) delete b.c; await db('PUT', pfPath(), b); PF.base = o; ls.set('msl_pbase', o); const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; }
+    catch (e) { if (Date.now() - (PF.errAt || 0) > 6e5 && typeof LOG === 'function') { PF.errAt = Date.now(); LOG('profile save failed', { detail: `${String(e && e.message || e).slice(0, 120)} · ${pfPath()} · ${[o.msl.length, o.f.length, o.a.length, (o.c || '').length].join('/')}` }); } } // why a save failed (2026-12-19)
     PF.busy = false; }
   function pfQuiet() { try { const t = +sessionStorage.getItem('mslPfR') || 0; if (Date.now() - t < 60000) return; sessionStorage.setItem('mslPfR', String(Date.now())); sessionStorage.setItem('mslUpd', '0'); } catch (e) { return; } location.reload(); } // at most once a minute // the app's own update reload: no splash, no checklist pacing
   setInterval(() => { if (on && S.st === 'ready' && PF.ready && !(PF.base && pfSame(pfSnap(), PF.base))) pfPush(); }, 2000);

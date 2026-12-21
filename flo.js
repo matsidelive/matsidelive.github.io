@@ -42,7 +42,8 @@ const FLO = (() => {
   const fbJSON = async path => {
     let r;
     try { r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); }
-    catch (e) { const d = netFail(e) && await dGet(path); if (!d) throw e; OFF.on = true; OFF.last = path; const id = evOf(path); if (id) OFF.at[id] = Math.max(OFF.at[id] || 0, d.at); return d.val; }
+    // a slow read (timeout) on a busy gym's LTE uses the saved copy but isn't "offline"; only a failed connection is (Neil's 9:51 screenshot, Tiger 2026-12-21: OFFLINE on LTE)
+    catch (e) { const d = netFail(e) && await dGet(path); if (!d) throw e; if (e && e.name === 'TimeoutError' && navigator.onLine !== false) return d.val; OFF.on = true; OFF.last = path; const id = evOf(path); if (id) OFF.at[id] = Math.max(OFF.at[id] || 0, d.at); return d.val; }
     if (!r.ok) throw new Error(r.status + ' MatSideLIVE server');
     const j = await r.json(); if (OFF.on) back(); dPut(path, j); good(evOf(path)); return j;
   };
@@ -52,7 +53,7 @@ const FLO = (() => {
   addEventListener('pagehide', () => { try { localStorage.setItem('msl_good', JSON.stringify(GOOD)); } catch (e) {} });
   // signal back: clear the flag and tell the app to read again (app.js 'msl-online'); checked when the phone says it's online and every 20 s
   function back() { OFF.on = false; OFF.at = {}; dispatchEvent(new Event('msl-online')); }
-  const probe = () => { if (OFF.on && OFF.last && navigator.onLine !== false) fbJSON(OFF.last).catch(() => {}); };
+  const probe = () => { if (OFF.on && OFF.last && navigator.onLine !== false) fbJSON(evOf(OFF.last) ? `/status/${evOf(OFF.last)}` : OFF.last).catch(() => {}); }; // a small read
   addEventListener('online', probe); setInterval(probe, 20000);
   const wantAt = {}, verP = {}, cache = {};
   function want(id) { // tells the Mac this event is open (it reads events opened in the last 30 min); at most once a minute
@@ -87,7 +88,7 @@ const FLO = (() => {
     };
     L.es.addEventListener('put', e => got(e, false));
     L.es.addEventListener('patch', e => got(e, true));
-    L.es.addEventListener('keep-alive', () => { L.ok = true; L.beat = Date.now(); });
+    L.es.addEventListener('keep-alive', () => { L.ok = true; L.beat = Date.now(); if (OFF.on) back(); });
     L.es.onerror = () => { L.ok = false; }; // EventSource reconnects by itself; meanwhile the 10 s checks carry on
     L.es.addEventListener('cancel', () => { L.ok = false; L.es.close(); });
     return true;
@@ -253,7 +254,7 @@ const FLO = (() => {
   // turned into the activity shape the app already uses: {activity: {id, area: {name}, activityStatus, order, number, detail}}
   const matLabel = v => { const t = typeof v === 'string' ? v : v && (v.name || v.title || v.label || v.displayName) || ''; return /mat|\d/i.test(t) ? normMat(t) : ''; };
   // Flo spells one event's mats several ways (Tri County MS, 2026-12-11: "Mat #1", "Mat#2", "Mat 3"); all show as Mat 1, Mat 2, Mat 3
-  function normMat(t) { return String(t).trim().replace(/^MAT/i, 'Mat').replace(/^Mat\s*#?\s*(\d+)$/i, 'Mat $1'); }
+  function normMat(t) { return String(t).trim().replace(/^MAT/i, 'Mat').replace(/^Mat\s*#?\s*(\d+)(?:\s*[-–:(].*)?$/i, 'Mat $1'); } // "Mat 1 - Upper Gym" (Tiger 2026) → Mat 1
   function normKeys(o) { return o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [normMat(k), v])) : o; }
   function matOf(x) { // the mat name wherever Flo put it on one queue entry
     for (const o of [x, x.detail || {}]) for (const k of ['area', 'areaName', 'mat', 'matName', 'matArea', 'eventArea']) { const t = matLabel(o[k]); if (t) return t; }

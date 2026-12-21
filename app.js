@@ -461,7 +461,7 @@ addEventListener('msl-online', () => { if (pollId && model(pollId).loaded) pull(
 // followed wrestlers (s.fw: key, name, team, Flo personId, color) and teams (s.ft); fol(id) finds them in each event: wrestlers by personId, the same
 // name|team key, or the same name on a matching team; teams by name ("Glynn, GA" = "Glynn", "Davie County HS" = "Davie County"). A name typed before
 // Flo lists the wrestler stays with the event it was typed at (ev) until it matches.
-const tNorm = t => String(t || '').toLowerCase().replace(/,\s*[a-z]{2}$/, '').replace(/\b(high school|middle school|hs|ms|wrestling|club)\b/g, '').replace(/[^a-z0-9]/g, '');
+const tNorm = t => String(t || '').toLowerCase().replace(/,\s*[a-z]{2}$/, '').replace(/\b(high school|middle school|hs|ms|wrestling|club|county)\b/g, '').replace(/[^a-z0-9]/g, '');
 const teamEq = (a, b) => !!a && !!b && tNorm(a) === tNorm(b);
 const nameEq = (a, b) => { const x = nm(a), y = nm(b); return x.length > 0 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1]; };
 const FOLC = {};

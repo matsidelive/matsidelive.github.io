@@ -2020,6 +2020,15 @@ function lvNow(id, m, b, pos) {
 }
 const lvClock = r => clockNow({ clocks: { main: { tick: r.ck, status: r.cs } }, at: r.at });
 const lvLive = r => r && r.st >= 20 && r.st <= 79;
+// Flo's live feed closes a bout before its bracket has the result: until then the bout page takes winner, score and win type from the feed
+// (Gore vs Smith, 157 final, Tiger Holiday Classic 2026-12-22: 7-3 and over, but still WINNER / LOSER)
+const LVWT = { decision: 'DEC', 'major-decision': 'MD', 'technical-fall': 'TF', fall: 'F', forfeit: 'FOR', 'medical-forfeit': 'M FOR', 'medical-forfeit-loss': 'M FOR', 'm-medical-forfeit': 'M FOR', default: 'DEF', 'injury-default': 'INJ', disqualification: 'DQ', 'sudden-victory': 'SV', tiebreaker: 'TB' };
+function lvDone(m, b, r) {
+  if (b.done || !r || !(r.st === 90 || r.st === 100) || !(r.wi === 0 || r.wi === 1) || !b.top || !b.bot) return b;
+  const i = flSide(m, b, r.n?.[r.wi], r.pid?.[r.wi]); if (i < 0) return b;
+  const wt = LVWT[r.wt] || '', sc = j => r.s?.[j === i ? r.wi : 1 - r.wi], S = (s, j) => ({ ...s, winner: j === i, score: sc(j) });
+  return { ...b, done: true, winType: wt, result: r.rt && /^(F|TF|DEF|INJ)$/.test(wt) ? `${wt} ${r.rt}` : wt, top: S(b.top, 0), bot: S(b.bot, 1) };
+}
 function lvBlock(id, m, b, r) {
   const ln = x => nm(x || '').slice(-1)[0] || '';
   // Flo's top/bottom may not be the bracket's: put each wrestler on his own side by last name
@@ -2099,8 +2108,8 @@ function lvAvatar(r, b, live, run, ctlI, lose, girl, cname, I) {
 }
 setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-lck]').forEach(el => { try { el.textContent = lvClock(JSON.parse(el.dataset.lck)); } catch (e) {} }); }, 250);
 function boutPage(id, m, rest) {
-  const b = m.byId[rest[0]]; if (!b) return nowTab(id, m);
-  const pos = position(m)[b.id];
+  const b0 = m.byId[rest[0]]; if (!b0) return nowTab(id, m);
+  const pos = position(m)[b0.id], lv = lvNow(id, m, b0, pos), b = lvDone(m, b0, lv);
   const side = s => { if (!s) return { h: '<div class="nm">TBD</div>', today: '' }; const r = record(m, s.key);
     const today = wrestlerBouts(m, s.key).filter(x => x.done && x.id !== b.id).map(x => { const me = x.top?.key === s.key ? x.top : x.bot, o = opp(x, s.key); return `<div class="hr" style="display:block"><b style="font-size:12.5px;color:${me.winner ? 'var(--hi)' : 'var(--dim)'}">${me.winner ? 'W' : 'L'} ${E(resultText(x))}</b><small style="display:block;color:var(--mut);font-size:11px">${E(o?.name || '')} (${E(o?.code || '')}) · ${E(x.round || '')}</small></div>`; }).join('') || '<div class="mut">No other bouts today</div>';
     return { r, today, s }; };
@@ -2109,7 +2118,7 @@ function boutPage(id, m, rest) {
   const st = b.done ? `<span style="color:var(--hi)">${E(resultText(b))}</span>` : pos ? `<span style="color:var(--lblue)">${E(ML(pos.mat))} · ${liveTxt(pos.act) ? E(liveTxt(pos.act)) : lineLabel(m, pos.mat, pos.i).toLowerCase()}</span>` : 'waiting for a mat';
   const nm = (s, right) => s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}" style="color:${wColor(id, s.key) || 'var(--hi)'};font-weight:800;font-size:16px;${right ? 'text-align:right' : ''}">${E(s.name)}${followsW(id, s.key) ? ' ★' : ''}<small style="display:block;font-size:12px;color:var(--mut);font-weight:600">${E(s.code)}${s.seed ? ' · seed ' + s.seed : ''}${b.done ? ' · ' + E(s.score ?? '') : ''}</small></a>` : '<span class="nm">To be decided</span>';
   const [win, lose] = nextPath(m, b);
-  const lv = lvNow(id, m, b, pos), lvOn = !!lv && (lvLive(lv) || (lv.mv || []).length > 0);
+  const lvOn = !!lv && (lvLive(lv) || (lv.mv || []).length > 0);
   const plc = b.done && ((b.round || '').toLowerCase() === 'final' || b.place > 1); // a placement bout that's over: these are final places, not a next bout (Neil, 2026-12-22)
   const nxt = lvOn ? `<h3>${plc ? 'Final place' : 'Next'}</h3><div class="lvnx">${b.done ? [b.top, b.bot].map((s, i) => `<div class="${i ? 'r' : ''}"><small>${E(last(s?.name || '').toUpperCase())}${plc || (s?.winner ? win : lose) === 'Out of the bracket' ? '' : ' NEXT'}</small>${E(s?.winner ? win : lose)}</div>`).join('') : `<div><small>WINNER</small>${E(win)}</div><div class="r"><small>LOSER</small>${E(lose)}</div>`}</div>` : '';
   const body = lvOn ? `<div class="lvh">${E(b.round || '')} · ${E(b.wt)}${b.n != null && b.n !== '' ? ' · Bout #' + E(b.n) : ''}${lv.mat ? ' · ' + E(FLO.normMat(lv.mat)) : ''}</div>${lvBlock(id, m, b, lv)}${nxt}${lvLive(lv) && !b.done ? '' : `

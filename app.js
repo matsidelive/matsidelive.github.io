@@ -187,6 +187,7 @@ const matCol = (m, b, s) => (s && m.mcol?.[b.id]?.[s.key]) || '';
 const mcSpan = (m, b, s, txt) => { const c = matCol(m, b, s); return c ? `<span style="color:${MATC[c]}">${E(txt)}</span>` : E(txt); };
 let colorBusy = 0;
 async function fetchColors(m, list) { // finished bouts read before we saw them in the schedule: one bout detail each, a few at a time
+  if (FLO.SRC === 'mac') return; // through the Mac, boutDetail isn't available (it throws): this fired up to 12 rejected reads and a redraw per newly finished bout (audit 2026-12-22)
   const need = list.filter(b => !m.mcol?.[b.id] && !(m.mcTried || (m.mcTried = {}))[b.id]).slice(0, 8); if (!need.length || colorBusy) return;
   colorBusy = 1; need.forEach(b => m.mcTried[b.id] = 1);
   await FLO.pool(need, 4, async b => { const d = await FLO.boutDetail(m.id, b.id); noteColors(m, b, d?.topAthlete, d?.bottomAthlete); const mt = findMat(d); if (mt) (m.matSeen = m.matSeen || {})[b.id] = mt; });
@@ -2046,7 +2047,7 @@ function boutsTab(id, m) {
   const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;
   fetchColors(m, done.slice(0, Math.min(capD, 12))); // never the whole list: each batch of 8 redraws the screen, and Show all 604 meant ~75 redraws in a row, which froze the phone (Neil, 2026-12-15: "Clicking show all doesn't work") // finished bouts on screen without a color yet (replay too, so it looks like a real event; Neil, 2026-12-08: "formatting should match mats page")
   let body = fb;
-  if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a team or wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
+  if (mode === 'following' && !has) body += `<div class="card" style="margin-top:12px">Follow a wrestler to see just their bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
   else if (!m.bouts.length) body += `<div class="card" style="margin-top:12px"><b>Brackets aren’t posted yet.</b></div>`;
   else {
     if (!evOver(m)) body += `<div class="bsh"><b>Coming up</b><span>${cards.length} bout${cards.length === 1 ? '' : 's'} · soonest first</span></div>`
@@ -2078,7 +2079,7 @@ function nextTab(id, m) {
   items.sort((a, b) => rank(a.e) - rank(b.e) || (followsW(id, b.k) - followsW(id, a.k)) || a.b.num - b.b.num); // soonest projected time first
   const status = it => it.p ? `<span class="pill${slot(m, it.p.mat, it.p.i) === 0 ? ' live' : ''}">${lineLabel(m, it.p.mat, it.p.i)}</span>` : '<span class="pill grey">Waiting</span>';
   let body = '';
-  if (!keys.size) body = `<div class="card">Follow a team or wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
+  if (!keys.size) body = `<div class="card">Follow a wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
   else if (!items.length) body = `<div class="card">Nobody you follow has a bout waiting.${m.bouts.length ? '' : ' Brackets are not posted yet.'}</div>`;
   const star = items.filter(it => followsW(id, it.k));
   const feat = star[0] || items[0];

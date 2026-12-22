@@ -18,7 +18,7 @@ async function keepShell(res) {
     const css = await r.clone().text(); await c.put(u, r);
     for (const [, w] of css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)) if (!(await c.match(w))) await fetch(w).then(x => x.ok && c.put(w, x)).catch(() => {});
   }
-  for (const q of await c.keys()) if (/\?v=/.test(q.url) && !want.has(q.url)) await c.delete(q);
+  for (const q of await c.keys()) if ((/\?v=/.test(q.url) && !want.has(q.url)) || /[?&](fresh|vc)=/.test(q.url)) await c.delete(q); // older ?v= copies, and the self-update checks cached before 2026-12-22
 }
 const keepable = u => (u.origin === self.location.origin && !u.pathname.includes('/replay/')) || /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
 self.addEventListener('fetch', e => {
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
       .catch(() => fetch(r)).catch(() => caches.open(SHELL).then(c => c.match(HOME)).then(x => x || Response.error())));
     return;
   }
-  if (r.method !== 'GET') return;
+  if (r.method !== 'GET' || r.cache === 'no-store') return; // the app's own freshness checks (?fresh=, ?vc=) never go in the cache: each had a unique URL and msl-shell grew ~480 entries a day (audit 2026-12-22)
   const u = new URL(r.url); if (!keepable(u)) return;
   e.respondWith(fetch(r).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); e.waitUntil(caches.open(SHELL).then(c => c.put(r, cp)).catch(() => {})); } return res; })
     .catch(() => caches.open(SHELL).then(c => c.match(r, /\?v=/.test(u.search) ? {} : { ignoreSearch: true })).then(x => x || Response.error())));

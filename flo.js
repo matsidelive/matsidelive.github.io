@@ -39,13 +39,14 @@ const FLO = (() => {
   async function dGet(path) { if (!hasC) return null; try { const r = await (await caches.open(DC)).match(dkey(path)); if (!r) return null; return { val: await r.json(), at: +r.headers.get('x-at') || 0 }; } catch (e) { return null; } }
   function dDrop(keep) { if (!hasC) return; caches.open(DC).then(async c => { for (const q of await c.keys()) { const id = evOf(new URL(q.url).pathname); if (id && !keep.has(id)) c.delete(q); } }).catch(() => {}); } // events no longer in My Events
   const netFail = e => !/^\d{3} /.test(e && e.message || '');
+  const CACHED = new Set(); // paths whose last answer was the phone's saved copy (timeout or offline), not the version the Mac has now
   const fbJSON = async path => {
     let r;
     try { r = await fetch(`${FB}${path}.json${AQ()}`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); }
     // a slow read (timeout) on a busy gym's LTE uses the saved copy but isn't "offline"; only a failed connection is (Neil's 9:51 screenshot, Tiger 2026-12-21: OFFLINE on LTE)
-    catch (e) { const d = netFail(e) && await dGet(path); if (!d) throw e; if (e && e.name === 'TimeoutError' && navigator.onLine !== false) return d.val; OFF.on = true; OFF.last = path; const id = evOf(path); if (id) OFF.at[id] = Math.max(OFF.at[id] || 0, d.at); return d.val; }
+    catch (e) { const d = netFail(e) && await dGet(path); if (!d) throw e; CACHED.add(path); if (e && e.name === 'TimeoutError' && navigator.onLine !== false) return d.val; OFF.on = true; OFF.last = path; const id = evOf(path); if (id) OFF.at[id] = Math.max(OFF.at[id] || 0, d.at); return d.val; }
     if (!r.ok) throw new Error(r.status + ' MatSideLIVE server');
-    const j = await r.json(); if (OFF.on) back(); dPut(path, j); good(evOf(path)); return j;
+    const j = await r.json(); CACHED.delete(path); if (OFF.on) back(); dPut(path, j); good(evOf(path)); return j;
   };
   // when each event last got through (localStorage msl_good: {id: ms}), so the offline bar always has a time even when nothing is read offline
   let GOOD = (() => { try { return JSON.parse(localStorage.getItem('msl_good') || '{}'); } catch (e) { return {}; } })(), goodT = 0;
@@ -128,8 +129,8 @@ const FLO = (() => {
     if (!h) throw new Error('not on the MatSideLIVE server: ' + key);
     const c = cache[id + '/' + key];
     if (c && c.h === h) return c.val;
-    const val = RP(id) ? RPX.get(id, key) : JSON.parse(await fbJSON(`/ev/${id}/r/${key}`));
-    cache[id + '/' + key] = { h, val };
+    const p = `/ev/${id}/r/${key}`, val = RP(id) ? RPX.get(id, key) : JSON.parse(await fbJSON(p));
+    if (!CACHED.has(p)) cache[id + '/' + key] = { h, val }; // a saved copy served on a timeout or offline isn't version h: ask again next tick, or the stale copy stayed until the Mac next changed that key (audit 2026-12-22)
     return val;
   }
   const evData = async id => viaMac ? (await fbGet(id, 'event')).data : (await getJSON(API + id)).data;

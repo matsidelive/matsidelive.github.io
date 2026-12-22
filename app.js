@@ -1468,7 +1468,8 @@ function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths 
 }
 let EVCL = 0;
 // school code centered under TEAM and weight under WEIGHT in the Group by row, measured from the row itself (Neil, 2026-12-11: "get the school and the weight to line up properly under the filter header")
-function alignW() { fadeCut(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-k="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.style.setProperty('--dc', c('div') + 'px'); l.classList.add('al');
+function lvPin() { document.querySelectorAll('.lvtop').forEach(el => { const w = el.closest('.wp'), sc = w || SC(), hd = w && w.querySelector('.wph'); if (sc) el.style.setProperty('--lvt', ((hd ? hd.offsetHeight : 0) - (parseFloat(getComputedStyle(sc).paddingTop) || 0)) + 'px'); }); }
+function alignW() { fadeCut(); lvPin(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-k="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.style.setProperty('--dc', c('div') + 'px'); l.classList.add('al');
   // each name runs to 8 px before that row's own first value (Neil, 2026-12-13: "a lot of unused space between the name and the division text after you fade it")
   const R = [...l.querySelectorAll('.wrr')].filter(r => r.offsetParent).map(r => { const b = r.querySelector('b'), v = [...r.querySelectorAll('i.wd,i.wc,i.ww')].filter(e => e.textContent && e.offsetParent); return b && v.length ? [b, Math.min(...v.map(e => e.getBoundingClientRect().left)) - b.getBoundingClientRect().left - 8] : null; }).filter(Boolean);
   for (const [b, w] of R) b.style.maxWidth = Math.max(40, w) + 'px'; }
@@ -2039,6 +2040,7 @@ function lvBlock(id, m, b, r) {
   let h = `<div class="sbar${live ? ' live' : ''}">${side(b.top, 0)}<div class="lmid"><div class="ck${run ? '' : ' stop'}"${live ? ` data-lck='${E(JSON.stringify({ ck: r.ck, cs: r.cs, at: r.at }))}'` : ''}>${E(live ? lvClock(r) : r.ck || '')}</div><div class="pd">${pd}</div></div>${side(b.bot, 1)}</div>`;
   if (live && r.inj) { const who = [b.top, b.bot][I.indexOf(r.inj[0])]; h += `<div class="lvinj">${E({ injury: 'Injury time', blood: 'Blood time', recovery: 'Recovery time' }[r.inj[1]] || 'Injury time')} · ${E(last(who?.name || ''))} · ${E(r.inj[2] || '')}</div>`; }
   h += lvAvatar(r, b, live, run, ctlI, lose, isGirls(m, b), i => { const c = r.c?.[I[i]]; return MATC[c] ? c : matCol(m, b, [b.top, b.bot][i]); }, I);
+  h = `<div class="lvtop">${h}</div>`; // score, clock and avatar stay put while the moves scroll under them (Neil, 2026-12-22)
   if (b.done) { const w = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null; const HOW = { F: 'by fall', FALL: 'by fall', DEC: 'by decision', D: 'by decision', MD: 'by major decision', TF: 'by tech fall', SV: 'in sudden victory', TB: 'in tiebreaker', UTB: 'in tiebreaker', FOR: 'by forfeit', FF: 'by forfeit', 'M FOR': 'by medical forfeit', DQ: 'by disqualification', INJ: 'by injury default', DFF: 'by default', DEF: 'by default' };
     const wt = String(b.winType || '').toUpperCase().trim(), sc = (r.s || []).map(Number);
     let rt = resultText(b).replace(/^(tech fall|major|dec|fall|sv|tb|utb|forfeit|default|dq)\s*/i, ''); // "Tech fall 2:22" read "by tech fall · fall 2:22" (CVYWA #1028, 2026-12-13)
@@ -2072,7 +2074,7 @@ function lvBlock(id, m, b, r) {
       h += `<div class="lvmv">${L || '<div></div>'}<div class="t">${ck(mv[2])}</div>${R || '<div></div>'}</div>`;
     }
   }
-  return `<div class="lvb">${h}</div>`;
+  return `<div class="lvb${live ? ' on' : ''}">${h}</div>`;
 }
 // Avatar under the scoreboard (Neil, 2026-12-13: Mockups/Live bout/Live bout - avatar set and sample pages, "publish it"):
 // ready, neutral, who is on top (Flo's control), who won; drawn with green (or blue) on the left and red on the right, mirrored when red is on the left

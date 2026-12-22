@@ -1263,3 +1263,9 @@ html.tvui .tvex{opacity:1;pointer-events:auto}
 html.wide .mgrid .mxall{grid-column:1/-1;display:flex;justify-content:flex-end;margin:-2px 0 2px} /* Mats: Expand all / Collapse all (iPad, Mac, PC; 2026-12-19) */
 html.wide .mxab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--lblue);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 html.wide .mxab i{font-style:normal;font-size:12px;transition:transform .15s}html.wide .mxab.on i{transform:rotate(180deg)}
+
+/* live bout: score, clock and avatar fixed while the moves scroll (Neil, 2026-12-22); while live they stay for the whole page, after the bout until the moves end */
+.lvtop{position:sticky;top:var(--lvt,-6px);z-index:2;background:var(--bg);margin:-6px -14px 0;padding:6px 14px 6px}
+.lvb.on{display:contents}
+html.wide .wp .lvtop{background:var(--card)}html.wide .wp.C.tmp .lvtop{background:#0c1424}
+@media(max-height:520px){.lvtop{display:contents}.lvtop .sbar{position:sticky;top:var(--lvt,-6px);z-index:2}}

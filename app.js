@@ -125,7 +125,7 @@ function buildBouts(m) {
       const top = sideOf(m, r.top), bot = sideOf(m, r.bottom);
       const bye = (r.winType || '').toUpperCase() === 'BYE' || (r.state === 'completed' && (!top || !bot));
       all.push({ id: r.id, n: r.matchNumber, num: parseInt(r.matchNumber) || 0, bracketId: bid, div: br.div, wt: br.weight, x: r.x,
-        done: r.state === 'completed', live: !!r.isLive, bye, top, bot, winType: r.winType, result: r.resultLabel,
+        done: r.state === 'completed', live: !!r.isLive, bye, top, bot, winType: r.winType, result: r.resultLabel, fin: r.fin,
         winnerTo: r.winnerTo, loserTo: r.loserTo, winnerToTop: r.winnerToTop, loserToTop: r.loserToTop, place: r.place, placementLabel: r.placementLabel, round: normRound(r.roundName) || lab[r.id], mat: r.matName ? FLO.normMat(r.matName) : '' });
     }
   }
@@ -133,9 +133,10 @@ function buildBouts(m) {
   m.bouts = all; m.byId = Object.fromEntries(all.map(b => [b.id, b]));
   // Who fills an empty side: the bout whose winner (or loser) moves into it ("#402 winner")
   m.feed = {}; for (const b of all) { if (b.winnerTo) (m.feed[b.winnerTo] = m.feed[b.winnerTo] || []).push({ b, top: b.winnerToTop, how: 'winner' }); if (b.loserTo) (m.feed[b.loserTo] = m.feed[b.loserTo] || []).push({ b, top: b.loserToTop, how: 'loser' }); }
-  // When each bout was first seen finished, for "latest first" (bouts already done when the app opened sort by bout number)
+  // When each bout finished, for "latest first": the Mac's time (fin), else when this phone saw it finish; with neither, by bout number
   m.doneSeen = m.doneSeen || {}; for (const b of all) if (b.done && !b.bye && !(b.id in m.doneSeen)) m.doneSeen[b.id] = m.loaded ? Date.now() : 0;
 }
+const byDone = m => (x, y) => (y.fin || m.doneSeen?.[y.id] || 0) - (x.fin || m.doneSeen?.[x.id] || 0) || y.num - x.num; // most recently finished first (Neil, 2026-12-22)
 // Replay: rewind a finished event to a point in the day, so the live screens can be tested
 function applyReplay(m, all) {
   const real = all.filter(b => !b.bye && b.top && b.bot).sort((a, b) => a.num - b.num);
@@ -1550,7 +1551,7 @@ function eventTab(id, m) {
       body += `<div class="card evf evd evlv"><div class="evdl"><i><span class="lvd">●</span> Live</i><b class="evbd"><a href="#e/${id}/bouts">${done}<small> / ${total}</small></a></b><span>${DUALS.is(m) ? 'duals done' : 'bouts done'}</span><div class="evbar"><i style="width:${total ? Math.round(done * 100 / total) : 0}%"></i></div></div>
       <div class="evdr">${fl.map(([v, l, a]) => `<span>${l}</span><b><a class="evwt" ${a[0] === '#' ? `href="${a}"` : `data-act="${a}"`}>${E(v)}</a></b>`).join('')}</div></div>`; }
     body += followCard();
-    const latest = m.bouts.filter(b => b.done && !b.bye && mineBout(id, b)).sort((a, b) => b.num - a.num).slice(0, 5);
+    const latest = m.bouts.filter(b => b.done && !b.bye && mineBout(id, b)).sort(byDone(m)).slice(0, 5);
     if (latest.length) body += `<h3>Latest · who you follow</h3>` + latest.map(b => latestRow(id, m, b)).join('');
     const g = (m.scores[0] || {}).items || []; const mt = g.find(t => followsT(id, t.teamName)) || g[0];
     if (mt && !REPLAY && Number(mt.score) > 0) body += `<a class="mini" href="#e/${id}/scores"><span>Team race</span><b>${ord(mt.place)} · ${E(teamCode(m, mt.teamName))} ${E(mt.score)}</b><span class="lnk">Scores ›</span></a>`;
@@ -1825,7 +1826,7 @@ function boutsTab(id, m) {
   const cards = upc.map(b => ({ b, h: bcard(id, m, b, pos, mode) }));
   cards.sort((x, y) => x.b._rank - y.b._rank || x.b.num - y.b.num);
   const pendC = cards.filter(c => c.b._pend); for (const c of pendC) cards.splice(cards.indexOf(c), 1); // off the mat, result not on Flo yet: top of Done, not Coming up (Neil, 2026-12-11: "Why are completed bouts staying above upcoming?")
-  const done = all.filter(b => b.done && b.top && b.bot).sort((x, y) => (m.doneSeen[y.id] || 0) - (m.doneSeen[x.id] || 0) || y.num - x.num);
+  const done = all.filter(b => b.done && b.top && b.bot).sort(byDone(m));
   let wl = ''; if (mode === 'following') { let w = 0, l = 0; for (const b of done) for (const s of [b.top, b.bot]) if (mineSide(id, s)) s.winner ? w++ : l++; wl = `Followed ${w}–${l} · `; }
   const nf = fAny(u) && !(mode === 'following' && !u.fFol && !u.fWr?.length && !u.fTeam && !u.fDiv && !u.fWt && !u.fMat);
   const capU = u.bUpAll ? cards.length : 12, capD = u.bDoneAll ? done.length : 6;

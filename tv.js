@@ -53,7 +53,7 @@ const TV = (() => {
     let h = out.length ? `<div><h3>Following</h3>${out.slice(0, 4).join('')}</div>` : '';
     const g = (m.scores || [])[0], ft = f.teams.map(t => schoolName(t).toLowerCase());
     if (g?.items?.length) h += `<div><h3>Team scores</h3>${g.items.slice(0, out.length ? 6 : 12).map(t => `<div class="tvtr${ft.includes(schoolName(t.teamName).toLowerCase()) ? ' me' : ''}"><span>${E(t.place)}</span><b>${E(schoolName(t.teamName))}</b><em>${E(t.score)}</em></div>`).join('')}</div>`;
-    const lat = m.bouts.filter(b => b.done && !b.bye && b.top && b.bot).sort((a, b) => (m.doneSeen?.[b.id] || 0) - (m.doneSeen?.[a.id] || 0) || b.num - a.num).slice(0, 3);
+    const lat = m.bouts.filter(b => b.done && !b.bye && b.top && b.bot).sort(byDone(m)).slice(0, 3);
     if (lat.length) h += `<div><h3>Latest</h3>${lat.map(b => { const w = b.top.winner ? b.top : b.bot; return `<div class="tvlr"><b>${E(last(w.name))}</b> <em>${E(String(w.code || '').toUpperCase())}</em><i>won</i><strong>${E(resultText(b).replace(/^(won\s+)?/i, ''))}</strong></div>`; }).join('')}</div>`;
     return h;
   }

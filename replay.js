@@ -92,7 +92,7 @@ const RPX = (() => {
     const si = snapAt(now), onMat = {}; for (const [id, mat] of D.q[si][1]) if (mat) onMat[id] = mat.trim();
     for (const b of out.bouts) {
       const t = D.tl[b.id]?.[0];
-      if (doneAt(b.id) <= now) continue;
+      if (doneAt(b.id) <= now) { if (IX.done[b.id]) b.fin = IX.done[b.id]; continue; }
       const live = t != null && t <= now;
       b.state = 'no-info'; b.resultLabel = null; b.winType = null; b.clock = null; b.isLive = live; b.matName = onMat[b.id] || null;
       const L = live ? liveOf(b.id, now) : null, lv = D.lv[b.id];

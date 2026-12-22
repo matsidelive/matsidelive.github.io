@@ -1273,3 +1273,7 @@ html.wide .wp .lvtop{background:var(--card)}html.wide .wp.C.tmp .lvtop{backgroun
 /* unfollow star on wide My Events' Followed rows (Neil, 2026-12-22) */
 .whrow .wst{align-self:center;padding:8px 6px;font-size:19px;line-height:1;color:var(--lblue);cursor:pointer}
 .whrow .wst.ask{padding:6px 10px;font-size:12px;font-weight:800;border:1px solid var(--accent);border-radius:8px;color:var(--lblue)!important;background:rgba(59,130,246,.12)}
+
+/* lookup lists: the follow star at the right of every row (Neil, 2026-12-22) */
+.wltr{border-bottom:1px solid var(--line)}.wltr .hr{border-bottom:0}.wltr .wlts{margin-right:-8px}
+.wlts.ask{width:auto;height:auto;padding:6px 10px;margin-right:0!important;font-size:12px;font-weight:800;border:1px solid var(--accent);border-radius:8px;color:var(--lblue)!important;background:rgba(59,130,246,.12)}

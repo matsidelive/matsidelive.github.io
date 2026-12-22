@@ -233,7 +233,6 @@ const ML = mat => /^\d+$/.test(String(mat ?? '')) ? 'Mat ' + mat : String(mat ??
 const liveTxt = act => { const d = act?.detail || {}, t = d.topEventParticipant, u = d.bottomEventParticipant; if (act?.activityStatus !== 'live' || !t || !u) return ''; return t.lastName && u.lastName ? `live · ${t.lastName} ${t.score ?? 0}, ${u.lastName} ${u.score ?? 0}` : `live · ${t.score ?? 0}-${u.score ?? 0}`; }; // names missing from Flo's feed: score only (was "undefined 1") // live score with names, so it never depends on which side Flo lists first
 const lineLabel = (m, mat, i) => { if (queue(m)[mat]?.[i]?.activityStatus === 'held') return 'Not live'; const lv = queue(m)[mat]?.[0]?.activityStatus === 'live'; return !lv && i === 0 ? 'Up now' : i <= 2 ? POSL[i] : `${ord(i + 1)} in line`; }; // mat between bouts: Up now, On deck, In the hole, as the table's scoreboard (Neil, 2026-12-11) // place in line = bouts ahead + 1, like N AHEAD
 const slot = (m, mat, i) => i + (queue(m)[mat]?.[0]?.activityStatus === 'live' ? 0 : 1); // with nothing live on a mat, the first in line is on deck (Neil, 2026-12-08: "Can't have two on decks")
-const posLabel = i => POSL[i] || `${ord(i + 1)} in line`;
 
 // ---------------- Mat time projection (DRAFT, not published: Neil, 2026-12-08) ----------------
 // Same method as the Davie app (Southern Slam, Dec 5): each mat's own pace, measured start to start while the app is open
@@ -313,7 +312,7 @@ function etaFor(m, b, pos) {
     // the lower of its own place and its place among every waiting bout spread over the mats (replay of 5 events, 2026-12-11: ties or wins on each; Tri County MS 5.9 -> 4.8 min)
     const L = queue(m)[p.mat] || [], own = L.slice(0, n).reduce((a, x) => a + ffW(m, x), 0), lvL = L[0]?.activityStatus === 'live' ? ffW(m, L[0]) * pc.min : pc.min;
     const sh = sharedPlace(m, p.act.id), nn = sh == null ? own : Math.min(own, sh);
-    const mins = Math.max(0, nn * pc.min - Math.min(liveFor, Math.max(0, lvL - 1))); // the bout on the mat counts only for its time left (at least 1 min)
+    const mins = Math.max(0, nn * pc.min - Math.min(liveFor, Math.max(0, lvL - 1))) + 1; // the bout on the mat counts only for its time left (at least 1 min); +1 min: the one variant better on every recorded event (replay of 13 events, 2026-12-22: 5.60 -> 5.46 min, none worse)
     if (mins < 15) return { mat: p.mat, time: '<15 min', sub: `${n} AHEAD`, cls: 'soon', n, pc, mins }; // mins kept so soonest-first sorts by it (1 ahead before 2 ahead)
     // Rounded more the further out, so it never looks more exact than it is (Neil, 2026-12-08: "approximate time instead of a range
     // and keep the numbers rounded"): 15-30 min out to 5 min, 30-60 to 10, over an hour to 15
@@ -624,9 +623,8 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   dm: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', ta: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>', tb: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
 let HOMECNT = [];
-function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, share, tabs, id, active, body, dimTabs, logo, preInfo }) {
+function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, tabs, id, active, body, dimTabs, logo, preInfo }) {
   const bk = back ? `<a class="bk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
-  const sh = share ? `<button class="shr" data-act="share">Share</button>` : '';
   const tb = tabs ? `<nav class="tabs"${dimTabs ? ' style="pointer-events:none"' : ''}><div${dimTabs ? ' style="opacity:.35"' : ''}><a class="tab home" href="#home" aria-label="My Events"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></i>My Events</a>${((id && typeof DMEET !== 'undefined' && DMEET.tabs(M[id])) || TABS).map(([k, l]) => `<a class="tab${k === active ? ' on' : ''}" href="#e/${id}/${k}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k] || ''}</svg></i>${(id && typeof DUALS !== 'undefined' && M[id] && DUALS.tabLabel(M[id], k)) || l}</a>`).join('')}${typeof WIDE !== 'undefined' && WIDE.on && id ? WIDE.railExtra(id, active) : ''}</div></nav>` : '';
   const rp = REPLAY && id ? replayBar(model(id)) : '';
   // screens outside an event carry the My events logo, never the name as text (Neil, 2026-12-08: "Need to carry previous screen header logo")
@@ -670,9 +668,9 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, share, tabs,
     return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div>${HOMECNT.length ? `<div class="hcnt">${HOMECNT.map(([k, n, l]) => `<a class="${k}" data-act="hsec" data-v="${k}"><b>${n}</b><span>${l}</span></a>`).join('<i></i>')}</div>` : ''}</div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
   if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSideLIVE"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   // screens outside an event: the slim band of the event screens, title in place of the tournament name (Neil, 2026-12-15: "Header too big")
-  if (!logo && !id && ev === 'MatSideLIVE' && !sh) { const bkP = back && back[0] !== 'home' ? `<a class="hpbk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
+  if (!logo && !id && ev === 'MatSideLIVE') { const bkP = back && back[0] !== 'home' ? `<a class="hpbk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
     return `<header class="top evh bnd hpl"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(title)}</span></div>${meta ? `<div class="evs">${meta}</div>` : ''}</div>${bkP}</div></header><main class="body">${body}</main>${rp}${tb}`; }
-  return `<header class="top">${sh}${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
+  return `<header class="top">${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
   if (typeof DMEET !== 'undefined' && DMEET.is(m)) { if (DMEET.state(m) || HSTART[m.id]?.over) return 'final'; if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); return m.dmr ? 'live' : 'pre'; } // dual meets: Flo's results, no bouts
@@ -708,18 +706,6 @@ function evTick(m) {
 setInterval(() => document.querySelectorAll('.evt[data-id]').forEach(el => { const m = M[el.dataset.id]; if (m?.info) el.innerHTML = evTick(m); }), 1000);
 function replayBar(m) {
   return `<div class="replay"><div><b>Replay</b><input type="range" min="0" max="1000" value="${Math.round(REPLAY.cut * 1000)}" data-act="replay"><span>${m.replayCut ?? 0}/${m.replayTotal ?? 0}</span><button class="fc${REPLAY.auto ? ' on' : ''}" data-act="replayauto">${REPLAY.auto ? 'Pause' : 'Play'}</button></div></div>`;
-}
-function sideLine(id, s, showScore, lost) {
-  if (!s) return `<div class="w l"><span style="color:var(--dim)">To be decided</span><span></span></div>`;
-  const st = followsW(id, s.key) ? ' <span class="st">★</span>' : '';
-  return `<div class="w${lost ? ' l' : ''}"><span>${E(s.name)}${st}<span class="t">${E(s.code)}${s.seed ? ' · ' + s.seed : ''}</span></span><span class="sc">${showScore && s.score != null ? E(s.score) : ''}</span></div>`;
-}
-function boutCard(id, m, b, note = '') {
-  const w = b.done && (b.top?.winner ? b.top : b.bot?.winner ? b.bot : null);
-  const rows = sideLine(id, b.top, b.done, b.done && w && b.top !== w) + sideLine(id, b.bot, b.done, b.done && w && b.bot !== w);
-  const num = b.n != null && b.n !== '' ? `#${E(b.n)}` : ''; // no bout numbers at some events (Glynn County)
-  const res = [num, b.done ? E(resultText(b)) : note].filter(Boolean).join(' · ');
-  return `<a class="bt" href="#e/${id}/bout/${b.id}">${rows}<div class="res">${res}</div></a>`;
 }
 
 // ---------------- Screens ----------------
@@ -1000,10 +986,7 @@ function home() {
 
 
 // ---------------- Near me (distance to tournaments; location is also sent in the usage rows) ----------------
-const CENT = { AL:[32.8,-86.8],AK:[61.4,-152.3],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],DC:[38.9,-77],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.8,-156.3],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31.1,-92],ME:[45.4,-69.2],MD:[39,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.9],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.6],ON:[44.5,-79.5],QC:[46.5,-72],BC:[49.5,-123],AB:[52,-114] };
-function miles(a, b) { const R = 3958.8, r = x => x * Math.PI / 180; const dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
-const stOf = e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1];
-const NB = { status: 'off', loc: null, live: null, soon: null, busy: false, coords: {}, meta: {}, run: {} };
+const NB = { status: 'off', loc: null, run: {} }; // loc: Use my location (usage rows); run: the confirm screen's live check
 let wasAllowed = false; try { wasAllowed = localStorage.getItem('msl_loc') === 'on'; if (wasAllowed) NB.status = 'want'; } catch (e) {}
 let READY = false; // set once the start-up version check is done, so the iPhone's location prompt never comes just before a reload
 // One continuous location request per page (watchPosition): the iPhone asks once, then keeps sending updates.
@@ -1130,139 +1113,6 @@ function gateGo() {
   askLocation(true);
 }
 function redrawAdd() { const r = route(); if (r[0] === 'add' && !r[1] && !SR.res && !SR.busy && document.activeElement?.id !== 'q') { const y = scY(); draw(addScreen()); scTo(y); } }
-async function loadNear() {
-  if (NB.busy) return; NB.busy = true; NB.daysLoaded = DAYS(); NB.prog = { step: 0, done: 0, total: NB.daysLoaded * FLO.LEVELS.length, found: 0, last: '', shown: 0, events: 0 }; redrawAdd();
-  // While waiting on a slow Flo answer the bar eases forward, never past the end of the current step (Neil: "the updater froze at 24%")
-  const creep = setInterval(() => { const P = NB.prog, end = ((P.step + 0.98) / PSTEPS.length) * 100; if (P.shown < end) { P.shown = Math.min(end, P.shown + Math.max(0.08, (end - P.shown) * 0.05)); drawProg(); } }, 350);
-  const P = NB.prog, stage = (step, total) => { Object.assign(P, { step, done: 0, total, at: Date.now() }); drawProg(); };
-  const counted = fn => async (x, k) => { try { return await fn(x, k); } finally { P.done++; P.at = Date.now(); drawProg(); } };
-  try {
-    const now = Date.now(), ymd = t => new Date(t).toLocaleDateString('en-CA');
-    // Flo's schedule is kept on this phone a short while (today 10 min, later days 1 hour) so reopening this screen is quick
-    let DC = {}; try { DC = JSON.parse(localStorage.getItem('msl_days') || '{}'); } catch (e) {}
-    const tick = (a = 1, rows = 0) => { P.done += a; P.events += rows; P.at = Date.now(); drawProg(); };
-    const lists = await FLO.pool([...Array(NB.daysLoaded).keys()], 4, async k => {
-      const d = ymd(now + k * 864e5), c = DC[d];
-      if (c && now - c.t < (k ? 36e5 : 6e5)) { P.done += FLO.LEVELS.length; P.events += c.list.length; drawProg(); return c.list; }
-      const list = await FLO.day(d, tick); DC[d] = { t: now, list }; return list;
-    });
-    for (const d of Object.keys(DC)) if (d < ymd(now)) delete DC[d];
-    try { localStorage.setItem('msl_days', JSON.stringify(DC)); } catch (e) {}
-    const all = []; const seen = new Set();
-    for (const l of lists) for (const e of l || []) if (!seen.has(e.id) && e.place && !/^tbd$/i.test(e.place.trim()) && seen.add(e.id)) all.push(e);
-    let today = all.filter(e => new Date(e.start) <= now && new Date(e.end) >= now);
-    let later = all.filter(e => new Date(e.start) > now);
-    if (NB.loc) { // only nearby states (keeps the reads down: Flo lists hundreds of events on a Saturday)
-      const near = new Set(Object.entries(CENT).filter(([, c]) => miles(NB.loc, { lat: c[0], lon: c[1] }) < RADIUS() + 220).map(([k]) => k)); // states that reach within the chosen distance
-      near.add(Object.entries(CENT).sort((a, b) => miles(NB.loc, { lat: a[1][0], lon: a[1][1] }) - miles(NB.loc, { lat: b[1][0], lon: b[1][1] }))[0][0]);
-      later = later.filter(e => near.has(stOf(e))); today = today.filter(e => near.has(stOf(e)));
-    }
-    // Flo's event details (place, kind, schedule listing) don't change: kept on this phone for 12 hours so the list comes back fast
-    let MC = {}; try { MC = JSON.parse(localStorage.getItem('msl_meta2') || '{}'); } catch (e) {}
-    for (const [k, v] of Object.entries(MC)) { if (now - v.t > 432e5) delete MC[k]; else if (!(k in NB.meta)) NB.meta[k] = { ...v }; }
-    const need = [...today, ...later].filter(e => !(e.id in NB.meta)).slice(0, 800);
-    stage(1, need.length);
-    const got = await FLO.pool(need, 10, counted(e => FLO.meta(e.id)));
-    need.forEach((e, i) => { NB.meta[e.id] = got[i] || {}; if (got[i]) MC[e.id] = { ...got[i], t: now }; });
-    try { localStorage.setItem('msl_meta2', JSON.stringify(MC)); localStorage.removeItem('msl_meta'); } catch (e) {}
-    // Brackets: only read for events that could be tournaments (set up on Flo, not a template) within the chosen distance
-    const inRange = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return true; const d = miles(NB.loc, c); return d <= RADIUS(); };
-    today = today.filter(inRange); later = later.filter(inRange);
-    const cand = [...today, ...later].filter(e => { const m = NB.meta[e.id]; return m && !m.listed && !/template/i.test(e.title) && !('weights' in m); });
-    stage(2, cand.length);
-    const wg = await FLO.pool(cand, 10, counted(async e => { const w = await FLO.weightSetup(e.id); if (w.code >= 5) { P.found++; P.last = e.title; } return w; }));
-    cand.forEach((e, i) => { const w = wg[i] || { code: -1 }; Object.assign(NB.meta[e.id], { weights: w.code, wtotal: w.total, wdivs: w.divs }); });
-    // Only multi-mat tournaments with live data (Neil, 2026-12-07: "This app is to be used for multiple mat events ... not for typical duals matches").
-    // 5+ weight-class brackets on Flo confirm it (counted even while hidden before the event). Before any are set up: made by an organizer on Flo
-    // (not just listed from a school's season schedule), Flo has a bracket system for it, not a dual/tri by name, not a template.
-    // Left out: pool/round brackets (duals events, weights -2), no bracket system (stream-only, -1).
-    const tourney = e => { const m = NB.meta[e.id] || {}; return !m.listed && !/template/i.test(e.title) && (m.weights >= 5 || (m.weights === 0 && !m.dual)); };
-    today = today.filter(tourney); later = later.filter(tourney);
-    const run = today.filter(e => !(e.id in NB.run));
-    stage(3, run.length);
-    const rr = await FLO.pool(run, 6, counted(e => FLO.running(e.id)));
-    run.forEach((e, i) => { NB.run[e.id] = rr[i] || { live: false, teams: -1 }; });
-    const dist = e => { const c = NB.meta[e.id]?.coords; if (!NB.loc || !c) return null; const d = miles(NB.loc, c); return d < 3000 ? d : null; }; // Flo sometimes has a wrong address
-    for (const e of [...today, ...later]) { e.mi = dist(e); Object.assign(e, { weights: NB.meta[e.id]?.weights || 0, wtotal: NB.meta[e.id]?.wtotal || 0, wdivs: NB.meta[e.id]?.wdivs || 0, genders: NB.meta[e.id]?.genders || [], levels: NB.meta[e.id]?.levels || [] }); }
-    const byMi = (a, b) => (a.mi ?? 1e9) - (b.mi ?? 1e9);
-    NB.live = today.filter(e => NB.run[e.id]?.live).sort(byMi);
-    // Upcoming: today's events Flo isn't running yet, then the next 7 days, within the chosen distance
-    for (const e of today) { const n = NB.run[e.id]?.teams; e.note = n === 0 ? 'No wrestlers entered on Flo yet' : n === 1 ? 'Only one team entered on Flo so far' : ''; }
-    for (const e of later) e.note = e.weights >= 5 ? '' : 'Weights not set up on Flo yet';
-    NB.soon = [...today.filter(e => !NB.run[e.id]?.live), ...later].filter(e => e.mi != null ? e.mi <= RADIUS() : !NB.loc)
-      .sort((a, b) => new Date(a.start).setHours(0, 0, 0, 0) - new Date(b.start).setHours(0, 0, 0, 0) || byMi(a, b));
-    NB.err = '';
-  } catch (e) { NB.err = 'Could not reach FloWrestling for today’s events.'; NB.live = NB.live || []; NB.soon = NB.soon || []; }
-  clearInterval(creep); NB.busy = false;
-  if (NB.again) { NB.again = false; NB.live = null; NB.soon = null; return loadNear(); }
-  redrawAdd();
-}
-// Filters on the Add screen, remembered on this phone
-let NF = { w: '7', s: 'date', d: '100', g: '', l: '' }; try { NF = { ...NF, ...JSON.parse(localStorage.getItem('msl_filters') || '{}') }; } catch (e) {} delete NF.t;
-const FILTERS = { w: [['7', 'Next 7 days'], ['wk', 'This weekend'], ['14', 'Next 14 days'], ['1', 'Today']], s: [['date', 'Sort: date'], ['dist', 'Sort: distance'], ['name', 'Sort: name']], d: [['100', 'Within 100 mi'], ['250', 'Within 250 mi'], ['500', 'Within 500 mi'], ['50', 'Within 50 mi']], g: [['', 'Boys & girls'], ['male', 'Boys'], ['female', 'Girls']], l: [['', 'All levels'], ['hs', 'High school'], ['young', 'Middle & youth']] };
-// Distance limits the search itself (fewer events to check, so it's faster), not just the list (Neil, 2026-12-07: "How about limit it to a distance?")
-const RADIUS = () => Number(NF.d) || 100;
-// Time range (Neil, 2026-12-07: "Time range"): which days the lists cover, and how many days of Flo's schedule to read
-function WINDOW() {
-  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const day = (n) => new Date(t0.getTime() + n * 864e5);
-  const w = NF.w || '7', dow = t0.getDay();
-  if (w === '1') return [t0, day(1)];
-  if (w === 'wk') { const fri = dow === 5 || dow === 6 || dow === 0 ? (dow === 0 ? -2 : 5 - dow) : 5 - dow; return [day(Math.max(0, fri)), day((7 - dow) % 7 + 1)]; } // Friday to end of Sunday
-  return [t0, day(Number(w) || 7)];
-}
-const DAYS = () => Math.max(1, Math.round((WINDOW()[1] - new Date(new Date().setHours(0, 0, 0, 0))) / 864e5));
-const inWin = e => { const [a, b] = WINDOW(); return new Date(e.start) < b && new Date(e.end) >= a; };
-// Sort for the suggested lists (Neil, 2026-12-07: "Sort by name / date / distance"); search results keep Flo's order
-function sortBy(list) {
-  const t = e => new Date(e.start).getTime(), d = e => e.mi ?? 1e9, n = e => (e.title || '').toLowerCase().replace(/^(19|20)\d\d\s+/, ''); // "2026 Kingsley Classic" sorts under K
-  const f = NF.s === 'name' ? (a, b) => n(a).localeCompare(n(b)) || t(a) - t(b) : NF.s === 'dist' ? (a, b) => d(a) - d(b) || t(a) - t(b) : (a, b) => t(a) - t(b) || d(a) - d(b);
-  return [...list].sort(f);
-}
-function passes(e) {
-  if (NF.g && e.genders.length && !e.genders.includes(NF.g)) return false;
-  if (NF.l === 'hs' && e.levels.length && !e.levels.includes('high-school')) return false;
-  if (NF.l === 'young' && e.levels.length && !e.levels.some(v => v !== 'high-school' && !/college|adult|open|senior/i.test(v))) return false;
-  return true;
-}
-// Live progress while the Add screen reads Flo: what it's doing, how far along, and tournaments as they turn up
-const PSTEPS = [['Reading Flo’s schedule', 'lists', 'Schedule'], ['Checking events near you', 'events', 'Nearby'], ['Looking for weight classes', 'events', 'Weights'], ['Checking what’s live now', 'tournaments', 'Live now']];
-function progHTML() {
-  const P = NB.prog || { step: 0, done: 0, total: 1, found: 0 }, st = PSTEPS[P.step];
-  const real = ((P.step + 0.85 * (P.total ? Math.min(1, P.done / P.total) : 1)) / PSTEPS.length) * 100; // the last 15% of each step is for easing while Flo is slow
-  P.shown = Math.max(P.shown || 0, real); const pct = Math.min(99, Math.round(P.shown)), wait = P.at && Date.now() - P.at > 2000;
-  const sub = P.step === 0 ? `${(P.events || 0).toLocaleString()} events read` : P.total ? `${Math.min(Math.floor(P.done + 1e-9), P.total)} of ${P.total} ${st[1]}` : 'One moment…';
-  return `<div id="nbprog" class="prog" role="status" aria-live="polite"><div class="pt"><span class="pdot"></span>${E(st[0])}…<b class="pp">${pct}%</b></div>
-    <div class="pbar"><i style="width:${Math.min(99, P.shown).toFixed(2)}%"></i></div><div class="ps">${E(sub)}${wait ? ' · waiting on FloWrestling…' : ''}${P.found ? ` · <span style="color:#4ade80">${P.found} tournament${P.found === 1 ? '' : 's'} found</span>` : ''}</div>
-    ${P.last ? `<div class="pl">✓ ${E(P.last)}</div>` : ''}
-    <ol class="psteps">${PSTEPS.map((x, i) => `<li class="${i < P.step ? 'ok' : i === P.step ? 'on' : ''}">${i < P.step ? '✓ ' : ''}${E(x[2])}</li>`).join('')}</ol></div>`;
-}
-let progRaf = 0;
-function drawProg() { if (progRaf) return; progRaf = requestAnimationFrame(() => { progRaf = 0; const el = document.getElementById('nbprog'); if (el) el.outerHTML = progHTML(); }); }
-function nearSection() {
-  if (NB.live === null && !NB.busy) { setTimeout(() => { if (NB.status === 'want') askLocation(false); else loadNear(); }, 0); }
-  const mi = e => e.mi != null ? `<span class="mut" style="display:block;margin-top:3px">${e.mi < 1 ? 'here' : Math.round(e.mi) + ' mi'}</span>` : '';
-  const kind = e => [e.weights >= 5 ? (e.wdivs > 1 && e.wtotal > e.weights ? `${e.wdivs} divisions · ${e.wtotal} weights` : e.weights + ' weights') : 'Tournament', e.genders.length === 1 ? (e.genders[0] === 'female' ? 'Girls' : 'Boys') : e.genders.length > 1 ? 'Boys & girls' : ''].filter(Boolean).join(' · ');
-  const when = e => { const d = new Date(e.start), t = new Date(); return (d.toDateString() === t.toDateString() ? 'Today' : fmtDate(e.start)) + (e.tbd ? '' : ' ' + fmtTime(e.start)); }; // phone's own time zone (Flo's event zone is sometimes wrong)
-  const row = (e, live) => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${live ? '' : E(when(e)) + ' · '}${E(e.place)}</small><small>${E(kind(e))}</small>${!live && e.note ? `<small style="color:#fcd34d">${e.note}</small>` : ''}</span><span class="r">${live ? '<span class="pill live">● Live</span>' : ''}${mi(e)}</span></a>`;
-  let h = '';
-  if (NB.status !== 'on' && NB.status !== 'want') {
-    const msg = { asking: 'Waiting for your phone to share its location…' }[NB.status] || '';
-    h += `<div class="nb" style="margin-top:14px"><div class="k">📍 Tournaments near you</div><div class="mut" style="margin-top:6px">Your phone hasn’t found its location yet, so tournaments aren’t sorted by distance.</div>${msg ? `<div class="mut" style="margin-top:8px;color:#fcd34d">${E(msg)}</div>` : ''}<button class="btn" data-act="loc"${NB.status === 'asking' ? ' disabled' : ''}>Try again</button></div>`;
-  }
-  h += `<div class="fchips" style="margin-top:14px">${Object.entries(FILTERS).map(([k, opts]) => { const cur = opts.find(o => o[0] === NF[k]) || opts[0]; return `<button class="fc${NF[k] && NF[k] !== opts[0][0] ? ' on' : ''}" data-act="nf" data-v="${k}">${E(cur[1])} ▾</button>`; }).join('')}</div>`;
-  if (NB.busy && !NB.live) h += progHTML();
-  if (NB.err) h += `<div class="err">${E(NB.err)}</div>`;
-  if (NB.live) {
-    const L = sortBy(NB.live.filter(passes).filter(inWin));
-    // Shown only when a tournament is really running (Neil, 2026-12-07: "Don't say live now as that's not true")
-    if (L.length) h += `<h3>Live now${NB.loc ? ' · within ' + RADIUS() + ' mi' : ''}</h3>` + L.slice(0, 15).map(e => row(e, true)).join('');
-  }
-  if (NB.soon) {
-    const U = sortBy(NB.soon.filter(passes).filter(inWin));
-    h += `<h3>Upcoming${NB.loc ? ' · within ' + RADIUS() + ' mi' : ''}</h3>` + (U.length ? U.slice(0, 40).map(e => row(e, false)).join('') : `<div class="mut">No tournaments with brackets on Flo yet${NF.g || NF.l ? ' for these filters' : ' near you for this time range'}.</div>`);
-  }
-  return h;
-}
 
 // Duals and tri/quad meets by name (the fallback when the Mac's live-data check doesn't answer)
 const isDual = e => /\s@|@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\btriangular\b|\bquad|\bquint|\bpentagonal\b|\bhex\b/i.test(e.title)
@@ -1302,13 +1152,12 @@ let SHARED = null; // follows from a shared link, applied only if the person tap
 let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '', live: null };
 // Add an event is search only: a name search or a pasted Flo link. The automatic nearby list (Flo's whole schedule for up to
 // 14 days, then every event's place, weights and live state) was taken off (Neil, 2026-12-08: "just kind of distracting and
-// creates a load on the app"). loadNear()/nearSection() are kept but no longer called.
+// creates a load on the app"). loadNear()/nearSection() were removed 2026-12-22 (dead code pass).
 const QX = `<button type="button" class="qclr" data-act="qclr" aria-label="Clear"><svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="9" fill="#475569"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="#0b1020" stroke-width="2" stroke-linecap="round"/></svg></button>`; // our own clear button in every search box (Neil, 2026-12-15: the browser's ✕ differs by device)
 function addScreen() {
   const res = SR.res;
   let list = '';
   if (SR.busy) list = `<div class="load">${SR.mode ? E(SR.step || 'Finding events live now…') : 'Searching FloWrestling…'}</div>`;
-  else if (false) list = `<div class="err">${E(SR.err)}</div>`; // with the ZIP box open its own line shows it
   else if (res && (SR.mode === 'live' || SR.mode === 'local')) list = liveNowList(res);
   else if (res) {
     const now = Date.now(), wk = now + 7 * 864e5;
@@ -1320,7 +1169,7 @@ function addScreen() {
     const isPast = e => new Date(e.end) < now && new Date(e.start).toDateString() !== today, cur = res.filter(e => liveOk(e)); // finished events too, listed after the upcoming ones (Neil, 2026-12-18: "Always sort upcoming first")
     const hidden = res.length - cur.length;
     let r = cur.filter(e => SR.when === 'all' || (!isPast(e) && new Date(e.start) <= wk));
-    if (SR.st) r = r.filter(e => new Date(0) && e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
+    if (SR.st) r = r.filter(e => e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
     // Match score against each way the search was run (as typed, spelled out, the town of an address); a word counts when an event's
     // name or place has a word starting with it, so part of a word works ("combat chri"). Every word matched = a full match.
     const terms = (SR.plan?.terms || [SR.q.toLowerCase()]).map(t => ({ phrase: t.trim(), words: t.split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean) }));
@@ -1581,7 +1430,7 @@ async function eventRoute(id, page, rest, isSoft) {
   const DMP = typeof DMEET !== 'undefined' ? DMEET.page(id, m, page, rest) : null; if (DMP) return draw(DMP); // dual meets only (dmeet.js); null for every tournament
   const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
   const WP = typeof WIDE !== 'undefined' && WIDE.on ? WIDE.page(id, m, page, rest) : null; if (WP) return draw(WP); // iPad, Mac, PC with ?wide=1 only (wide.js); null on phones
-  const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, upnext: nextTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
+  const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
 }
 
@@ -1597,58 +1446,6 @@ function teamList(m) {
   let t = m.teams.map(x => ({ name: x.name, code: teamCode(m, x.name, x.abbreviation), n: x.participantCount }));
   if (!t.length) { const c = {}; for (const p of entrants(m)) c[p.team] = (c[p.team] || 0) + 1; t = Object.entries(c).map(([name, n]) => ({ name, code: teamCode(m, name), n })); }
   return t.filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
-}
-function teamsStep(id, m) {
-  const f = fol(id); const T = teamList(m);
-  // Big events (2026 Mortal Combat Championships: 126 teams) get a search box, one team per row so full names show, and picked teams listed first
-  const big = T.length > 16, u = m.ui, q = (u.tq || '').trim().toLowerCase();
-  const chip = t => `<button class="tm${f.teams.includes(t.name) ? ' picked' : ''}" data-act="pickteam" data-v="${E(t.name)}" data-k="${E((t.name + ' ' + t.code).toLowerCase())}"${q && !(t.name + ' ' + t.code).toLowerCase().includes(q) ? ' hidden' : ''}><b>${E(t.code)}</b><span>${t.name.toUpperCase() === t.code ? '' : E(t.name)}</span><s>${f.teams.includes(t.name) ? '✓' : ''}</s></button>`;
-  const picked = T.filter(t => f.teams.includes(t.name));
-  const body = `<button class="none${f.noTeam ? ' on' : ''}" data-act="noteam"><span class="ck2">${f.noTeam ? '✓' : ''}</span>No specific team to follow</button>
-    ${big && picked.length ? `<h3>Your team${picked.length > 1 ? 's' : ''}</h3><div class="teams one mine">${picked.map(chip).join('')}</div>` : ''}
-    <h3>${T.length} team${T.length === 1 ? '' : 's'} at this event${big ? ' · search or scroll' : ''}</h3>
-    ${big ? `<input id="tq" class="inp" style="margin-top:8px" placeholder="🔍 Search ${T.length} teams" value="${E(u.tq || '')}" autocomplete="off" data-act="tq">` : ''}
-    <div class="teams${big ? ' one' : ''}"${f.noTeam ? ' style="opacity:.45"' : ''}>${T.map(chip).join('')}</div><div id="tnone" class="mut" style="margin-top:8px"${q && !T.some(t => (t.name + ' ' + t.code).toLowerCase().includes(q)) ? '' : ' hidden'}>No team matches “${E(u.tq || '')}”.</div>
-    <div class="mut" style="margin-top:12px">${f.noTeam ? 'No team followed. Every team shows equally.' : f.teams.length ? `${f.teams.length} team${f.teams.length > 1 ? 's' : ''} selected` : 'Pick one or more, or no specific team'}</div>
-    <a class="btn" href="#e/${id}/wrestlers"${!f.noTeam && !f.teams.length ? ' style="opacity:.4;pointer-events:none"' : ''}>Next</a>`;
-  return shell({ ev: m.info.title, title: 'Which team(s) are you here for?', meta: 'Step 2 of 3 · pick one or more', back: ['home', 'My Events'], body, tabs: true, id, dimTabs: true });
-}
-// 4 · Which wrestler(s)
-function wrestlersStep(id, m) {
-  const f = fol(id), u = m.ui, all = entrants(m);
-  const divs = [...new Set(all.map(p => p.div).filter(Boolean))];
-  u.finderDiv = u.finderDiv && divs.includes(u.finderDiv) ? u.finderDiv : divs[0];
-  const modes = [...f.teams.map(t => ['team:' + t, `${teamCode(m, t)} · ${all.filter(p => p.team === t).length}`]), ['weight', 'By weight'], ...(f.teams.length ? [] : [['team', 'By team']]), ['name', 'By name']];
-  if (!u.finder || !modes.some(x => x[0] === u.finder || (u.finder.startsWith('team:') && x[0] === 'team'))) u.finder = modes[0][0];
-  const seg = `<div class="seg">${modes.map(([k, l]) => `<button class="${u.finder === k || (k === 'team' && u.finder.startsWith('team:') && !f.teams.length) ? 'on' : ''}" data-act="finder" data-v="${E(k)}">${E(l)}</button>`).join('')}</div>`;
-  const row = (p, showWt = true) => { const on = followsW(id, p.key); return `<button class="hr${on ? ' pick1' : ''}" data-act="pickw" data-v="${E(p.key)}">${showWt ? `<span class="num">${E(p.wt)}</span>` : ''}<span class="o">${E(p.name)} <small>${E(p.code)}${p.div && divs.length > 1 ? ' · ' + E(p.div) : ''}${p.seed ? ' · seed ' + p.seed : ''}</small></span><span class="star${on ? ' on' : ''}">${on ? '★' : '☆'}</span></button>`; };
-  const byWt = (a, b) => (parseFloat(a.wt) || 0) - (parseFloat(b.wt) || 0) || a.name.localeCompare(b.name);
-  let list = '';
-  const q = (u.q || '').trim().toLowerCase();
-  if (u.finder === 'name' || q) {
-    const hits = q ? all.filter(p => p.name.toLowerCase().includes(q)).sort(byWt) : [];
-    list = q ? `<h3>${hits.length} match${hits.length === 1 ? '' : 'es'} for “${E(u.q)}”</h3>${hits.slice(0, 80).map(p => row(p)).join('')}` : `<div class="mut" style="margin-top:10px">Type part of a first or last name.</div>`;
-  } else if (u.finder.startsWith('team:')) {
-    const t = u.finder.slice(5); list = all.filter(p => p.team === t).sort(byWt).map(p => row(p)).join('');
-    if (all.length) list += `<div class="mut" style="margin-top:10px">Someone else? Search a name, or use By weight.</div>`;
-  } else if (u.finder === 'weight') {
-    const ds = divs.length > 1 ? `<div class="seg">${divs.map(d => `<button class="${d === u.finderDiv ? 'on' : ''}" data-act="finderdiv" data-v="${E(d)}">${E(d)}</button>`).join('')}</div>` : '';
-    const inDiv = all.filter(p => !divs.length || !p.div || p.div === u.finderDiv);
-    if (u.finderWt) list = ds + `<button class="bk" data-act="finderwt" data-v="">‹ All weights</button><h3>${E(u.finderWt)} · ${inDiv.filter(p => p.wt === u.finderWt).length} wrestlers</h3>` + inDiv.filter(p => p.wt === u.finderWt).sort((a, b) => (a.seed || 99) - (b.seed || 99) || a.name.localeCompare(b.name)).map(p => row(p, false)).join('');
-    else { const c = {}; for (const p of inDiv) c[p.wt] = (c[p.wt] || 0) + 1; list = ds + `<div class="wgrid">${Object.keys(c).sort((a, b) => parseFloat(a) - parseFloat(b)).map(w => `<button class="wt" data-act="finderwt" data-v="${E(w)}"><b>${E(w)}</b><span>${c[w]}</span></button>`).join('')}</div><div class="mut" style="margin-top:10px">Tap a weight to see everyone in it.</div>`; }
-  } else if (u.finder === 'team') {
-    list = teamList(m).map(t => `<button class="hr" data-act="finder" data-v="team:${E(t.name)}"><span class="num" style="color:var(--mut)">${E(t.code)}</span><span class="o">${E(t.name)}</span><span class="r">${all.filter(p => p.team === t.name).length} ›</span></button>`).join('');
-  }
-  const sel = f.wrestlers.length ? `<div class="selrow">${f.wrestlers.map(w => `<button class="sel" data-act="pickw" data-v="${E(w.key)}">★ ${E(w.name)}${w.pending ? ' · not entered yet' : ''} ×</button>`).join('')}</div>` : '';
-  const pend = `<h3 style="margin-top:18px">${all.length ? 'Not listed?' : 'No wrestlers entered on Flo yet'}</h3>
-
-    <form data-act="pendw" style="display:flex;gap:8px"><input id="pw" class="inp" style="flex:1;min-width:0" placeholder="First and last name" autocomplete="off" autocapitalize="words"><button class="fc on" style="flex:none">Add</button></form><div id="pwerr" class="mut" style="margin-top:6px"></div>`;
-  const body = `<input id="wq" class="inp" placeholder="Search a name" value="${E(u.q || '')}" autocomplete="off" data-act="wq">${sel}${seg}<div id="wlist">${list}</div>
-    ${pend}
-    <button class="none${f.noWrestler ? ' on' : ''}" style="margin-top:14px" data-act="nowrestler"><span class="ck2">${f.noWrestler ? '✓' : ''}</span>No specific wrestler to follow</button>
-    <button class="btn" data-act="done"${!f.noWrestler && !f.wrestlers.length ? ' disabled' : ''}>Done${f.wrestlers.length ? ` · following ${f.wrestlers.length}` : ''}</button>`;
-  const meta = f.teams.length ? `Step 3 of 3 · your team${f.teams.length > 1 ? 's' : ''} first` : `Step 3 of 3 · ${all.length} wrestlers`;
-  return shell({ ev: m.info.title, title: 'Which wrestler(s) to follow?', meta, back: [`e/${id}/teams`, 'Teams'], body, tabs: true, id, dimTabs: true });
 }
 
 // Add a wrestler by name, before Flo lists entries (Neil, 2026-12-13: the old setup page's tag didn't fit; "your followed wrestlers should be listed below
@@ -1743,15 +1540,7 @@ function eventTab(id, m) {
     body += g[0] ? `<div class="card" style="text-align:center"><div class="mut">Team champion</div><div class="big" style="font-size:24px">${E(g[0].teamName)}</div><div class="mut">${E(g[0].score)} points</div></div>` : '';
     body += `<table>${g.slice(0, 5).map(t => `<tr class="${followsT(id, t.teamName) ? 'me' : ''}"><td class="n">${t.place}</td><td class="tn">${E(t.teamName)}</td><td class="p">${E(t.score)}</td></tr>`).join('')}</table>`;
     body += followCard();
-    // placers: at multi-division events each row carries its division, so two 57s read 57 · 8U G and 57 · 10U (Neil's Blue Collar screenshot, 2026-12-15: "This screen missing important distinctions between wrestlers"); a row opens the wrestler
-    const pmd = divsOf(m).length > 1;
     // a followed team's placers are not listed: following a team is team-level only (Neil, 2026-12-18: "all I am doing is following a team, not those wrestlers")
-    if (false) for (const t of f.teams) { const pl = placersOf(m, t); if (!pl.length) continue; body += `<h3>${E(t)} placers</h3>`;
-      const row = p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''}</span><span class="r">${E(p.wt)}</span></a>`;
-      if (!pmd) { body += pl.map(row).join(''); continue; }
-      // grouped by division, smallest first (Neil, 2026-12-15: "Group by divisions small to large")
-      const dv = divsOf(m), di = d => { const k = dv.indexOf(d); return k < 0 ? 99 : k; }, gs = [...new Set(pl.map(p => p.div))].sort((a, b) => di(a) - di(b));
-      for (const g of gs) body += `<div class="pdh">${E(g || 'Other')}</div>` + pl.filter(p => p.div === g).map(row).join(''); }
   } else if (live) {
     title = 'Event'; meta = `<span class="ldot"></span><b class="lvt">LIVE</b> · updated ${ago(m.schedAt || Date.now())} · every 20 s`;
     const mats = Object.keys(queue(m));
@@ -1799,7 +1588,7 @@ function eventTab(id, m) {
   body += `<div class="fset folw${wOpen ? ' on' : ''}"><div class="fsh fix"><b>Wrestlers</b><span>${fWres.length ? fN(fWres.length) : E(wSum)}</span></div>${wOpen ? `<div class="folb">${ents.length ? `<div class="wtop"><span class="sbx${m.ui.ewq ? ' has' : ''}"><input id="ewq" class="inp" placeholder="🔍 Search ${ents.length} wrestlers" value="${E(m.ui.ewq || '')}" autocomplete="off">${QX}</span>${wsortBar(m)}</div><div class="wrl${eq ? ' q' : ''}">${wrList(id, m, rows, eq)}</div>` : ''}${ents.length ? '' : `<a class="fbtn" href="#e/${id}/addw">Add a wrestler by name</a>`}</div>` : ''}</div>`;
   const floL = `<div class="mut" style="margin-top:14px;white-space:nowrap"><!-- one line (Neil, 2026-12-11: "Make this one line") --><a href="https://www.flowrestling.org/nextgen/events/${E(id)}/information" target="_blank" rel="noopener">Open on FloWrestling ›</a></div>`;
   body = document.documentElement.classList.contains('wide') ? `<div class="evL">${body.slice(0, leftEnd)}${floL}</div>${body.slice(leftEnd)}` : body + floL;
-  return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], share: true, tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
+  return shell({ ev: i.title, title, meta, back: ['home', 'My Events'], tabs: true, id, active: 'event', body: filterBar(id, m, 'event') + body });
 }
 function latestRow(id, m, b) {
   const me = [b.top, b.bot].find(s => s && followsW(id, s.key)) || [b.top, b.bot].find(s => mineSide(id, s)); const o = me === b.top ? b.bot : b.top;
@@ -1807,12 +1596,6 @@ function latestRow(id, m, b) {
 }
 function entrantOf(m, k) { return entrants(m).find(p => p.key === k); }
 function plc(m, br) { return REPLAY && m.bouts.some(b => b.bracketId === br && !b.done) ? [] : (m.br[br]?.data?.placements || []); }
-function placersOf(m, team) {
-  const out = [];
-  const dv = divsOf(m), di = d => { const i = dv.indexOf(d); return i < 0 ? 99 : i; };
-  for (const [bid, br] of Object.entries(m.br)) for (const p of plc(m, bid)) if (p.teamName === team) out.push({ ...p, wt: br.weight, div: br.div });
-  return out.sort((a, b) => parseFloat(a.wt) - parseFloat(b.wt) || di(a.div) - di(b.div));
-}
 function placeOf(m, k) {
   for (const bid of Object.keys(m.br)) for (const p of plc(m, bid)) if (key(p.name, p.teamName) === k) return `${p.label || ord(p.place)} place`;
   return '';
@@ -2056,51 +1839,6 @@ function boutsTab(id, m) {
   }
   const live = isLiveDay(m) && m.sched.length && !evOver(m);
   return shell({ ev: m.info.title, title: 'Bouts', meta: `${live ? '<span class="ldot"></span><b class="lvt">LIVE</b> · ' : ''}updated ${m.schedAt ? ago(m.schedAt) : ago(m.loadedAt || Date.now())}${live ? ` · ${Object.keys(queue(m)).length} mat${Object.keys(queue(m)).length === 1 ? '' : 's'}` : ''}`, tabs: true, id, active: 'bouts', body });
-}
-function boutsFilterSheet(id, m) {
-  const u = m.ui, dv = divsOf(m), wts = [...new Set(m.bouts.filter(b => !u.bDiv || b.div === u.bDiv).map(b => b.wt))].sort((a, b) => parseFloat(a) - parseFloat(b)), mats = Object.keys(queue(m));
-  const fc = (l, on, act, v) => `<button class="fc${on ? ' on' : ''}" data-act="${act}" data-v="${E(v)}">${E(l)}</button>`;
-  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Filter bouts</h2>
-    ${dv.length > 1 ? `<h3>Division</h3><div class="fchips">${dv.map(d => fc(d, u.bDiv === d, 'bdiv', d)).join('')}</div>` : ''}
-    <h3>Weight</h3><div class="fchips">${wts.map(w => fc(w, u.bWt === w, 'bwt', w)).join('')}</div>
-    ${mats.length ? `<h3>Mat</h3><div class="fchips">${mats.map(x => fc(x, u.bMat === x, 'bmat', x)).join('')}</div>` : ''}
-    <h3>Team</h3><div class="fchips">${teamList(m).map(t => ({ ...t, sn: schoolName(t.name) })).sort((a, b) => a.sn.localeCompare(b.sn)).map(t => fc(t.sn, u.bTeam === t.name, 'bteam', t.name)).join('')}</div>
-    <button class="btn" data-act="closesheet">Show bouts</button><button class="skip" data-act="bclear">Clear filters</button></div></div>`;
-}
-
-// 11b · Up next (kept, no longer a tab)
-function nextTab(id, m) {
-  const f = fol(id), pos = position(m);
-  const keys = new Set(f.wrestlers.map(w => w.key));
-  const items = [];
-  for (const k of keys) { const nx = wrestlerBouts(m, k).find(b => !b.done); if (nx) items.push({ k, b: nx, p: pos[nx.id] }); }
-  const rank = e => e.cls === 'live' ? -2 : e.time === 'Up next' ? -1 : e.mins != null ? e.mins : e.mat ? 0 : 1e6 + e.n;
-  items.forEach(it => { it.e = etaFor(m, it.b, pos); });
-  items.sort((a, b) => rank(a.e) - rank(b.e) || (followsW(id, b.k) - followsW(id, a.k)) || a.b.num - b.b.num); // soonest projected time first
-  const status = it => it.p ? `<span class="pill${slot(m, it.p.mat, it.p.i) === 0 ? ' live' : ''}">${lineLabel(m, it.p.mat, it.p.i)}</span>` : '<span class="pill grey">Waiting</span>';
-  let body = '';
-  if (!keys.size) body = `<div class="card">Follow a wrestler to see their next bouts here.<a class="fbtn" href="#e/${id}/event">Pick who to follow</a></div>`;
-  else if (!items.length) body = `<div class="card">Nobody you follow has a bout waiting.${m.bouts.length ? '' : ' Brackets are not posted yet.'}</div>`;
-  const star = items.filter(it => followsW(id, it.k));
-  const feat = star[0] || items[0];
-  if (feat) {
-    const b = feat.b, me = b.top?.key === feat.k ? b.top : b.bot, o = opp(b, feat.k), r1 = record(m, feat.k), r2 = o ? record(m, o.key) : null;
-    const [win, lose] = nextPath(m, b);
-    const todays = wrestlerBouts(m, feat.k).filter(x => x.done).map(x => { const s = x.top?.key === feat.k ? x.top : x.bot; const op = opp(x, feat.k); return `${s.winner ? 'W' : 'L'} ${resultText(x)} ${last(op?.name || '')}${op ? ' (' + op.code + ')' : ''}`; });
-    const met = o && m.bouts.some(x => x.done && x.id !== b.id && [x.top?.key, x.bot?.key].includes(feat.k) && [x.top?.key, x.bot?.key].includes(o.key));
-    const fe = etaFor(m, b, pos);
-    body += `<div class="nb"><div class="etarow"><div><span class="k">★ ${E(me.name)} · ${E(b.wt)}</span>
-      <div class="mut" style="margin-top:4px">${E(b.round || '')} · #${E(b.n)}</div></div>${etaBox(fe)}</div>
-      ${fe.pc ? `<div class="mut" style="margin-top:6px">${E(fe.mat)} is running a bout every ${Math.round(fe.pc.min * 10) / 10} min${fe.pc.measured ? '' : ' (rough until the mat has run a few bouts)'}</div>` : ''}
-      <div class="vs"><div class="nm">${E(short(me.name))}<small>${E(me.code)}${me.seed ? ' · seed ' + me.seed : ''} · ${r1.w}–${r1.l} today</small></div><div class="x">VS</div><div class="nm" style="text-align:right">${o ? E(short(o.name)) + `<small>${E(o.code)}${o.seed ? ' · seed ' + o.seed : ''} · ${r2.w}–${r2.l} today</small>` : 'TBD<small>waiting on another bout</small>'}</div></div>
-      <div class="chips">${o ? `<span class="chip">${met ? 'Met earlier today' : 'Not met today'}</span>` : ''}<a class="chip go" href="#e/${id}/bout/${b.id}">Matchup ›</a></div>
-      <div class="path"><b>Win</b><span>${E(win)}${/place|Champion/.test(win) ? '' : ', ' + E(b.wt)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div>
-      ${todays.length ? `<div class="path"><b>Today</b><span>${todays.map(E).join(' · ')}</span></div>` : ''}</div>`;
-  }
-  const rest = items.filter(it => it !== feat);
-  if (rest.length) body += `<h3>Still wrestling</h3>` + rest.map(it => { const o = opp(it.b, it.k), me = it.b.top?.key === it.k ? it.b.top : it.b.bot;
-    return `<a class="hr" href="#e/${id}/bout/${it.b.id}"><span class="o">${E(me.name)}${followsW(id, it.k) ? ' ★' : ''} <small>${E(it.b.wt)} · ${E(it.b.round || '')} #${E(it.b.n)}${it.p ? ' · ' + E(it.p.mat) : ''} vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'TBD'}</small></span>${etaBox(it.e)}</a>`; }).join('');
-  return shell({ ev: m.info.title, title: 'Up next', meta: `Followed: ${E(followLabel(id))}`, tabs: true, id, active: 'next', body });
 }
 
 // 12 · Brackets
@@ -2750,15 +2488,6 @@ function appShareSheet() { // the app itself: QR to scan at the mat, or send the
     <input class="inp" style="font-size:13px;text-align:center" readonly value="${APP_URL}" id="shareurl">
     <button class="btn" data-act="sendlink">Send link…</button><button class="btn sec" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;
 }
-function shareSheet(id) {
-  const f = fol(id);
-  const base = location.origin + location.pathname;
-  const url = `${base}?e=${id}${f.teams.length ? '&t=' + encodeURIComponent(f.teams.join('~')) : ''}${f.wrestlers.length ? '&w=' + encodeURIComponent(f.wrestlers.map(w => w.key).join('~')) : ''}`;
-  return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Share with family</h2>
-    <div class="mut">Opens this event on their phone, already following ${E(followLabel(id))}.</div>
-    <input class="inp" style="font-size:13px;margin-top:12px" readonly value="${E(url)}" id="shareurl">
-    <button class="btn" data-act="copy">Copy link</button><button class="skip" data-act="closesheet">Close</button></div></div>`;
-}
 
 // ---------------- Clicks ----------------
 let sheetOpen = null;
@@ -2784,7 +2513,7 @@ document.addEventListener('click', async e => {
   if (a.tagName !== 'A' && a.closest('a[href]')) e.preventDefault(); // a button inside a card link acts, it does not open the card
   const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1], m = id && model(id);
   if (act === 'closesheet') { if (e.target.closest('[data-stop]') && a.classList.contains('sheetbg')) return; closeSheet(); render(true); return; }
-  if (['search', 'paste', 'wq', 'tq', 'pendw'].includes(act)) return;
+  if (['search', 'pendw'].includes(act)) return;
   e.preventDefault();
   switch (act) {
     case 'alertgo': { const u = a.dataset.v || './'; ALERTS.read([a.dataset.id]); const h = (u.split('#')[1] || 'home'); location.hash = h; return; }
@@ -2794,7 +2523,6 @@ document.addEventListener('click', async e => {
     case 'sndp': SEND.pick.has(v) ? SEND.pick.delete(v) : SEND.pick.add(v); sendRedraw(); return;
     case 'sndgo': return sendGo();
     case 'inbx': INBOX.done(v); return render();
-    case 'alertall': ALERTS.read(null).then(() => go('home')); return; // done with them: straight back to My Events (Neil, 2026-12-09)
     case 'wltf': { const t = a.dataset.t, st = Store.get(), on = (st.ft || []).some(x => x.toLowerCase() === t.toLowerCase()); st.ft = on ? st.ft.filter(x => x.toLowerCase() !== t.toLowerCase()) : [...(st.ft || []), t]; Store.set(st); LOG(on ? 'unfollowed team' : 'followed team', { detail: t + ' (lookup)' }); const el = document.getElementById('wlres'); if (el && route()[1] !== 't') { el.innerHTML = wlList(); return; } return render(); }
     case 'sugadd': SUG.add(a.dataset.id); return render();
     case 'suglater': SUG.hide(a.dataset.id, false); return render();
@@ -2803,12 +2531,7 @@ document.addEventListener('click', async e => {
     case 'when': SR.when = v; return draw(addScreen());
     case 'loc': return askLocation(true);
     case 'gatego': return gateGo();
-    case 'nf': { const o = FILTERS[v], i = o.findIndex(x => x[0] === NF[v]); NF[v] = o[(i + 1) % o.length][0]; try { localStorage.setItem('msl_filters', JSON.stringify(NF)); } catch (err) {}
-      if (v === 'w' && DAYS() > (NB.daysLoaded || 0)) { if (NB.busy) NB.again = true; else { NB.live = null; NB.soon = null; loadNear(); } } // a longer range needs more of Flo's schedule
-      if (v === 'd') { if (NB.busy) NB.again = true; else { NB.live = null; NB.soon = null; loadNear(); } } // a new distance means a new search
-      return draw(addScreen()); }
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '', mode: '', t: 0, zipOn: false }; return draw(addScreen());
-    case 'livenow': LOG('searched', { detail: 'Live now' }); return doLiveNow();
     case 'zipgo': return zipGo();
     case 'qclr': { const b = a.closest('.sbx,form.qf'), q = b && b.querySelector('input'); if (q) { q.value = ''; b.classList.remove('has'); q.dispatchEvent(new Event('input', { bubbles: true })); q.focus(); } return; }
     case 'nearadd': { const e = (SR.res || []).find(x => x.id === a.dataset.id); if (!e) return; const [venue, city] = e.place.split(' · ').length > 1 ? e.place.split(' · ') : [e.place, ''];
@@ -2822,20 +2545,10 @@ document.addEventListener('click', async e => {
       const i = st.fw.findIndex(x => (p.pid && (x.pid === p.pid || (x.pids || []).includes(p.pid))) || x.key === fk);
       if (i >= 0) { st.fw.splice(i, 1); LOG('unfollowed wrestler', { detail: p.n }); } else { st.fw.push({ key: fk, name: p.n, team: p.t, ...(p.pid ? { pid: p.pid } : {}) }); LOG('followed wrestler', { detail: `${p.n} (lookup)` }); }
       Store.set(st); const y = scY(); draw(wlPage(v)); scTo(y); return; }
-    case 'localev': SR.zipOn = !SR.zipOn; SR.err = ''; draw(addScreen()); return; // no auto-focus: on iPhone it hid the "ZIP code" hint without opening the keyboard (Neil's screenshot, 2026-12-15)
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
     case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) { const pr = (SR.res || []).find(e => String(e.id) === String(eid)) || {}; mm.info = { id: eid, title: pr.title || 'Event ' + eid, start: pr.start, end: pr.end, venue: String(pr.place || '').split(', ')[0], city: String(pr.place || '').split(', ')[1] || '', state: '', tz: undefined }; } const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
-    case 'pickteam': toggleT(id, v); return render();
-    // Picking "No specific …" moves straight on to the next step (Neil, 2026-12-08: "Clicking no team to follow should progress the screen")
-    case 'noteam': { const f = fol(id); Store.saveEv(id, { noTeam: !f.noTeam }); return f.noTeam ? render() : go(`e/${id}/wrestlers`); }
-    case 'finder': m.ui.finder = v; m.ui.finderWt = null; m.ui.q = ''; return render();
-    case 'finderdiv': m.ui.finderDiv = v; m.ui.finderWt = null; return render();
-    case 'finderwt': m.ui.finderWt = v || null; return render();
-    case 'pickw': { const p = entrants(m).find(x => x.key === v) || fol(id).wrestlers.find(x => x.key === v); if (p) toggleW(id, p); return soft(); }
-    case 'nowrestler': { const f = fol(id); Store.saveEv(id, { noWrestler: !f.noWrestler }); if (f.noWrestler) return render(); Store.saveEv(id, { setupDone: true }); return go(`e/${id}/event`); }
-    case 'done': Store.saveEv(id, { setupDone: true }); return go(`e/${id}/event`);
     case 'followteam': toggleT(id, v); return soft();
     case 'unfask': m.ui.unfAsk = v; return soft();
     case 'unfno': m.ui.unfAsk = null; return soft();
@@ -2886,26 +2599,19 @@ document.addEventListener('click', async e => {
     case 'clearfilters': m.ui.fTeam = m.ui.fWt = m.ui.fMat = m.ui.fFol = m.ui.fWr = m.ui.fDiv = null; m.ui.nowMode = 'all'; closeSheet(); return render();
     case 'expand': if (typeof WIDE !== 'undefined' && WIDE.on && localStorage.getItem('msl_mexp') === '1') { const sh = m.ui.mshut || []; m.ui.mshut = sh.includes(v) ? sh.filter(x => x !== v) : [...sh, v]; return soft(); } m.ui.expand = m.ui.expand === v ? null : v; return soft();
     case 'mexpall': { const on = localStorage.getItem('msl_mexp') !== '1'; try { localStorage.setItem('msl_mexp', on ? '1' : '0'); } catch (e) {} m.ui.mshut = []; m.ui.expand = null; LOG(on ? 'expanded all mats' : 'collapsed all mats', { event: id }); return soft(); }
-    case 'bmode': m.ui.bMode = v; return soft();
-    case 'bfilter': return openSheet(boutsFilterSheet(id, m));
-    case 'bdiv': case 'bwt': case 'bmat': case 'bteam': { const k = { bdiv: 'bDiv', bwt: 'bWt', bmat: 'bMat', bteam: 'bTeam' }[act]; if (k === 'bDiv') m.ui.bWt = null; m.ui[k] = m.ui[k] === v ? null : v; closeSheet(); openSheet(boutsFilterSheet(id, m)); return soft(); }
-    case 'bunf': m.ui[v] = null; return soft();
     case 'wcolor': openSheet(colorSheet(id, v)); return;
     case 'setcolor': { const f = fol(id), k = a.dataset.k; Store.saveEv(id, { wrestlers: f.wrestlers.map(w => w.key === k ? { ...w, color: v } : w) }); LOG('wrestler color', { event: id, detail: `${k.split('|')[0]} ${v ? WCOLORS.find(x => x[1] === v)?.[0] : 'standard'}` }); openSheet(colorSheet(id, k)); return soft(); }
-    case 'bclear': m.ui.bDiv = m.ui.bWt = m.ui.bMat = m.ui.bTeam = null; closeSheet(); return soft();
     case 'bmore': m.ui[v] = !m.ui[v]; return soft();
     case 'div': m.ui.div = v; if (m.ui.fDiv && !m.ui.fDiv.includes(v)) m.ui.fDiv = [...m.ui.fDiv, v]; return render();
     case 'scoregroup': m.ui.scoreGroup = v; return render();
     case 'brview': m.ui.brView = v; return render();
     case 'brfs': return brFull(true);
-    case 'share': LOG('opened share'); return openSheet(shareSheet(id));
     case 'shareapp': LOG('opened app share'); return openSheet(appShareSheet());
     case 'menu': if (sheetOpen?.classList.contains('mdbg')) { closeSheet(); return; } closeSheet(); { const d = document.createElement('div'); d.innerHTML = menuSheet(); sheetOpen = d.firstElementChild; document.body.appendChild(sheetOpen);
       // placed from the ☰ button's real spot on this phone, so it never runs into the top of the screen (Neil, 2026-12-09), with the ☰ drawn above the dimming
       const r = a.getBoundingClientRect(), dr = sheetOpen.querySelector('.mdrop'); dr.style.top = Math.round(r.bottom + 8) + 'px'; dr.style.right = Math.round(innerWidth - r.right) + 'px';
       const k = a.cloneNode(true); k.className = 'hs hmenu mkey' + (a.classList.contains('bmn') ? ' mkb' : ''); { const sv = a.querySelector('svg')?.getBoundingClientRect(), ks = k.querySelector('svg'); if (sv && ks) { ks.style.width = sv.width + 'px'; ks.style.height = sv.height + 'px'; } if (a.closest('.hmb')) k.classList.add('mkh'); } k.dataset.act = 'closesheet'; k.querySelector('.mdot')?.remove(); Object.assign(k.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px' }); sheetOpen.appendChild(k); } return; // drops down under the ☰, no swipe sheet
     case 'mgo': closeSheet(); if (a.dataset.h === 'wl' && !route()[0].startsWith('wl')) WL.from = location.hash.slice(1) || 'home'; location.hash = a.dataset.h; return; // the lookup's back returns to where it was opened (an event, or My Events)
-    case 'mqa': closeSheet(); return ACC.quickAdd();
     case 'sendlink': { const d = { url: APP_URL }; // the link only, no text (Neil, 2026-12-09)
       if (navigator.share) { try { await navigator.share(d); LOG('sent app link'); } catch (err) {} return; }
       try { await navigator.clipboard.writeText(APP_URL); a.textContent = 'Link copied'; } catch (err) { document.getElementById('shareurl').select(); a.textContent = 'Press and hold to copy'; } return; }
@@ -2927,19 +2633,12 @@ document.addEventListener('submit', e => {
     if (!f.wrestlers.some(w => w.key === k)) { Store.saveEv(id, { wrestlers: [...f.wrestlers, { key: k, name, team: '', pending: true }], noWrestler: false }); LOG('followed wrestler', { event: id, detail: `${name} (not entered yet)` }); }
     resolvePending(id, model(id)); return render();
   }
-  if (act === 'paste') { const v = document.getElementById('pid').value; const id = FLO.parseId(v); if (id) go('add/' + id); else document.getElementById('perr').textContent = 'That does not look like a Flo event link or ID. The ID is the number in flowrestling.org/events/14926633/…'; }
 });
 document.addEventListener('input', e => {
   { const b = e.target.closest?.('.sbx,form.qf'); if (b) b.classList.toggle('has', !!e.target.value); }
   if (e.target.id === 'wlq') return wlTyped(e.target.value);
-  if (e.target.id === 'tq') { // filter the team list in place, so the keyboard stays open
-    const r = route(), m = model(r[1]), q = e.target.value.trim().toLowerCase(); m.ui.tq = e.target.value; let n = 0;
-    document.querySelectorAll('.teams:not(.mine) [data-act=pickteam]').forEach(b => { const on = !q || b.dataset.k.includes(q); b.hidden = !on; n += on; });
-    const t = document.getElementById('tnone'); if (t) { t.hidden = n > 0; t.textContent = `No team matches “${e.target.value}”.`; } return;
-  }
   if (e.target.id === 'ewq') { const r = route(), m = model(r[1]); m.ui.ewq = e.target.value; const q = e.target.value.trim().toLowerCase(); document.querySelector('.folw .wrl')?.classList.toggle('q', !!q); document.querySelectorAll('.folw .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); document.querySelectorAll('.folw .wgh').forEach(h => { h.hidden = ![...document.querySelectorAll('.folw .wrr')].some(b => !b.hidden && b.dataset.g === h.dataset.g); }); return; }
   if (e.target.id === 'mwq') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.wrl .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
-  if (e.target.id === 'wq') { const r = route(), m = model(r[1]); m.ui.q = e.target.value; const pos = e.target.selectionStart; draw(wrestlersStep(r[1], m)); const n = document.getElementById('wq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }
 });
 

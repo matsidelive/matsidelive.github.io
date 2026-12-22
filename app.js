@@ -277,7 +277,7 @@ function sharedPlace(m, id) { // place among every waiting bout on any mat, in F
 function noMatPlace(m) {
   if (m._nmS !== m.sched) { const q = queue(m); let w = 0; for (const k in q) for (const x of q[k]) if (x.activityStatus !== 'live' && x.activityStatus !== 'held') w++;
     const nm = m.sched.map(a => a.activity).filter(x => !x.area?.name && x.activityStatus !== 'live' && x.activityStatus !== 'completed').sort((a, b) => (a.order || 0) - (b.order || 0));
-    m._nmR = {}; nm.forEach((x, i) => { const b = boutForActivity(m, x); m._nmR[b ? b.id : x.id] = w + i; }); m._nmM = Math.max(1, Object.keys(q).length); m._nmS = m.sched;
+    m._nmR = {}; nm.forEach((x, i) => { const b = boutForActivity(m, x); m._nmR[b ? b.id : x.id] = w + i; }); m._nmM = Math.max(1, Object.keys(q).length || Object.keys(m.macPace?.starts || paceStore(m).starts || {}).length); m._nmS = m.sched; // no mat in Flo's queue yet (Tiger day 2, 2026-12-22, 8:30-9:15): the mats seen earlier in the event, not 1
     // bouts Flo hasn't scheduled yet (later rounds): after everything it has, then by bout number
     const pos = position(m), rest = m.bouts.filter(x => !x.done && !x.bye && !pos[x.id] && !(x.id in m._nmR)).sort((a, c) => (a.num || 1e9) - (c.num || 1e9));
     rest.forEach((x, i) => { m._nmR[x.id] = w + nm.length + i; }); }

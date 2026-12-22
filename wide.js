@@ -285,7 +285,7 @@ const WIDE = (() => {
     const meBtn = 'geolocation' in navigator ? `<button type="button" class="zloc whme${zp.me ? ' on' : ''}" data-act="whme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>${zp.me ? 'My location' : 'Use my location'}</button>` : '';
     const zipRow = `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" ${zp.z ? `value="${E(zp.z)}"` : 'placeholder="ZIP"'} autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button>${meBtn}</form>`;
     const fw = Store.get().fw || [];
-    const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><div><b><i class="dot" style="background:${w.color && WCOLORS.some(x => x[1] === w.color) ? w.color : '#64748b'}"></i>${E(w.name)}</b><s>${E(w.team || '')}</s></div></a>`).join('');
+    const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><div><b><i class="dot" style="background:${w.color && WCOLORS.some(x => x[1] === w.color) ? w.color : '#64748b'}"></i>${E(w.name)}</b><s>${E(w.team || '')}</s></div><span class="wst on" data-act="whunf" data-k="${E(w.key)}" role="button" aria-label="Unfollow ${E(w.name)}"${w.color && WCOLORS.some(x => x[1] === w.color) ? ` style="color:${w.color}"` : ''}>★</span></a>`).join('');
     const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs" class="sbx"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off">${QX}</form>${zipRow}${near}</div>
       <h3>Wrestler lookup</h3><div class="whbox"><form data-act="whwl" class="sbx"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name" autocomplete="off">${QX}</form>${fol ? `<div class="whfh">Followed</div>${fol}` : ''}</div>`;
     let mid = extra || '';
@@ -305,6 +305,12 @@ const WIDE = (() => {
   }, true);
   document.addEventListener('click', e => { if (W.on && e.target.closest?.('[data-act="whzipgo"]')) { e.preventDefault(); e.stopImmediatePropagation(); return whZipGo(); } }, true);
   document.addEventListener('click', e => { if (W.on && e.target.closest?.('[data-act="whme"]')) { e.preventDefault(); e.stopImmediatePropagation(); return whMe(); } }, true);
+  // ★ on a Followed row: asks first, a second tap unfollows, as in the Wrestler filter (Neil, 2026-12-22: "i should be able to unfollow wrestlers here")
+  document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whunf"]'); if (!W.on) return;
+    document.querySelectorAll('.whrow .wst.ask').forEach(x => { if (x !== a) { x.className = 'wst on'; x.textContent = '★'; } });
+    if (!a) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (!a.classList.contains('ask')) { a.className = 'wst on ask'; a.textContent = 'Unfollow?'; return; }
+    const st = Store.get(), w = (st.fw || []).find(x => x.key === a.dataset.k); if (w) { st.fw = st.fw.filter(x => x !== w); Store.set(st); LOG('unfollowed wrestler', { detail: `${w.name} (My Events)` }); } render(); }, true);
   document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(a.dataset.q), 0); }, true);
   W.home = home;
   W.page = page;

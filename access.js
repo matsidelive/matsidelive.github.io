@@ -118,7 +118,9 @@ const ACC = (() => {
   // ---------- One profile per person (Neil, 2026-12-14: "the entire profile settings, filters, et cetera, are all ready to move to new devices when approved") ----------
   // /prof/<person>: My Events and follows (localStorage msl), each event's filters (msl_f_<id>) and alert choices (types, skip; on/off stays per device).
   // Every approved device of a person reads and saves the same one. Person = /acc/<me>.of (a second device, set on Approve), else this device.
-  // Saved 1.5 s after a change; read at start and on every return to the app; the newest save wins. A device's first link adds what it had.
+  // Saved 1.5 s after a change; read at start, on every return to the app and, on a person with several devices, the moment another one saves.
+  // Each device sends only what changed on it since it last matched the profile (pfMerge), so an unfollow is never undone by a device with an
+  // older list (Neil, 2026-12-24: cleared on the Mac, back again after his iPhone opened). A device's first link adds what it had.
   const PF = { base: null, at: 0, t: null, busy: false, ready: false };
   const pfPath = () => `/prof/${S.acc?.of || T.uid}`;
   function pfSnap() { const f = {}; let m = '{"events":{}}';
@@ -131,11 +133,23 @@ const ACC = (() => {
       for (const [k, v] of Object.entries(f)) localStorage.setItem('msl_f_' + k, v);
       if (o.c) localStorage.setItem('msl_cc', o.c);
       const a = JSON.parse(o.a || '{}'), p = ls.get('msl_push') || {}; ls.set('msl_push', { ...p, types: a.types || p.types || {}, skip: a.skip || p.skip || {} }); } catch (e) {} }
-  function pfUnion(loc, rem, mine) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
-    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) { const i = R.fw.findIndex(x => x.key === w.key); if (i < 0) R.fw.push(w); else if (mine) R.fw[i] = w; } // mine: this device's unsaved follow or color wins
+  function pfUnion(loc, rem) { let L, R; try { L = JSON.parse(loc.msl); R = JSON.parse(rem.msl); } catch (e) { return rem; }
+    R.events = { ...(L.events || {}), ...(R.events || {}) }; R.fw = [...(R.fw || [])]; for (const w of L.fw || []) if (!R.fw.some(x => x.key === w.key)) R.fw.push(w);
     R.ft = [...(R.ft || [])]; for (const t of L.ft || []) if (!R.ft.includes(t)) R.ft.push(t); if (L.gf) R.gf = 1;
     let f = {}; try { f = { ...JSON.parse(loc.f || '{}'), ...JSON.parse(rem.f || '{}') }; } catch (e) {}
     return { msl: JSON.stringify(R), f: JSON.stringify(f), a: pfHasA(rem.a) ? rem.a : loc.a, c: rem.c || loc.c || '' }; }
+  // base: the profile as this device last matched it; loc: this device now; rem: the profile now. Changes made here since base go onto rem.
+  function pfMerge(base, loc, rem) {
+    const J = x => { try { return JSON.parse(x || '{}') || {}; } catch (e) { return {}; } }, eq = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const obj = (b, l, r) => { b = b || {}; l = l || {}; const o = { ...(r || {}) }; for (const k of new Set([...Object.keys(b), ...Object.keys(l)])) if (!eq(b[k], l[k])) { if (k in l) o[k] = l[k]; else delete o[k]; } return o; };
+    const lst = (b, l, r, id) => { b = b || []; l = l || []; let o = [...(r || [])]; const at = (a, x) => a.find(y => id(y) === id(x));
+      for (const x of b) if (!at(l, x)) o = o.filter(y => id(y) !== id(x));
+      for (const x of l) { const w = at(b, x); if (w && eq(w, x)) continue; const i = o.findIndex(y => id(y) === id(x)); if (i >= 0) o[i] = x; else if (!w) o.push(x); } // unfollowed elsewhere stays unfollowed, even if its color changed here
+      return o; };
+    const B = J(base.msl), L = J(loc.msl), R = J(rem.msl), { events: be, fw: bw, ft: bt, sugno: bs, ...b0 } = B, { events: le, fw: lw, ft: lt, sugno: lx, ...l0 } = L, { events: re, fw: rw, ft: rt, sugno: rs, ...r0 } = R;
+    const O = { ...obj(b0, l0, r0), events: obj(be, le, re), fw: lst(bw, lw, rw, w => w.key), ft: lst(bt, lt, rt, t => t) };
+    if (bs || lx || rs) O.sugno = obj(bs, lx, rs);
+    return { msl: JSON.stringify(O), f: JSON.stringify(obj(J(base.f), J(loc.f), J(rem.f))), a: loc.a !== base.a && pfHasA(loc.a) ? loc.a : rem.a, c: (loc.c || '') !== (base.c || '') ? loc.c || '' : rem.c || '' }; }
   async function pfPull() { // what changed on this device: {any, a (alert choices)}
     const none = { any: false, a: false };
     const r = await db('GET', pfPath()).catch(() => undefined); if (r === undefined) { PF.ready = true; return none; }
@@ -143,25 +157,39 @@ const ACC = (() => {
     if (!r || !r.msl) { PF.base = null; PF.ready = true; await pfPush(true); ls.set('msl_plink', pfPath()); return none; }
     if (PF.at && (r.at || 0) <= PF.at) { PF.ready = true; return none; }
     const base = PF.base || ls.get('msl_pbase'), dirty = linked && base && !pfSame(loc, base); // changes on this device not yet saved (a failed save, or left within 1.5 s): never dropped (Neil's iPad, 2026-12-19: a follow and its color vanished)
-    const want = linked && !dirty ? { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a, c: r.c || loc.c || '' } : pfUnion(loc, r, dirty);
-    PF.at = r.at || 0; PF.base = dirty ? null : want; if (!dirty) ls.set('msl_pbase', want); ls.set('msl_plink', pfPath()); PF.ready = true;
+    const rem = { msl: r.msl, f: r.f || '{}', a: pfHasA(r.a) ? r.a : loc.a, c: r.c || loc.c || '' };
+    const want = !linked ? pfUnion(loc, r) : dirty ? pfMerge(base, loc, rem) : rem;
+    PF.at = r.at || 0; PF.base = rem; ls.set('msl_pbase', rem); ls.set('msl_plink', pfPath()); PF.ready = true;
+    if (r.by && r.by !== T.uid) ls.set('msl_pmulti', 1);
     const ch = { any: !pfSame(want, loc), a: want.a !== loc.a };
-    if (ch.any) pfPut(want);
-    if ((dirty || !linked) && !pfSame(want, { msl: r.msl, f: r.f || '{}', a: r.a || '', c: r.c || '' })) { PF.base = null; pfPush(true); } // the first link's additions go up for the other devices
+    if (ch.any) { pfPut(want); try { NOTIFY.reload(); } catch (e) {} }
+    if (!pfSame(want, rem)) pfPush(true); // this device's own changes go up for the others
     return ch; }
   async function pfPush(now) {
     if (!PF.ready || S.acc?.s !== 'approved') return; clearTimeout(PF.t);
     if (!now) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
     const o = pfSnap(); if (PF.base && pfSame(o, PF.base)) return; if (PF.busy) { PF.t = setTimeout(() => pfPush(true), 1500); return; }
     PF.busy = true;
-    try { const b = { ...o, by: T.uid, at: { '.sv': 'timestamp' } }; if (!b.c) delete b.c; await db('PUT', pfPath(), b); PF.base = o; ls.set('msl_pbase', o); const at = await db('GET', pfPath() + '/at').catch(() => 0); if (at) PF.at = at; }
+    try { const now = await db('GET', pfPath() + '/at'); // another device saved since: take its changes in first, then save (pfPull does both)
+      if (now && now > PF.at) { PF.busy = false; const ch = await pfPull(); if (ch.any) pfShow(); return; }
+      const b = { ...o, by: T.uid, at: { '.sv': 'timestamp' } }; if (!b.c) delete b.c; const w = await db('PUT', pfPath(), b); PF.base = o; ls.set('msl_pbase', o); if (w && typeof w.at === 'number') PF.at = w.at; }
     catch (e) { if (Date.now() - (PF.errAt || 0) > 6e5 && typeof LOG === 'function') { PF.errAt = Date.now(); LOG('profile save failed', { detail: `${String(e && e.message || e).slice(0, 120)} · ${pfPath()} · ${[o.msl.length, o.f.length, o.a.length, (o.c || '').length].join('/')}` }); } } // why a save failed (2026-12-19)
     PF.busy = false; }
-  function pfQuiet() { try { const t = +sessionStorage.getItem('mslPfR') || 0; if (Date.now() - t < 60000) return; sessionStorage.setItem('mslPfR', String(Date.now())); sessionStorage.setItem('mslUpd', '0'); } catch (e) { return; } location.reload(); } // at most once a minute // the app's own update reload: no splash, no checklist pacing
+  function pfShow() { try { pfApply(); } catch (e) {} } // app.js: another device's changes on this screen, no reload
+  // a person with several devices: told the moment another one saves (only while the app is showing)
+  let pes = null, pesAt = 0;
+  function pfLive() { if (pes) { pes.close(); pes = null; }
+    if (!on || document.hidden || S.st !== 'ready' || !PF.ready || typeof EventSource === 'undefined' || !(S.acc?.of || ls.get('msl_pmulti'))) return;
+    const x = pes = new EventSource(`${FB}${pfPath()}/at.json${q()}`); pesAt = Date.now();
+    x.addEventListener('put', async ev => { pesAt = Date.now(); let at = 0; try { at = JSON.parse(ev.data).data || 0; } catch (e) {} if (at <= PF.at || PF.busy) return; const ch = await pfPull(); if (ch.any) pfShow(); });
+    x.addEventListener('keep-alive', () => { pesAt = Date.now(); });
+    x.addEventListener('auth_revoked', () => { x.close(); if (pes === x) pes = null; }); }
+  tokenFns.push(() => { if (pes) pfLive(); });
+  setInterval(() => { if (!document.hidden && S.st === 'ready' && (!pes || Date.now() - pesAt > 90000)) pfLive(); }, 10000);
   setInterval(() => { if (on && S.st === 'ready' && PF.ready && !(PF.base && pfSame(pfSnap(), PF.base))) pfPush(); }, 2000);
   document.addEventListener('visibilitychange', async () => { if (!on || S.st !== 'ready') return;
-    if (document.hidden) { if (PF.ready) pfPush(true); return; }
-    const ch = await pfPull(); if (ch.any) pfQuiet(); });
+    if (document.hidden) { if (pes) { pes.close(); pes = null; } if (PF.ready) pfPush(true); return; }
+    const ch = await pfPull(); if (ch.any) pfShow(); pfLive(); });
   function listen() { // the answer arrives by itself: Approve on Neil's phone opens this one within a second or two
     if (es) es.close();
     if (typeof EventSource === 'undefined') return;

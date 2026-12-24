@@ -76,6 +76,8 @@ const FKEYS = ['nowMode', 'fFol', 'fWr', 'fTeam', 'fDiv', 'fWt', 'fMat'];
 function fLoad(id) { try { const f = JSON.parse(localStorage.getItem('msl_f_' + id) || 'null'); if (f) for (const k of FKEYS) if (k in f) M[id].ui[k] = f[k]; } catch (e) {} return M[id]; }
 function fSave() { const r = route(); if (r[0] !== 'e' || !M[r[1]]) return; const u = M[r[1]].ui, f = {}; for (const k of FKEYS) if (u[k] != null && !(Array.isArray(u[k]) && !u[k].length)) f[k] = u[k];
   const j = JSON.stringify(f), k = 'msl_f_' + r[1]; try { if (j === '{}') localStorage.removeItem(k); else if (localStorage.getItem(k) !== j) localStorage.setItem(k, j); } catch (e) {} }
+// another of the person's devices changed the profile (access.js pfShow): follows, colors, events and filters show here without a reload
+function pfApply() { Store.ver++; for (const id in M) { const u = M[id].ui; for (const k of FKEYS) if (['nowMode', 'fTeam', 'fWt', 'fMat'].includes(k)) u[k] = null; else delete u[k]; fLoad(id); } NOTIFY.sync(); render(true); }
 const key = (name, team) => `${name}|${team}`;
 // School name without the school type: "China Grove Middle School" -> "China Grove" (Neil, 2026-12-07: "Show school name. Don't need to say middle school")
 function schoolName(team) { const t = String(team || '').trim(), s = t.replace(/\s+(middle|high|junior high|intermediate|elementary|charter|academy)?\s*(school|ms|hs)$/i, '').trim(); return s || t; }

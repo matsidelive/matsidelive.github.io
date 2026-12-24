@@ -119,5 +119,8 @@ const NOTIFY = (() => {
     if (!P.on || perm() !== 'granted' || !can() || !ACC.me()) return;
     try { const r = await reg(); const sub = await r.pushManager.getSubscription(); if (sub) { const j = sub.toJSON(); if (ls.get('msl_pushep', '') !== j.endpoint) { await save(j); ls.set('msl_pushep', j.endpoint); } } else { P.on = false; ls.set('msl_push', P); await save(); } } catch (e) {}
   }
-  return { screen, sync, refresh, onRender: f => { rerender = f; }, get on() { return P.on && perm() === 'granted'; } };
+  function reload() { // alert choices came from the person's other device
+    const n = ls.get('msl_push', null); if (!n) return; const was = JSON.stringify([P.types, P.skip]);
+    P = { ...P, types: { ...DEF, ...(n.types || {}) }, skip: n.skip || {} }; if (P.on && JSON.stringify([P.types, P.skip]) !== was) save().catch(() => {}); }
+  return { screen, sync, refresh, reload, onRender: f => { rerender = f; }, get on() { return P.on && perm() === 'granted'; } };
 })();

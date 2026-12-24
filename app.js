@@ -38,9 +38,18 @@ const Store = {
     const e = this.get().events[id]; return e && { ...e, teams: e.teams || [], wrestlers: e.wrestlers || [] }; }, // events added in one tap (2026-12-11) carry no team or wrestler lists
   // teams and wrestlers in a patch change the app-wide follows (gSave); the event keeps only a snapshot for My Events before its data loads
   saveEv(id, patch) { if (typeof RPX !== 'undefined' && RPX.is(id)) return; if (patch.teams || patch.wrestlers) { gSave(id, patch); patch = { ...patch }; delete patch.teams; delete patch.wrestlers; }
-    const s = this.get(); s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
+    const s = this.get(); if (!s.events[id] && !patch.title) return; // only Add saves an event: a star or color picked in a preview is an app-wide follow, nothing more (2026-12-24)
+    s.events[id] = { ...(s.events[id] || { teams: [], wrestlers: [], noTeam: false, added: Date.now() }), ...patch }; this.set(s); },
   remove(id) { const s = this.get(); delete s.events[id]; this.set(s); },
 };
+// Preview (Neil, 2026-12-24: "how do i preview an event without having to add it"): the whole event opens unsaved, with Add to My Events in the header; kept for this visit only
+const PV = { has(id) { try { return JSON.parse(sessionStorage.getItem('msl_pv') || '[]').includes(String(id)); } catch (e) { return false; } },
+  add(id) { try { sessionStorage.setItem('msl_pv', JSON.stringify([...new Set([...JSON.parse(sessionStorage.getItem('msl_pv') || '[]'), String(id)])])); } catch (e) {} },
+  on(id) { return !!id && this.has(id) && !Store.ev(id); },
+  bar(id) { return this.on(id) ? `<div class="pvb"><b>Preview</b><button data-act="pvadd" data-id="${E(id)}">Add to My Events</button></div>` : ''; } };
+const preEv = id => (SR.res || []).find(e => String(e.id) === String(id)) || SUG.list().find(e => e.id === String(id)); // name, date and place already on the phone: a search result or a suggestion
+const preInfoOf = id => { const p = preEv(id) || {}, l = String(p.place || '').split(/ · |, /); return { id, title: p.title || 'Event ' + id, start: p.start, end: p.end, venue: l[0] || '', city: l[1] || '', state: '', tz: undefined }; };
+const evBtns = id => Store.ev(id) ? `<a class="btn" href="#e/${E(id)}/event">Open this event</a>` : `<div class="pv2"><button class="btn sec" data-act="preview" data-id="${E(id)}">Preview</button><button class="btn" data-act="open" data-id="${E(id)}">Add to My Events</button></div>`;
 function prune() {} // ended events stay: 24 h in Just ended, then Previous Events (Neil, 2026-12-13); the × still removes one
 
 // ---------------- Formatting ----------------
@@ -664,7 +673,7 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, tabs, id, ac
     if (!hf?.use) fstrip = undefined;
     // funnel left of ☰ (Neil, 2026-12-11): white, blue while filters are set or the strip is open, dimmed where filters do nothing
     const flI = !hf?.use ? '' : `<button class="hflt${!hf || !hf.use ? ' na' : ''}${hf?.set ? ' act' : ''}" data-act="fopen" aria-label="Filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg></button>`;
-    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.use ? hf.row : ''}</header><main class="body">${body}</main>${rp}${tb}`;
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.use ? hf.row : ''}${PV.bar(id)}</header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
@@ -783,7 +792,7 @@ function domPatch(o, n) {
   domKids(o, n);
 }
 function domKids(o, n) { const oc = [...o.childNodes], nc = [...n.childNodes]; nc.forEach((c, i) => i < oc.length ? domPatch(oc[i], c) : o.appendChild(c)); for (let i = nc.length; i < oc.length; i++) oc[i].remove(); }
-function draw(html, after) { if (html === LASTHTML && DRAWN === location.hash && !BOOTING) { after && after(); return; } LASTHTML = html; // same screen: nothing to redraw (battery, 2026-12-13)
+function draw(html, after) { html = html.replace(/<input (?=[^>]*(?:type="search"|inputmode="numeric"))/g, '<input data-lpignore="true" data-1p-ignore data-bwignore '); /* password managers put their icon in the ZIP box and pushed the row apart (Neil's Mac, 2026-12-24) */ if (html === LASTHTML && DRAWN === location.hash && !BOOTING) { after && after(); return; } LASTHTML = html; // same screen: nothing to redraw (battery, 2026-12-13)
  if (BOOTLOG.draws.length < 6) BOOTLOG.draws.push([Math.round(performance.now()), BOOTING ? 'held' : 'drew', location.hash.slice(0, 40), String(html).slice(0, 40).replace(/<[^>]*>/g, '')]); if (BOOTING) return; const sx = [...$app.querySelectorAll('.fchips.one')].map(r => r.scrollLeft); const bx = Object.fromEntries([...$app.querySelectorAll('.brsc')].map(r => [r.dataset.k, [r.scrollLeft, r.scrollTop]])); { const ob = $app.querySelector(':scope>.body'), tp = document.createElement('template'); tp.innerHTML = html; const nb = [...tp.content.children].find(n => n.classList.contains('body')); // ':scope>' matches nothing in a template fragment (2026-12-18), so this never kept anything
     if (ob && nb && DRAWN === location.hash) { const y = ob.scrollTop;
       // the header and tab bar are patched in place, never rebuilt: rebuilt every second (the Updated count, a replay) the logo and title flashed (Neil, 2026-12-18)
@@ -1198,7 +1207,7 @@ function addScreen() {
       (r.length || pa.length ? '' : `<div class="mut" style="margin-top:8px">No tournament on Flo matches that.</div>`) + (pa.length ? `<h3${r.length ? ' style="margin-top:18px"' : ''}>Past events · ${pa.length}</h3>` + pa.map(row).join('') : '');
   }
   const body = `<div class="adtop"><form data-act="search" class="qf${SR.q ? ' has' : ''}"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off">${QX}<button type="button" class="qgo" data-act="qgo" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
-    ${(res || SR.busy) && SR.mode !== 'local' ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `${`<div class="zor"><span>OR</span></div><form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="postal-code" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button>${'geolocation' in navigator ? `<button class="zloc" type="button" data-act="zipme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="zlu">Use my</span><span class="zlm">My</span> location</button>` : ''}</form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}`}`}
+    ${(res || SR.busy) && SR.mode !== 'local' ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `${`<div class="zor"><span>OR</span></div><form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="off" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button>${'geolocation' in navigator ? `<button class="zloc" type="button" data-act="zipme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="zlu">Use my</span><span class="zlm">My</span> location</button>` : ''}</form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}`}`}
     ${SR.mode === 'local' && SR.head && !SR.busy ? `<div class="adsum">${E(SR.head)}</div>` : ''}</div>${list}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
   return shell({ title: 'Add an event', back: ['home', 'My Events'], body });
 }
@@ -1320,8 +1329,8 @@ async function zipPos(z) { // [lat, lon] of a ZIP from the Mac (Apple's geocoder
   return null;
 }
 function nearCard(e) { // ZIP / my location results look like Suggested cards (Neil, 2026-12-15: "the same way you have the suggested event cards with the dotted border")
-  const have = !!Store.get().events[e.id], mi = e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
-  return `<div class="card evc${have ? '' : ' sug'}"><a href="#${have ? 'e/' : 'add/'}${E(e.id)}"><div class="t">${E(e.title)}${ixStarted(e) && hasLive(e) ? ' <span class="pill live">● Live</span>' : ''}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${mi}</div><div class="mut">${E(e.place)}</div></a>${have ? `<div class="sgb one"><a class="btn sec" href="#e/${E(e.id)}">In My Events · Open</a></div>` : `<div class="sgb one"><button class="sg1" data-act="nearadd" data-id="${E(e.id)}">Add</button></div>`}</div>`;
+  const have = !!Store.get().events[e.id];
+  return `<div class="whsug${have ? ' have' : ''}">${WIDE.card(e, 'near')}${have ? `<div class="sgb one"><a class="btn sec" href="#e/${E(e.id)}/event">In My Events · Open</a></div>` : `<div class="sgb two"><button class="sg1" data-act="nearadd" data-id="${E(e.id)}">Add</button><button data-act="preview" data-id="${E(e.id)}">Preview</button></div>`}</div>`;
 }
 function liveNowList(res) {
   const states = [...new Set(res.map(e => (e.place.match(/,\s*([A-Z]{2})\s*$/) || [])[1]).filter(Boolean))].sort();
@@ -1337,7 +1346,7 @@ function liveNowList(res) {
   const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'your location' : 'ZIP ' + SR.zip} · next ${LOCAL_DAYS} days`;
   return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
     ${SR.mode === 'local' ? '' : `<h3>${head}</h3>`}${SR.mode === 'live' && r.length > 1 && !SR.pos && 'geolocation' in navigator ? `<button class="zloc" style="margin:0 0 6px" data-act="liveme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.lerr ? `<div class="mut" style="color:#fb923c;margin-bottom:6px">${E(SR.lerr)}</div>` : ''}` +
-    r.slice(0, 100).map(e => SR.mode === 'local' ? nearCard(e) : `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') +
+    `<div class="${SR.mode === 'local' ? 'nrg' : ''}">` + r.slice(0, 100).map(e => SR.mode === 'local' ? nearCard(e) : `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live">● Live</span>' : ''}</span></a>`).join('') + '</div>' +
     (r.length ? '' : `<div class="mut" style="margin-top:8px">${SR.mode === 'live' ? 'No tournament with live data right now.' : 'No tournaments found nearby.'}</div>`);
 }
 async function doLiveNow(local, here) {
@@ -1365,7 +1374,7 @@ async function doLiveNow(local, here) {
 async function confirmScreen(id) {
   // while Flo is read (a new event through the Mac can take 20-30 s): the event's card from the search result straight away, Open dimmed until
   // the reads are in (Open works as soon as the card has a name, Neil, 2026-12-11: "Draft the version you have"), a checklist that ticks each read with what came back, and the seconds so far (Neil, 2026-12-11: "Need to do something a little interactive here while it's thinking")
-  const pre = (SR.res || []).find(e => String(e.id) === String(id)), CF = { t0: Date.now() };
+  const pre = preEv(id), CF = { t0: Date.now() };
   const wait = () => { if (route()[0] !== 'add' || route()[1] !== id || CF.done) return clearInterval(CF.tk);
     const st = [['Event details', CF.ev && (CF.ev.venue || 'found')], ['Weights', CF.wts != null && (CF.wts ? `${CF.wts} weights` : 'none set up')], ['Teams', CF.tm != null && (CF.tm ? `${CF.tm} teams` : 'none posted')]];
     const at = st.findIndex(x => !x[1]);
@@ -1374,13 +1383,13 @@ async function confirmScreen(id) {
     const card = `<div class="card cfw"><div class="mut" style="color:#4ade80;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase">Is this your event?</div>
       ${t ? `<div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(t)}</div>` : '<i class="sk b" style="display:block;width:80%;height:18px;margin:8px 0"></i>'}
       ${when || where ? `<div class="mut">${E(when)}${when && where ? '<br>' : ''}${E(where)}</div>` : '<i class="sk c" style="display:block;width:60%;height:12px;margin:6px 0"></i>'}
-      ${t ? `<button class="btn" data-act="open" data-id="${E(id)}">Open this event</button>` : '<button class="btn" disabled style="opacity:.4">Open this event</button>'}</div>`;
+      ${t ? evBtns(id) : '<div class="pv2"><button class="btn sec" disabled style="opacity:.4">Preview</button><button class="btn" disabled style="opacity:.4">Add to My Events</button></div>'}</div>`;
     const secs = Math.floor((Date.now() - CF.t0) / 1000);
-    draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body: card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>` })); };
+    draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res ? ['add', 'Search results'] : ['home', 'My Events'], body: card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>` })); };
   wait(); CF.tk = setInterval(wait, 1000);
   let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
   try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id).then(x => { CF.ev = x; wait(); return x; }), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []).then(x => { CF.tm = x.length; wait(); return x; }), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id).then(x => { CF.wts = x.total || 0; wait(); return x; })]); }
-  catch (e) { CF.done = 1; clearInterval(CF.tk); if (route()[0] !== 'add') return; return draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
+  catch (e) { CF.done = 1; clearInterval(CF.tk); if (route()[0] !== 'add') return; return draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res ? ['add', 'Search'] : ['home', 'My Events'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
   CF.done = 1; clearInterval(CF.tk);
   if (route()[0] !== 'add' || route()[1] !== id) return; // Open may already have been tapped
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
@@ -1391,11 +1400,11 @@ async function confirmScreen(id) {
     <div style="font-size:18px;font-weight:800;margin:4px 0;color:var(--hi)">${E(info.title)}</div>
     <div class="mut">${E(fmtDate(info.start, info.tz, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(fmtTime(info.start, info.tz))}<br>${E(info.venue)}${info.line1 ? '<br>' + E(info.line1) + ', ' + E(info.city) + ', ' + E(info.state) : ''}</div>
     <div class="chips" style="margin-top:10px">${chips.map(c => `<span class="chip">${E(c)}</span>`).join('')}</div>
-    <button class="btn" data-act="open" data-id="${E(info.id)}">Open this event</button></div>
+    ${evBtns(info.id)}</div>
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
-  draw(shell({ title: 'Add an event', meta: 'Confirm', back: ['add', 'Search results'], body }));
+  draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res ? ['add', 'Search results'] : ['home', 'My Events'], body }));
 }
 
 // Loading an event (Neil, 2026-12-08: "This loading screen is poor"): the same tournament header as every event screen, from what the
@@ -1422,7 +1431,7 @@ function ldWide(m, sk) {
 // Event routes
 async function eventRoute(id, page, rest, isSoft) {
   if (typeof RPX !== 'undefined' && RPX.is(id) && !Store.ev(id)) { location.hash = '#home'; return; }
-  if (!Store.ev(id)) { history.replaceState(null, '', location.pathname + location.search + `#add/${id}`); return confirmScreen(id); } // nothing is saved until the person taps Open
+  if (!Store.ev(id) && !PV.has(id)) { history.replaceState(null, '', location.pathname + location.search + `#add/${id}`); return confirmScreen(id); } // nothing is saved until the person taps Open
   const m = model(id);
   if (m.err && !m.loading && !m.info) return draw(shell({ title: 'Event', back: ['home', 'My Events'], body: `<div class="err">${E(m.err)}</div><button class="btn" data-act="retry" data-id="${id}">Try again</button>` }));
   if (!m.loaded) {
@@ -1431,7 +1440,7 @@ async function eventRoute(id, page, rest, isSoft) {
     return;
   }
   FROMALERT = false; startPolling(id);
-  if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (!f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
+  if (page === 'auto') { const f = Store.ev(id); page = 'event'; if (f && !f.setupDone) Store.saveEv(id, { setupDone: true }); /* events open on Event (Neil, 2026-12-09: "the default page to land on going into an event should be Event not Bouts") */ history.replaceState(null, '', `#e/${id}/${page}`); }
   resolvePending(id, m);
   if ((page === 'w' || page === 'pf') && /\|$/.test(rest[0] || '') && DUALS.is(m) && !entrantOf(m, rest[0])) { history.replaceState(null, '', `#e/${id}/t/${encodeURIComponent(rest[0].slice(0, -1))}`); page = 't'; rest = [rest[0].slice(0, -1)]; } // a dual bracket's sides are teams: a name there opens the team (2026-12-14: Iowa State opened an empty wrestler page)
   if (page === 'tv' && typeof TV !== 'undefined') return draw(TV.page(id, m)); // TV Cast: one 16:9 picture for any device (tv.js; Neil, 2026-12-18)
@@ -2612,7 +2621,9 @@ document.addEventListener('click', async e => {
     case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
-    case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) { const pr = (SR.res || []).find(e => String(e.id) === String(eid)) || {}; mm.info = { id: eid, title: pr.title || 'Event ' + eid, start: pr.start, end: pr.end, venue: String(pr.place || '').split(', ')[0], city: String(pr.place || '').split(', ')[1] || '', state: '', tz: undefined }; } const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
+    case 'preview': { const eid = a.dataset.id, mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); PV.add(eid); LOG('previewed event', { event: eid, title: mm.info.title }); return go(`e/${eid}/event`); }
+    case 'pvadd': { const eid = a.dataset.id, i = model(eid).info || preInfoOf(eid); Store.saveEv(eid, { title: i.title, start: i.start, end: i.end, days: i.days, venue: i.venue, city: i.city, state: i.state, tz: i.tz, setupDone: true }); LOG('added event', { event: eid, title: i.title, detail: 'from preview' }); document.querySelector('.pvb')?.remove(); LASTHTML = ''; return soft(); }
     case 'followteam': toggleT(id, v); return soft();
     case 'unfask': m.ui.unfAsk = v; return soft();
     case 'unfno': m.ui.unfAsk = null; return soft();

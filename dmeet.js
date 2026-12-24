@@ -47,21 +47,32 @@ const DMEET = (() => {
   }
   function side(p, cls) {
     if (!p) return `<div class="p ${cls}"><span class="n lo">No one</span></div>`;
-    return `<div class="p ${cls}"><span class="n">${E(p[1])}</span><div class="k">${kLine(p)}${p[5] ? ` · <em>or ${E(short(p[5][1]))}</em>` : ''}</div></div>`;
+    return `<div class="p ${cls}"><span class="n">${E(p[1])}</span><div class="k">${kLine(p)}</div></div>`;
+  }
+  // +N under the weight, as in the Davie app (Neil, 2026-12-24): everyone else at it, both teams; opens under the row and stays open through refreshes
+  const OPEN = new Set();
+  const rest = p => p ? p[7] || (p[5] ? [p[5]] : []) : [];
+  function more(ev, k) { ev.preventDefault(); ev.stopPropagation(); OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); render(); }
+  function row(m, x) {
+    const A = rest(x.a), B = rest(x.b), n = A.length + B.length, k = m.id + '-' + x.wt, on = n && OPEN.has(k);
+    const col = L => `<div>${L.map(p => `<div class="p">${wlA(p[0], p[1])}<div class="k">${[kLine(p), E(p[4] || '')].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`;
+    const w = n ? `<div class="w mo" role="button" aria-expanded="${!!on}" aria-label="${n} more at ${x.wt}" onclick="DMEET.more(event,'${E(k)}')">${x.wt}<small>+${n}<i class="${on ? 'up' : ''}"></i></small></div>` : `<div class="w">${x.wt}</div>`;
+    return `<a class="lr" href="#e/${m.id}/dmw/${x.wt}">${w}${side(x.a, 'a')}${mid(x)}${side(x.b, 'b')}</a>${on ? `<div class="lx"><span></span>${col(A)}<span></span>${col(B)}</div>` : ''}`;
   }
   function mid(x) {
     if (!x.h.length || !x.a || !x.b) return '<div class="x">VS</div>';
     const aw = x.h.filter(h => h[2] === 0).length, bw = x.h.length - aw;
+    if (aw === bw) return `<div class="x">MET<b>${aw}-${bw}</b></div>`;
     return `<div class="x">MET<b>${E(last(aw >= bw ? x.a[1] : x.b[1]).toUpperCase())}</b>${Math.max(aw, bw)}-${Math.min(aw, bw)}</div>`;
   }
-  const lineup = (m, rows) => `<div class="lu">${rows.map(x => `<a class="lr" href="#e/${m.id}/dmw/${x.wt}"><div class="w">${x.wt}</div>${side(x.a, 'a')}${mid(x)}${side(x.b, 'b')}</a>`).join('')}</div>`;
+  const lineup = (m, rows) => `<div class="lu">${rows.map(x => row(m, x)).join('')}</div>`;
 
   function dualPage(id, m) {
     const P = m.dmp, R = m.dmr;
     let h = scoreCard(m);
     if (!R) {
       h += metCards(m);
-      h += P.w.length ? `<div class="dh2"><span>Projected lineup${P.g === 'g' ? ' · girls' : ''}</span><span>last 3 weeks</span></div>${lineup(m, P.w)}` : '<div class="dmmut">No results this season for either team yet.</div>';
+      h += P.w.length ? `<div class="dh2"><span>Projected lineup${P.g === 'g' ? ' · girls' : ''}</span></div>${lineup(m, P.w)}` : '<div class="dmmut">No results this season for either team yet.</div>';
       return head(id, m, 'Dual', 'dm', h);
     }
     const key = (i, n) => { const ro = P.t[i].ro, x = ro.find(r => r[2] === n) || ro.find(r => last(r[2]) === last(n) && r[2][0] === String(n)[0]); return x ? x[1] : null; };
@@ -89,7 +100,7 @@ const DMEET = (() => {
     let h = `<div class="dh2"><span>${E(wt)} · projected</span><span></span></div><div class="mu">${card(x.a, 0)}${card(x.b, 1)}</div>`;
     if (x.h.length) {
       const aw = x.h.filter(r => r[2] === 0).length, bw = x.h.length - aw;
-      h += `<div class="dh2"><span>Head to head</span><span>${E(last(aw >= bw ? x.a[1] : x.b[1]))} ${Math.max(aw, bw)}-${Math.min(aw, bw)}</span></div><div class="hh">${x.h.map(r => `<div><small>${E(md(r[0], yr))}</small><span>${E(r[1])}</span><span class="wl">${E(last(r[2] === 0 ? x.a[1] : x.b[1]))} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
+      h += `<div class="dh2"><span>Head to head</span><span>${aw === bw ? 'Tied' : E(last(aw > bw ? x.a[1] : x.b[1]))} ${Math.max(aw, bw)}-${Math.min(aw, bw)}</span></div><div class="hh">${x.h.map(r => `<div><small>${E(md(r[0], yr))}</small><span>${E(r[1])}</span><span class="wl">${E(last(r[2] === 0 ? x.a[1] : x.b[1]))} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
     }
     for (const p of [x.a, x.b]) if (p && p[6] && p[6].length)
       h += `<div class="lsub">${E(last(p[1]))} · last ${p[6].length}</div><div class="hh">${p[6].map(r => `<div><small>${E(md(r[0], yr))}</small><span><b>${E(r[5] || 'Forfeit')}</b>${r[6] ? ` · ${E(r[6])}` : ''}</span><span class="wl${r[2] === 'L' ? ' l' : ''}">${E(r[2])} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
@@ -112,5 +123,5 @@ const DMEET = (() => {
     if (pg !== 'dm') history.replaceState(null, '', `#e/${id}/dm`);
     return dualPage(id, m);
   }
-  return { is, load, tabs, state, page };
+  return { more, is, load, tabs, state, page };
 })();

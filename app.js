@@ -949,7 +949,7 @@ const SUG = { e: {}, at: 0, busy: false, added: '',
   list() { const st = Store.get(), no = st.sugno || {}, lt = this.later(), now = Date.now();
     return Object.entries(this.e).filter(([id, v]) => Array.isArray(v) && v[0] && !st.events[id] && !no[id] && !lt[id] && this.on(v[5] === 'd' ? 'd' : 't') && new Date(v[3] || v[2]).getTime() + 3 * 36e5 > now)
       .map(([id, v]) => ({ id, title: v[0], place: v[1] || '', start: v[2], end: v[3], why: v[4] || '', dual: v[5] === 'd', nt: v[6] || 0 })).sort((a, b) => new Date(a.start) - new Date(b.start)); },
-  btns: id => `<div class="sgb"><button class="sg1" data-act="sugadd" data-id="${E(id)}">Add</button><button data-act="suglater" data-id="${E(id)}">Maybe later</button><button data-act="sugno" data-id="${E(id)}">Not now</button></div>`,
+  btns: id => `<div class="sgb four"><button class="sg1" data-act="sugadd" data-id="${E(id)}">Add</button><button data-act="preview" data-id="${E(id)}">Preview</button><button data-act="suglater" data-id="${E(id)}">Maybe later</button><button data-act="sugno" data-id="${E(id)}">Not now</button></div>`,
   add(id) { const e = this.list().find(x => x.id === id); if (!e) return; const [venue, city] = e.place.split(', ');
     Store.saveEv(id, { title: e.title, start: e.start, end: e.end, venue: venue || '', city: city || '', state: '', setupDone: true, ...(e.nt ? { nt: e.nt } : {}) }); LOG('added suggested event', { event: id, title: e.title, detail: e.why }); this.added = e.title; },
   hide(id, good) { const e = this.e[id]; LOG(good ? 'suggestion not now' : 'suggestion maybe later', { event: id, title: e && e[0] });

@@ -45,8 +45,9 @@ const Store = {
 // Preview (Neil, 2026-12-24: "how do i preview an event without having to add it"): the whole event opens unsaved, with Add to My Events in the header; kept for this visit only
 const PV = { has(id) { try { return JSON.parse(sessionStorage.getItem('msl_pv') || '[]').includes(String(id)); } catch (e) { return false; } },
   add(id) { try { sessionStorage.setItem('msl_pv', JSON.stringify([...new Set([...JSON.parse(sessionStorage.getItem('msl_pv') || '[]'), String(id)])])); } catch (e) {} },
+  from(id, v) { try { const o = JSON.parse(sessionStorage.getItem('msl_pvf') || '{}'); if (v) { o[id] = v; sessionStorage.setItem('msl_pvf', JSON.stringify(o)); } return o[id]; } catch (e) {} }, // where Preview was tapped: Back goes there (Neil, 2026-12-24)
   on(id) { return !!id && this.has(id) && !Store.ev(id); },
-  bar(id) { return this.on(id) ? `<div class="pvb"><b>Preview</b><button data-act="pvadd" data-id="${E(id)}">Add to My Events</button></div>` : ''; } };
+  bar(id) { return this.on(id) ? `<div class="pvb"><button class="pvk" data-act="pvback" data-id="${E(id)}">‹ Back</button><b>Preview</b><button data-act="pvadd" data-id="${E(id)}">Add to My Events</button></div>` : ''; } };
 const preEv = id => (SR.res || []).find(e => String(e.id) === String(id)) || SUG.list().find(e => e.id === String(id)); // name, date and place already on the phone: a search result or a suggestion
 const preInfoOf = id => { const p = preEv(id) || {}, l = String(p.place || '').split(/ · |, /); return { id, title: p.title || 'Event ' + id, start: p.start, end: p.end, venue: l[0] || '', city: l[1] || '', state: '', tz: undefined }; };
 const evBtns = id => Store.ev(id) ? `<a class="btn" href="#e/${E(id)}/event">Open this event</a>` : `<div class="pv2"><button class="btn sec" data-act="preview" data-id="${E(id)}">Preview</button><button class="btn" data-act="open" data-id="${E(id)}">Add to My Events</button></div>`;
@@ -944,7 +945,9 @@ const SUG = { e: {}, at: 0, busy: false, added: '',
     return ACC.write('GET', `/sug/${me.uid}`).then(r => { const e = { ...((r && r.e) || {}) }; delete e._; const ch = JSON.stringify(e) !== JSON.stringify(this.e); this.e = e; return ch; })
       .catch(() => false).finally(() => { this.busy = false; this.at = Date.now(); }); },
   on(k) { return (Store.get().sugt || {})[k] !== 0; }, // Tournaments (t) and Duals (d), each switched in the ☰ menu, kept in the profile (Neil, 2026-12-24)
-  row() { return `<div class="mrow msug"><span class="mic">★</span><span class="mtx"><b>Suggestions</b></span>${[['t', 'Tournaments'], ['d', 'Duals']].map(([k, n]) => `<button class="sgt${this.on(k) ? ' on' : ''}" role="switch" aria-checked="${this.on(k)}" data-act="sugt" data-k="${k}">${n}</button>`).join('')}</div>`; },
+  sum() { const t = this.on('t'), d = this.on('d'); return t && d ? 'Tournaments and duals' : t ? 'Tournaments' : d ? 'Duals' : 'Off'; },
+  // its own menu, opened from a row like the others (Neil, 2026-12-24: "suggestions should be an expanded menu like all the others")
+  menu() { return `<button class="mrow mback" data-act="sugback"><svg class="mgo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span class="mtx"><b>Suggestions</b></span></button>${[['t', 'Tournaments'], ['d', 'Duals']].map(([k, n]) => `<button class="mrow msw${this.on(k) ? ' on' : ''}" role="switch" aria-checked="${this.on(k)}" data-act="sugt" data-k="${k}"><span class="mtx"><b>${n}</b></span><i class="mswi"></i></button>`).join('')}`; },
   later() { try { return JSON.parse(localStorage.getItem('msl_suglt') || '{}'); } catch (e) { return {}; } },
   list() { const st = Store.get(), no = st.sugno || {}, lt = this.later(), now = Date.now();
     return Object.entries(this.e).filter(([id, v]) => Array.isArray(v) && v[0] && !st.events[id] && !no[id] && !lt[id] && this.on(v[5] === 'd' ? 'd' : 't') && new Date(v[3] || v[2]).getTime() + 3 * 36e5 > now)
@@ -2505,7 +2508,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? `${m.n} waiting` : '', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${ACC.on && ACC.me() ? SUG.row() : ''}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${ACC.on && ACC.me() ? row('sugmenu', '', '★', 'Suggestions', SUG.sum(), '') : ''}${own}</div></div>`;
 }
 // ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
@@ -2592,6 +2595,8 @@ document.addEventListener('click', async e => {
     case 'sndgo': return sendGo();
     case 'inbx': INBOX.done(v); return render();
     case 'wltf': { const t = a.dataset.t, st = Store.get(), on = (st.ft || []).some(x => ftKey(x) === ftKey(t)); st.ft = on ? st.ft.filter(x => ftKey(x) !== ftKey(t)) : [...(st.ft || []), t]; Store.set(st); LOG(on ? 'unfollowed team' : 'followed team', { detail: t + ' (lookup)' }); const el = document.getElementById('wlres'); if (el && route()[1] !== 't') { el.innerHTML = wlList(); return; } return render(); }
+    case 'sugmenu': { const d = sheetOpen?.querySelector('.mdrop'); if (d) d.innerHTML = SUG.menu(); return; }
+    case 'sugback': { const d = sheetOpen?.querySelector('.mdrop'), t = document.createElement('div'); t.innerHTML = menuSheet(); if (d) d.innerHTML = t.querySelector('.mdrop').innerHTML; return; }
     case 'sugt': { const st = Store.get(), k = a.dataset.k, on = SUG.on(k); st.sugt = { ...(st.sugt || {}), [k]: on ? 0 : 1 }; Store.set(st); LOG(`${on ? 'turned off' : 'turned on'} ${k === 'd' ? 'dual' : 'tournament'} suggestions`, {}); a.classList.toggle('on', !on); a.setAttribute('aria-checked', String(!on)); if (route()[0] === 'home') render(); return; }
     case 'sugadd': SUG.add(a.dataset.id); return render();
     case 'suglater': SUG.hide(a.dataset.id, false); return render();
@@ -2622,7 +2627,8 @@ document.addEventListener('click', async e => {
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
     case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
-    case 'preview': { const eid = a.dataset.id, mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); PV.add(eid); LOG('previewed event', { event: eid, title: mm.info.title }); return go(`e/${eid}/event`); }
+    case 'preview': { const eid = a.dataset.id, mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); PV.add(eid); PV.from(eid, [location.hash.slice(1) || 'home', scY()]); LOG('previewed event', { event: eid, title: mm.info.title }); return go(`e/${eid}/event`); }
+    case 'pvback': { const [h, y] = PV.from(a.dataset.id) || ['home', 0]; go(h); if (y) setTimeout(() => scTo(y), 120); return; }
     case 'pvadd': { const eid = a.dataset.id, i = model(eid).info || preInfoOf(eid); Store.saveEv(eid, { title: i.title, start: i.start, end: i.end, days: i.days, venue: i.venue, city: i.city, state: i.state, tz: i.tz, setupDone: true }); LOG('added event', { event: eid, title: i.title, detail: 'from preview' }); document.querySelector('.pvb')?.remove(); LASTHTML = ''; return soft(); }
     case 'followteam': toggleT(id, v); return soft();
     case 'unfask': m.ui.unfAsk = v; return soft();

@@ -57,13 +57,7 @@ const DMEET = (() => {
     const A = rest(x.a), B = rest(x.b), n = A.length + B.length, k = m.id + '-' + x.wt, on = n && OPEN.has(k);
     const col = L => `<div>${L.map(p => `<div class="p">${wlA(p[0], p[1])}<div class="k">${[kLine(p), E(p[4] || '')].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`;
     const w = n ? `<div class="w mo" role="button" aria-expanded="${!!on}" aria-label="${n} more at ${x.wt}" onclick="DMEET.more(event,'${E(k)}')">${x.wt}<small>+${n}<i class="${on ? 'up' : ''}"></i></small></div>` : `<div class="w">${x.wt}</div>`;
-    return `<a class="lr" href="#e/${m.id}/dmw/${x.wt}">${w}${side(x.a, 'a')}${mid(x)}${side(x.b, 'b')}</a>${on ? `<div class="lx"><span></span>${col(A)}<span></span>${col(B)}</div>` : ''}`;
-  }
-  function mid(x) {
-    if (!x.h.length || !x.a || !x.b) return '<div class="x">VS</div>';
-    const aw = x.h.filter(h => h[2] === 0).length, bw = x.h.length - aw;
-    if (aw === bw) return `<div class="x">MET<b>${aw}-${bw}</b></div>`;
-    return `<div class="x">MET<b>${E(last(aw >= bw ? x.a[1] : x.b[1]).toUpperCase())}</b>${Math.max(aw, bw)}-${Math.min(aw, bw)}</div>`;
+    return `<a class="lr" href="#e/${m.id}/dmw/${x.wt}">${w}${side(x.a, 'a')}<div class="x">VS</div>${side(x.b, 'b')}</a>${on ? `<div class="lx"><span></span>${col(A)}<span></span>${col(B)}</div>` : ''}`;
   }
   const lineup = (m, rows) => `<div class="lu">${rows.map(x => row(m, x)).join('')}</div>`;
 
@@ -92,6 +86,15 @@ const DMEET = (() => {
     return head(id, m, 'Dual', 'dm', h);
   }
 
+  // wrestlers both have wrestled (Neil, 2026-12-24; board Mockups/Duals/Common opponents - concept 1): his results on his side; this season, then Earlier seasons
+  function commonOpp(m, x) {
+    const [now, old] = x.c || [[], []], n = now.length + old.length; if (!n || !x.a || !x.b) return '';
+    const yr = +(m.dmp.d || '').slice(0, 4), s0 = `${+(m.dmp.d || '').slice(5, 7) >= 8 ? yr : yr - 1}-08`, k = 'c-' + m.id + '-' + x.wt, on = OPEN.has(k);
+    const day = d => d >= s0 ? md(d) : `${md(d)} ’${d.slice(2, 4)}`;
+    const cell = L => `<div>${L.map(r => `<p${r[1] === 'L' ? ' class="l"' : ''}><b>${E(r[1])} · ${E(res(r[2], r[3]))}</b><small>${E(day(r[0]))}</small></p>`).join('')}</div>`;
+    const row = o => `<div class="cr">${cell(o[3])}<div class="o">${wlA(o[0], o[1])}<small>${E(o[2])}</small></div>${cell(o[4])}</div>`;
+    return `<div class="dh2"><span>Common opponents</span><span>${n}</span></div><div class="co"><div class="ch"><span>${E(last(x.a[1]))}</span><span>${E(last(x.b[1]))}</span></div>${now.map(row).join('')}${old.length ? `<div class="ce" role="button" aria-expanded="${on}" onclick="DMEET.more(event,'${E(k)}')">Earlier seasons <span>${old.length}</span><i class="${on ? 'up' : ''}"></i></div>${on ? old.map(row).join('') : ''}` : ''}</div>`;
+  }
   function weightPage(id, m, wt) {
     const P = m.dmp, x = P.w.find(r => r.wt === wt); if (!x) return dualPage(id, m);
     const yr = +(P.d || '').slice(0, 4);
@@ -102,6 +105,7 @@ const DMEET = (() => {
       const aw = x.h.filter(r => r[2] === 0).length, bw = x.h.length - aw;
       h += `<div class="dh2"><span>Head to head</span><span>${aw === bw ? 'Tied' : E(last(aw > bw ? x.a[1] : x.b[1]))} ${Math.max(aw, bw)}-${Math.min(aw, bw)}</span></div><div class="hh">${x.h.map(r => `<div><small>${E(md(r[0], yr))}</small><span>${E(r[1])}</span><span class="wl">${E(last(r[2] === 0 ? x.a[1] : x.b[1]))} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
     }
+    h += commonOpp(m, x);
     for (const p of [x.a, x.b]) if (p && p[6] && p[6].length)
       h += `<div class="lsub">${E(last(p[1]))} · last ${p[6].length}</div><div class="hh">${p[6].map(r => `<div><small>${E(md(r[0], yr))}</small><span><b>${E(r[5] || 'Forfeit')}</b>${r[6] ? ` · ${E(r[6])}` : ''}</span><span class="wl${r[2] === 'L' ? ' l' : ''}">${E(r[2])} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
     return head(id, m, wt, 'dm', h, [`e/${id}/dm`, 'Dual']);

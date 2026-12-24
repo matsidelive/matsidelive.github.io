@@ -1277,3 +1277,8 @@ html.wide .wp .lvtop{background:var(--card)}html.wide .wp.C.tmp .lvtop{backgroun
 /* lookup lists: the follow star at the right of every row (Neil, 2026-12-22) */
 .wltr{border-bottom:1px solid var(--line)}.wltr .hr{border-bottom:0}.wltr .wlts{margin-right:-8px}
 .wlts.ask{width:auto;height:auto;padding:6px 10px;margin-right:0!important;font-size:12px;font-weight:800;border:1px solid var(--accent);border-radius:8px;color:var(--lblue)!important;background:rgba(59,130,246,.12)}
+
+.whrow.tmr{align-items:center}.whrow.wr~.whfh{margin-top:12px}.whlk:not(.on) #wlres,.whlk.on .whfl{display:none}.whlk #wlres h3{margin:10px 2px 2px}
+.msug .mic{color:var(--lblue);font-size:17px}.msug{flex-wrap:wrap}.msug .mtx{flex:1 0 calc(100% - 60px)}.msug .sgt:first-of-type{margin-left:48px}.sgt{flex:none;height:28px;padding:0 9px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-weight:700;color:var(--t3);background:none}.sgt.on{border-color:var(--accent);background:rgba(59,130,246,.14);color:var(--lblue)}
+html.wide .alpn .sheet{width:560px;max-width:calc(100vw - 40px)}.alh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.alh b{font:italic 800 22px 'Barlow Condensed',sans-serif;text-transform:uppercase;color:var(--hi)}.alh button{color:var(--t2);font-size:15px;padding:6px 8px}
+@media (min-width:900px){html.wide #app:has(.whome)>.body{padding-left:16px;padding-right:16px}html.wide .whome{gap:12px;align-items:stretch;min-height:calc(100vh - 96px)}html.wide .whc{border:1px solid var(--border);border-radius:16px;padding:12px 11px 14px}html.wide .whc>h3:first-child{margin-top:0}} /* a light border around each column (Neil, 2026-12-24) */

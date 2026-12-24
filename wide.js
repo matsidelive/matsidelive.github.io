@@ -205,7 +205,10 @@ const WIDE = (() => {
   // ---- My Events on a wide screen (Neil, 2026-12-15: boards Mockups/My Events/My Events wide v8): three equal columns. Left: Add an event
   // (search, tournaments near the saved ZIP) and Wrestler lookup (search, followed wrestlers). Center: Live now, Today, Just ended, Coming up.
   // Right: Previous Events. Every event card is the same size, its facts in a 2x2 box on the right.
-  const WH = { rows: null, at: 0, busy: false, pf: null, pfBusy: {}, zmsg: '', ztry: '' };
+  const WH = { rows: null, at: 0, busy: false, pf: null, pfBusy: {}, zmsg: '', ztry: '', lk: false };
+  // Wrestler lookup answers in its own box on My Events (Neil, 2026-12-24: "there is room to keep that search function on the larage screen"); Followed shows again when it's cleared
+  const lkGo = q => { const i = document.getElementById('whw'); if (i && i.value.trim() !== q) i.value = q; i?.closest('.sbx')?.classList.add('has'); WH.lk = true; document.querySelector('.whlk')?.classList.add('on'); if (q !== WL.q || !WL.res) { WL.res = q === WL.q ? WL.res : null; wlSearch(q); } else wlShow(); };
+  const lkOff = () => { WH.lk = false; WL.t = 0; WL.q = ''; WL.res = null; WL.tres = null; WL.busy = false; WL.err = ''; const i = document.getElementById('whw'), f = i && document.activeElement === i; LASTHTML = ''; render(); if (f) document.getElementById('whw')?.focus(); };
   function whZipGo() { const z = (document.getElementById('whz')?.value || '').replace(/\D/g, ''); if (z.length !== 5) { WH.zmsg = 'Enter a 5-digit ZIP'; WH.ztry = ''; LASTHTML = ''; soft(); setTimeout(() => { WH.zmsg = ''; }, 50); return; } localStorage.setItem('msl_zip', z); localStorage.setItem('msl_near', 'zip'); LOG('searched', { detail: 'Local events ' + z }); document.activeElement?.blur(); whZip(z); }
   function whZip(z) { // ZIP → position from the Mac; the box says what it's doing (Neil's PC, 2026-12-15: 27028 typed, nothing drawn)
     WH.ztry = z; WH.zmsg = `Finding ${z}…`; LASTHTML = ''; soft();
@@ -246,7 +249,7 @@ const WIDE = (() => {
   const cdShort = ms => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = n => String(n).padStart(2, '0');
     return d ? `${d}d ${h}:${p(m)}` : `${h}:${p(m)}:${p(x)}`; };
   const fact = (k, v, cls) => `<div><span>${k}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
-  const dayShort = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.getDate(); };
+  const dayShort = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }; // "Jan 2" (Neil, 2026-12-24: "needs to have teh month not just day")
   function whCard(e, kind) {
     const r = RPXis(e.id) ? { n: 50, k: 'b', g: [35.7333, -81.3412] } : (WH.rows || {})[e.id], zp = zipNow(), mi = zp.g && r && r.g ? Math.round(ixMiles(zp.g, r.g)) : null, f = [];
     const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || '–', brk = r ? (hasLive(r) ? 'Posted' : 'Pending') : '–';
@@ -286,8 +289,10 @@ const WIDE = (() => {
     const zipRow = `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" ${zp.z ? `value="${E(zp.z)}"` : 'placeholder="ZIP"'} autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button>${meBtn}</form>`;
     const fw = Store.get().fw || [];
     const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><div><b><i class="dot" style="background:${w.color && WCOLORS.some(x => x[1] === w.color) ? w.color : '#64748b'}"></i>${E(w.name)}</b><s>${E(w.team || '')}</s></div><span class="wst on" data-act="whunf" data-k="${E(w.key)}" role="button" aria-label="Unfollow ${E(w.name)}"${w.color && WCOLORS.some(x => x[1] === w.color) ? ` style="color:${w.color}"` : ''}>★</span></a>`).join('');
+    const tms = {}; for (const t of Store.get().ft || []) { const k = ftKey(t), n = String(t).replace(/,\s*[A-Z]{2}$/, ''); if (!tms[k] || n.length < tms[k].length) tms[k] = n; } // followed teams, one row each (Neil's screenshots, 2026-12-24: Davie starred in the lookup, missing here)
+    const folT = Object.values(tms).map(t => `<a class="whrow wr tmr" href="#wl" data-act="whwlq" data-q="${E(t)}"><div><b>${E(t)}</b></div><span class="wst on" data-act="whunf" data-tm="${E(t)}" role="button" aria-label="Unfollow ${E(t)}">★</span></a>`).join('');
     const left = `<h3>Add an event</h3><div class="whbox"><form data-act="whs" class="sbx"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link" autocomplete="off">${QX}</form>${zipRow}${near}</div>
-      <h3>Wrestler lookup</h3><div class="whbox"><form data-act="whwl" class="sbx"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name" autocomplete="off">${QX}</form>${fol ? `<div class="whfh">Followed</div>${fol}` : ''}</div>`;
+      <h3>Wrestler lookup</h3><div class="whbox whlk${WH.lk ? ' on' : ''}"><form data-act="whwl" class="sbx${WH.lk ? ' has' : ''}"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name or team"${WH.lk ? ` value="${E(WL.q)}"` : ''} autocomplete="off">${QX}</form><div id="wlres">${WH.lk ? wlList() : ''}</div><div class="whfl">${fol ? `<div class="whfh">Followed wrestlers</div>${fol}` : ''}${folT ? `<div class="whfh">Followed teams</div>${folT}` : ''}</div></div>`;
     let mid = extra || '';
     const sec = (id, t, l, kind) => l.length ? `<h3 id="sec-${id}">${t}</h3><div class="whgrid">${l.map(e => whCard(e, kind)).join('')}</div>` : '';
     mid += sec('live', 'Live now', grp.live, 'live') + sec('today', 'Today', grp.today, 'soon') + sec('ended', 'Just ended', grp.ended, 'ended') + sec('soon', 'Coming up', grp.soon, 'soon');
@@ -300,7 +305,7 @@ const WIDE = (() => {
   setInterval(() => { if (!W.on) return; document.querySelectorAll('.whcd[data-t]').forEach(b => { b.textContent = cdShort(+b.dataset.t - Date.now()); }); }, 1000);
   document.addEventListener('submit', e => { const a = e.target.dataset?.act; if (!/^wh/.test(a || '')) return; e.preventDefault(); e.stopImmediatePropagation();
     if (a === 'whs') { const q = document.getElementById('whq').value.trim(); if (!q) return; location.hash = '#add'; setTimeout(() => { doSearch(q); LOG('searched', { detail: q }); }, 0); }
-    if (a === 'whwl') { const q = document.getElementById('whw').value.trim(); if (!q) return; WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(q), 0); }
+    if (a === 'whwl') { const q = document.getElementById('whw').value.trim(); if (!q) return; clearTimeout(wlTimer); lkGo(q); LOG('searched', { detail: 'Wrestler ' + q }); }
     if (a === 'whzip') whZipGo();
   }, true);
   document.addEventListener('click', e => { if (W.on && e.target.closest?.('[data-act="whzipgo"]')) { e.preventDefault(); e.stopImmediatePropagation(); return whZipGo(); } }, true);
@@ -310,8 +315,17 @@ const WIDE = (() => {
     document.querySelectorAll('.whrow .wst.ask').forEach(x => { if (x !== a) { x.className = 'wst on'; x.textContent = '★'; } });
     if (!a) return; e.preventDefault(); e.stopImmediatePropagation();
     if (!a.classList.contains('ask')) { a.className = 'wst on ask'; a.textContent = 'Unfollow?'; return; }
+    if (a.dataset.tm) { const t = a.dataset.tm, s = Store.get(); s.ft = (s.ft || []).filter(x => ftKey(x) !== ftKey(t)); Store.set(s); LOG('unfollowed team', { detail: t + ' (My Events)' }); return render(); }
     const st = Store.get(), w = (st.fw || []).find(x => x.key === a.dataset.k); if (w) { st.fw = st.fw.filter(x => x !== w); Store.set(st); LOG('unfollowed wrestler', { detail: `${w.name} (My Events)` }); } render(); }, true);
-  document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); WL.from = 'home'; location.hash = '#wl'; setTimeout(() => wlSearch(a.dataset.q), 0); }, true);
+  document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); lkGo(a.dataset.q); }, true);
+  document.addEventListener('input', e => { if (!W.on || e.target.id !== 'whw') return; const q = e.target.value.trim(); clearTimeout(wlTimer); if (!q) { if (WH.lk) lkOff(); return; } if (q.length >= 3 && !(WH.lk && q === WL.q)) wlTimer = setTimeout(() => lkGo(q), 450); });
+  document.addEventListener('click', e => { if (W.on && route()[0] === 'home' && e.target.closest?.('.whlk #wlres a.hr')) { WL.from = 'home'; WL.ret = 'home'; } }, true); // back from a result returns to these results
+  // Alerts open as a panel over the page, not a screen of their own (Neil, 2026-12-24: "i dont think this needs to be a seperate screen")
+  document.addEventListener('click', e => { if (!W.on || !e.target.closest) return;
+    if (e.target.closest('.alpn') && e.target.closest('[data-act="alertgo"],.aset')) return void setTimeout(closeSheet, 0);
+    const a = e.target.closest('a[href="#alerts"],[data-act="mgo"][data-h="alerts"]'); if (!a) return; e.preventDefault(); e.stopImmediatePropagation();
+    const fresh = ALERTS.list.filter(x => ALERTS.isNew(x.id)).map(x => x.id), h = alertsBody(new Set(fresh)); if (fresh.length) ALERTS.read(fresh);
+    openSheet(`<div class="sheetbg alpn" data-act="closesheet"><div class="sheet" data-stop="1"><div class="alh"><b>Alerts</b><button data-act="closesheet" aria-label="Close">✕</button></div>${h}</div></div>`); }, true);
   W.home = home;
   W.page = page;
   check(); if (W.on && typeof render === 'function') { LASTHTML = ''; render(); }

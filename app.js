@@ -466,6 +466,7 @@ addEventListener('msl-online', () => { if (pollId && model(pollId).loaded) pull(
 // Flo lists the wrestler stays with the event it was typed at (ev) until it matches.
 const tNorm = t => String(t || '').toLowerCase().replace(/,\s*[a-z]{2}$/, '').replace(/\b(high school|middle school|hs|ms|wrestling|club|county)\b/g, '').replace(/[^a-z0-9]/g, '');
 const teamEq = (a, b) => !!a && !!b && tNorm(a) === tNorm(b);
+const ftKey = t => String(t || '').toLowerCase().replace(/,\s*[a-z]{2}$/, '').replace(/\b(high school|hs|county)\b/g, '').replace(/\bmiddle school\b/g, 'ms').replace(/[^a-z0-9]/g, ''); // one followed team however it's spelled ("Davie", "Davie County, NC"); a middle school stays its own
 const nameEq = (a, b) => { const x = nm(a), y = nm(b); return x.length > 0 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1]; };
 const FOLC = {};
 function fol(id) {
@@ -849,14 +850,18 @@ function alertTag(r) { const t = ATYPE[r.typ] || ['ALERT', 'br']; return r.typ =
 function alertWhen(at) { const m = Math.round((Date.now() - at) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const d = new Date(at), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
 function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSideLIVE' : ''); }
 var ALSEEN = null; // alerts that were unread when this visit to Alerts began
-function alertsScreen() {
-  const S = ALSEEN || new Set(), L = ALERTS.list, nw = L.filter(r => S.has(r.id)), old = L.filter(r => !S.has(r.id));
+function alertsBody(S) { // the list, for the phone's screen and the wide panel (S: unread when it was opened)
+  const L = ALERTS.list;
   const it = r => { const [lab, c] = alertTag(r), ev = alertEv(r); return `<button class="ai${S.has(r.id) ? '' : ' seen'}" data-act="alertgo" data-id="${E(r.id)}" data-v="${E(r.url)}"><span class="ic ${c}">${lab}</span><span class="tx"><b>${E(r.body).replace(/\n/g, '<br>')}</b><small>${E(ev)}${ev ? ' · ' : ''}${E(alertWhen(r.at))}</small></span><i class="ud"></i></button>`; };
   let body = '';
   if (!L.length) body = `<div class="card"><b>No alerts yet</b></div>`;
   // one list, newest first, unread marked with the dot (Neil, 2026-12-11: "the most current notifications need to be at top"; an older unread alert sat above the newer one)
   if (L.length) body += `<div class="al">${[...L].sort((a, b) => b.at - a.at).map(it).join('')}</div>`;
   body += `<a class="aset" href="#notif">Alert settings<span>${NOTIFY.on ? 'On' : 'Off'} ›</span></a>`;
+  return body;
+}
+function alertsScreen() {
+  const S = ALSEEN || new Set(), nw = ALERTS.list.filter(r => S.has(r.id)), body = alertsBody(S);
   return `<header class="top accph"><a class="hbk hbt" href="${menuBack()}"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>ALERTS</b></a><span>${nw.length ? nw.length + ' new' : ''}</span></header><main class="body acc">${body}</main>`;
 }
 function alertsChanged() { ALERTS.load().then(() => { const r = route()[0]; if (r === 'alerts' || r === 'home') render(); }); }
@@ -928,10 +933,12 @@ const SUG = { e: {}, at: 0, busy: false, added: '',
   load() { const me = typeof ACC !== 'undefined' && ACC.me && ACC.me(); if (!me || this.busy || Date.now() - this.at < 3e5) return Promise.resolve(false); this.busy = true;
     return ACC.write('GET', `/sug/${me.uid}`).then(r => { const e = { ...((r && r.e) || {}) }; delete e._; const ch = JSON.stringify(e) !== JSON.stringify(this.e); this.e = e; return ch; })
       .catch(() => false).finally(() => { this.busy = false; this.at = Date.now(); }); },
+  on(k) { return (Store.get().sugt || {})[k] !== 0; }, // Tournaments (t) and Duals (d), each switched in the ☰ menu, kept in the profile (Neil, 2026-12-24)
+  row() { return `<div class="mrow msug"><span class="mic">★</span><span class="mtx"><b>Suggestions</b></span>${[['t', 'Tournaments'], ['d', 'Duals']].map(([k, n]) => `<button class="sgt${this.on(k) ? ' on' : ''}" role="switch" aria-checked="${this.on(k)}" data-act="sugt" data-k="${k}">${n}</button>`).join('')}</div>`; },
   later() { try { return JSON.parse(localStorage.getItem('msl_suglt') || '{}'); } catch (e) { return {}; } },
   list() { const st = Store.get(), no = st.sugno || {}, lt = this.later(), now = Date.now();
-    return Object.entries(this.e).filter(([id, v]) => Array.isArray(v) && v[0] && !st.events[id] && !no[id] && !lt[id] && new Date(v[3] || v[2]).getTime() + 3 * 36e5 > now)
-      .map(([id, v]) => ({ id, title: v[0], place: v[1] || '', start: v[2], end: v[3], why: v[4] || '' })).sort((a, b) => new Date(a.start) - new Date(b.start)); },
+    return Object.entries(this.e).filter(([id, v]) => Array.isArray(v) && v[0] && !st.events[id] && !no[id] && !lt[id] && this.on(v[5] === 'd' ? 'd' : 't') && new Date(v[3] || v[2]).getTime() + 3 * 36e5 > now)
+      .map(([id, v]) => ({ id, title: v[0], place: v[1] || '', start: v[2], end: v[3], why: v[4] || '', dual: v[5] === 'd' })).sort((a, b) => new Date(a.start) - new Date(b.start)); },
   btns: id => `<div class="sgb"><button class="sg1" data-act="sugadd" data-id="${E(id)}">Add</button><button data-act="suglater" data-id="${E(id)}">Maybe later</button><button data-act="sugno" data-id="${E(id)}">Not now</button></div>`,
   card(e) { return `<div class="card evc sug"><a href="#add/${E(e.id)}"><div class="t">${E(e.title)}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${e.place ? ' · ' + E(e.place) : ''}</div>${e.why ? `<div class="sgw">★ ${E(e.why)}</div>` : ''}</a>${this.btns(e.id)}</div>`; },
   add(id) { const e = this.list().find(x => x.id === id); if (!e) return; const [venue, city] = e.place.split(', ');
@@ -2336,7 +2343,7 @@ async function wlSearch(q) {
   WL.busy = false; if (r) { WL.res = r.r || []; WL.tres = r.t || []; } else WL.err = 'Couldn’t reach MatSideLIVE. Check the connection and try again.';
   wlShow();
 }
-function wlShow() { if (route()[0] !== 'wl' || route()[1]) return; const el = document.getElementById('wlres'); if (el) { el.innerHTML = wlList(); fadeCut(); } else draw(wlScreen()); }
+function wlShow() { if ((route()[0] !== 'wl' || route()[1]) && !(route()[0] === 'home' && document.querySelector('.whlk.on'))) return; const el = document.getElementById('wlres'); if (el) { el.innerHTML = wlList(); fadeCut(); } else draw(wlScreen()); }
 let wlTimer = 0; // search as you type (Neil's 2026-12-14 screenshot: a name typed, nothing searched until Search was pressed)
 function wlTyped(v) { clearTimeout(wlTimer); const q = v.trim(); if (q.length < 3 || q === WL.q) return; wlTimer = setTimeout(() => wlSearch(q), 450); }
 // ☆ on every wrestler in the lookup's lists, at the right like every follow star (Neil, 2026-12-22: "how do i follow a weresllter here?");
@@ -2350,7 +2357,7 @@ function wlList() {
   let list = '';
   if (WL.busy) list = `<div class="load">Searching…</div>`;
   else if (WL.err) list = `<div class="err">${E(WL.err)}</div>`;
-  else if (WL.res) { const tr = (WL.tres || []).map(t => { const on = (Store.get().ft || []).some(x => x.toLowerCase() === t[0].toLowerCase());
+  else if (WL.res) { const tr = (WL.tres || []).map(t => { const on = (Store.get().ft || []).some(x => ftKey(x) === ftKey(t[0]));
       return `<div class="wltr"><a class="hr" href="#wl/t/${encodeURIComponent(t[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(t[0])}</b><small>${t[1]} wrestler${t[1] === 1 ? '' : 's'}</small></span></a><button class="wlts${on ? ' on' : ''}" data-act="wltf" data-t="${E(t[0])}" aria-label="Follow team">${on ? '★' : '☆'}</button></div>`; }).join('');
     if (tr) list += `<h3>Teams</h3>${tr}`; const dup = {}; WL.res.forEach(x => dup[x[1].toLowerCase()] = (dup[x[1].toLowerCase()] || 0) + 1); list += `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<div class="wltr"><a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4]), ...(dup[x[1].toLowerCase()] > 1 ? [x[7] && E(x[7]), x[8] && 'last ' + new Date(x[8] + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: x[8].slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' })] : [])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>${wlStar(x)}</div>`).join('') + (WL.res.length || tr ? '' : `<div class="mut" style="margin-top:8px">No wrestler or team found.</div>`); }
   return list;
@@ -2366,7 +2373,7 @@ function wlTeam(n) { // a team's roster from the wrestler index, ☆ follows the
   WL.tp = WL.tp || {}; const v = WL.tp[n]; if (!(n in WL.tp)) { WL.tp[n] = undefined; wlTeamLoad(n); }
   const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Team', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
-  const on = (Store.get().ft || []).some(x => x.toLowerCase() === v.n.toLowerCase());
+  const on = (Store.get().ft || []).some(x => ftKey(x) === ftKey(v.n));
   const rows = v.w.map(x => `<div class="wltr"><a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[x[4] && E(x[4]), x[3] && E(x[3])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>${wlStar(x)}</div>`).join('');
   return shell({ title: 'Team', back, body: `<div class="pfid"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(v.n)}</div></div>
     <button class="btn${on ? ' sec' : ''}" data-act="wltf" data-t="${E(v.n)}">${on ? '★ Following' : '☆ Follow team'}</button><h3>${v.w.length} wrestler${v.w.length === 1 ? '' : 's'}</h3>${rows}` });
@@ -2491,7 +2498,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? `${m.n} waiting` : '', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${ACC.on && ACC.me() ? SUG.row() : ''}${own}</div></div>`;
 }
 // ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
@@ -2577,7 +2584,8 @@ document.addEventListener('click', async e => {
     case 'sndp': SEND.pick.has(v) ? SEND.pick.delete(v) : SEND.pick.add(v); sendRedraw(); return;
     case 'sndgo': return sendGo();
     case 'inbx': INBOX.done(v); return render();
-    case 'wltf': { const t = a.dataset.t, st = Store.get(), on = (st.ft || []).some(x => x.toLowerCase() === t.toLowerCase()); st.ft = on ? st.ft.filter(x => x.toLowerCase() !== t.toLowerCase()) : [...(st.ft || []), t]; Store.set(st); LOG(on ? 'unfollowed team' : 'followed team', { detail: t + ' (lookup)' }); const el = document.getElementById('wlres'); if (el && route()[1] !== 't') { el.innerHTML = wlList(); return; } return render(); }
+    case 'wltf': { const t = a.dataset.t, st = Store.get(), on = (st.ft || []).some(x => ftKey(x) === ftKey(t)); st.ft = on ? st.ft.filter(x => ftKey(x) !== ftKey(t)) : [...(st.ft || []), t]; Store.set(st); LOG(on ? 'unfollowed team' : 'followed team', { detail: t + ' (lookup)' }); const el = document.getElementById('wlres'); if (el && route()[1] !== 't') { el.innerHTML = wlList(); return; } return render(); }
+    case 'sugt': { const st = Store.get(), k = a.dataset.k, on = SUG.on(k); st.sugt = { ...(st.sugt || {}), [k]: on ? 0 : 1 }; Store.set(st); LOG(`${on ? 'turned off' : 'turned on'} ${k === 'd' ? 'dual' : 'tournament'} suggestions`, {}); a.classList.toggle('on', !on); a.setAttribute('aria-checked', String(!on)); if (route()[0] === 'home') render(); return; }
     case 'sugadd': SUG.add(a.dataset.id); return render();
     case 'suglater': SUG.hide(a.dataset.id, false); return render();
     case 'sugno': SUG.hide(a.dataset.id, true); return render();

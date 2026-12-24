@@ -95,12 +95,13 @@ const DMEET = (() => {
     const row = o => `<div class="cr">${cell(o[3])}<div class="o">${wlA(o[0], o[1])}<small>${E(o[2])}</small></div>${cell(o[4])}</div>`;
     return `<div class="dh2"><span>Common opponents</span><span>${n}</span></div><div class="co"><div class="ch"><span>${E(last(x.a[1]))}</span><span>${E(last(x.b[1]))}</span></div>${now.map(row).join('')}${old.length ? `<div class="ce" role="button" aria-expanded="${on}" onclick="DMEET.more(event,'${E(k)}')">Earlier seasons <span>${old.length}</span><i class="${on ? 'up' : ''}"></i></div>${on ? old.map(row).join('') : ''}` : ''}</div>`;
   }
-  function weightPage(id, m, wt) {
-    const P = m.dmp, x = P.w.find(r => r.wt === wt); if (!x) return dualPage(id, m);
+  // two wrestlers side by side: a dual's weight, or a potential matchup at a tournament (PM below)
+  function matchBody(m, x, wt, lbl) {
+    const P = m.dmp;
     const yr = +(P.d || '').slice(0, 4);
     const card = (p, i) => !p ? `<div><b class="nm">${E(P.t[i].s)}</b><span class="dtm">No one at ${E(wt)} this season</span></div>`
       : `<div>${wlA(p[0], p[1], 'nm')}<span class="dtm">${E([P.t[i].s, p[4]].filter(Boolean).join(' · '))}</span><div class="st"><div><small>SEASON</small><b>${E(p[2] || '–')}</b></div>${p[3] ? `<div><small>RANK</small><b>#${p[3]}</b></div>` : ''}</div>${p[5] ? `<span class="dtm">or ${wlA(p[5][0], p[5][1], 'dal')}</span>` : ''}</div>`;
-    let h = `<div class="dh2"><span>${E(wt)} · projected</span><span></span></div><div class="mu">${card(x.a, 0)}${card(x.b, 1)}</div>`;
+    let h = `<div class="dh2"><span>${E(wt)} · ${lbl}</span><span></span></div><div class="mu">${card(x.a, 0)}${card(x.b, 1)}</div>`;
     if (x.h.length) {
       const aw = x.h.filter(r => r[2] === 0).length, bw = x.h.length - aw;
       h += `<div class="dh2"><span>Head to head</span><span>${aw === bw ? 'Tied' : E(last(aw > bw ? x.a[1] : x.b[1]))} ${Math.max(aw, bw)}-${Math.min(aw, bw)}</span></div><div class="hh">${x.h.map(r => `<div><small>${E(md(r[0], yr))}</small><span>${E(r[1])}</span><span class="wl">${E(last(r[2] === 0 ? x.a[1] : x.b[1]))} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
@@ -108,7 +109,11 @@ const DMEET = (() => {
     h += commonOpp(m, x);
     for (const p of [x.a, x.b]) if (p && p[6] && p[6].length)
       h += `<div class="lsub">${E(last(p[1]))} · last ${p[6].length}</div><div class="hh">${p[6].map(r => `<div><small>${E(md(r[0], yr))}</small><span><b>${E(r[5] || 'Forfeit')}</b>${r[6] ? ` · ${E(r[6])}` : ''}</span><span class="wl${r[2] === 'L' ? ' l' : ''}">${E(r[2])} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
-    return head(id, m, wt, 'dm', h, [`e/${id}/dm`, 'Dual']);
+    return h;
+  }
+  function weightPage(id, m, wt) {
+    const P = m.dmp, x = P.w.find(r => r.wt === wt); if (!x) return dualPage(id, m);
+    return head(id, m, wt, 'dm', matchBody(m, x, wt, 'projected'), [`e/${id}/dm`, 'Dual']);
   }
 
   function teamPage(id, m, i) {
@@ -127,5 +132,83 @@ const DMEET = (() => {
     if (pg !== 'dm') history.replaceState(null, '', `#e/${id}/dm`);
     return dualPage(id, m);
   }
-  return { more, is, load, tabs, state, page };
+  return { matchBody, more, is, load, tabs, state, page };
+})();
+
+// Potential matchups at a tournament before its brackets post (Neil, 2026-12-24: "Potential matchups in this screen?", "Pick a weight class then show the
+// matchups", "collapsed?"; board Mockups/Potential matchups - concept 2). The Mac works out each entered team's likely wrestler per weight
+// (/ev/<id>/r/pm, tools/matside_dualmeet.py field); the list is read only when the row is opened. A matchup is asked for when tapped (/wl "m:…").
+const PM = (() => {
+  let Y = null; // where the Event screen was when a matchup was opened, for the way back
+  const got = {};
+  const show = m => !!(m && m.pmOn && !Object.keys(m.br || {}).length);
+  async function load(m) { // is there a list, and the list itself once the row is open
+    if (Object.keys(m.br || {}).length) { m.pmOn = false; return; }
+    try { const r = await FLO.potential(m.id, m.ui.pmO); m.pmOn = r.on; if (r.pm) m.pm = JSON.parse(JSON.stringify(r.pm).replace(/`/g, '’')); } catch (e) {}
+  }
+  async function need(m) { if (m.pmBusy) return; m.pmBusy = true; await load(m); m.pmBusy = false; m.pmTry = (m.pmTry || 0) + 1; if (route()[1] === m.id) render(); }
+  const isFw = (P, r, g) => r[1] && (g.pid === r[1] || (g.pids || []).includes(r[1])) || (nameEq(r[2], fwPlain(g.name)) && teamEq(P.t[r[0]][0], g.team));
+  const fwPlain = n => String(n || '').replace(/\s*\(\d+\)\s*$/, '');
+  const follow = (P, r) => (Store.get().fw || []).find(g => isFw(P, r, g));
+  function mine(P, w) { // whose matchups: the followed wrestler at this weight, else the followed team's
+    const L = P.w[w] || [], i = L.findIndex(r => follow(P, r)); if (i >= 0) return i;
+    const ft = Store.get().ft || []; return L.findIndex(r => ft.some(t => teamEq(t, P.t[r[0]][0])));
+  }
+  const wts = P => Object.keys(P.w).sort((a, b) => a - b);
+  function weight(m) { // the weight picked, else a followed wrestler's, else the first
+    const P = m.pm, W = wts(P); if (P.w[m.ui.pmW]) return m.ui.pmW;
+    for (const g of Store.get().fw || []) { const w = W.find(x => P.w[x].some(r => isFw(P, r, g))); if (w) return w; }
+    return W[0];
+  }
+  const pair = (P, w, i, j) => { const a = Math.min(i, j), b = Math.max(i, j), n = P.w[w].length; return { met: (P.x[w] || {})[`${a}-${b}`], co: parseInt((P.c[w] || '')[a * n - a * (a + 1) / 2 + (b - a - 1)], 36) || 0, flip: i > j }; };
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = (d, P) => { const y = +P.d.slice(0, 4), s0 = `${+P.d.slice(5, 7) >= 8 ? y : y - 1}-08`; return `${MO[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}${d >= s0 ? '' : ` ’${d.slice(2, 4)}`}`; };
+  const TY = { F: 'Fall', FOR: 'Forfeit', DEF: 'Default', INJ: 'Injury' };
+  function who(P, r) {
+    const g = follow(P, r), t = P.t[r[0]], c = g ? ` style="color:${g.color || 'var(--lblue)'}"` : '';
+    return `<b class="n"${c}>${E(r[2])}</b><span>${[E(t[1]), E(r[5]), E(r[3]), r[4] ? `<i>#${r[4]}${t[2] ? ' ' + E(t[2]) : ''}</i>` : ''].filter(Boolean).join(' · ')}</span>`;
+  }
+  function list(m) {
+    const P = m.pm, w = weight(m), L = P.w[w], me = mine(P, w), rest = L.map((r, i) => [r, i]).filter(x => x[1] !== me), all = m.ui.pmAll === w;
+    const row = ([r, i]) => {
+      if (me < 0) return `<a class="pr" href="${r[1] ? `#wl/${encodeURIComponent(r[1])}` : `#e/${m.id}/event`}" onclick="PM.leave()"><div>${who(P, r)}</div></a>`;
+      const { met, co, flip } = pair(P, w, me, i); let q = co ? `<small>${co} common opp.</small>` : '';
+      if (met) { const won = (met[0] === 'W') !== flip; q = `<b${won ? '' : ' class="l"'}>${won ? 'Won' : 'Lost'} · ${E([TY[met[1]] || met[1], met[2]].filter(Boolean).join(' '))}</b><small>${E(day(met[3], P))}</small>`; }
+      return `<a class="pr" href="#e/${m.id}/pm/${w}/${encodeURIComponent(id(L[me]))}/${encodeURIComponent(id(r))}" onclick="PM.leave()"><div>${who(P, r)}</div><div class="q">${q}</div></a>`;
+    };
+    const wg = `<div class="wg">${wts(P).map(x => `<button class="${x === w ? 'on' : ''}" onclick="PM.pick('${E(m.id)}','${E(x)}')">${E(x)}</button>`).join('')}</div>`;
+    const more = rest.length > 10 ? `<button class="pe" onclick="PM.all('${E(m.id)}','${E(w)}')">${all ? 'Show fewer' : `Show all ${rest.length}`}<i class="${all ? 'up' : ''}"></i></button>` : '';
+    return `${wg}${me >= 0 ? `<div class="me">${who(P, L[me])}</div>` : ''}${(rest.length > 10 && !all ? rest.slice(0, 8) : rest).map(row).join('')}${more}`;
+  }
+  const id = r => r[1] || `${r[0]}|${r[2]}`;
+  function card(m) {
+    if (!show(m)) return '';
+    const on = !!m.ui.pmO; if (on && !m.pm) need(m);
+    if (Y && location.hash === Y[0]) { const y = Y[1]; Y = null; setTimeout(() => scTo(y), 0); }
+    return `<div class="pmx${on ? ' on' : ''}"><button class="ph" aria-expanded="${on}" onclick="PM.open('${E(m.id)}')"><b>Potential matchups</b><i class="${on ? 'up' : ''}"></i></button>${on ? (m.pm ? list(m) : '<div class="pl">Loading…</div>') : ''}</div>`;
+  }
+  const M = x => model(x);
+  function open(x) { const m = M(x); m.ui.pmO = !m.ui.pmO; if (m.ui.pmO) LOG('potential matchups', { event: m.info?.title }); render(); }
+  function pick(x, w) { const m = M(x); m.ui.pmW = w; m.ui.pmAll = ''; render(); }
+  function all(x, w) { const m = M(x); m.ui.pmAll = m.ui.pmAll === w ? '' : w; render(); }
+  function leave() { Y = [location.hash, scY()]; WL.ret = location.hash.slice(1); }
+  function page(ev, m, rest) { // one matchup: the dual matchup page's body
+    const [w, ka, kb] = rest, back = [`e/${ev}/event`, 'Event'], out = b => shell({ ev: m.info.title, title: w, tabs: true, id: ev, active: 'event', back, body: `<div class="dmx">${b}</div>` });
+    if (!m.pm) { if (Object.keys(m.br || {}).length || m.pmTry > 2) return out('<div class="dmmut">This matchup is no longer listed.</div>'); m.ui.pmO = true; need(m); return out('<div class="dmmut">Loading…</div>'); }
+    const P = m.pm, L = P.w[w] || [], i = L.findIndex(r => id(r) === ka), j = L.findIndex(r => id(r) === kb);
+    if (i < 0 || j < 0) return out('<div class="dmmut">This matchup is no longer listed.</div>');
+    const k = `m:${ev}~${P.k}~${w}~${i}~${j}`, x = got[k], t = r => ({ s: P.t[r[0]][1] });
+    if (!x) {
+      got[k] = { busy: 1 };
+      wlAsk({ id: k }).then(async r => { // 0 = the Mac has a newer list than this phone
+        got[k] = r && r.m ? { x: JSON.parse(JSON.stringify(r.m).replace(/`/g, '’')) } : { err: 1 }; if (r && !r.m) await load(m);
+        if (location.hash.startsWith(`#e/${ev}/pm/`)) render();
+      });
+    }
+    const p = r => [r[1], r[2], r[3], r[4], r[5], 0, [], []];
+    const full = x && x.x, body = DMEET.matchBody({ id: ev, dmp: { d: P.d, t: [t(L[i]), t(L[j])] } }, full ? { ...x.x, h: x.x.h || [], a: x.x.a, b: x.x.b } : { wt: w, a: p(L[i]), b: p(L[j]), h: [], c: [[], []] }, w, 'potential');
+    return out(body + (full ? '' : x && x.err ? `<button class="btn" onclick="PM.again('${E(k)}')">Try again</button>` : '<div class="dmmut">Loading…</div>'));
+  }
+  const again = k => { delete got[k]; render(); };
+  return { load, card, open, pick, all, leave, page, again };
 })();

@@ -1201,6 +1201,17 @@ html.tvui .tvex{opacity:1;pointer-events:auto}
 .tvno{background:#3b1d0f;border:1px solid #9a3412;color:#fdba74;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;margin:6px 0 10px}
 .tvopt{background:#0b1120;border:1px solid #22304a;border-radius:12px;padding:10px 12px}.tvopt b{display:block;font-size:15px}.tvopt small{display:block;color:#94a3b8;font-size:12.5px;margin-top:2px}
 .tvrx{margin-top:26px;padding:12px 26px;border:1px solid #475569;border-radius:12px;color:#e5e7eb;font-size:16px;font-weight:600;text-decoration:none}
+/* Potential matchups, Event tab before brackets post (dmeet.js PM; Neil, 2026-12-24) */
+.pmx{border:1px solid var(--line);background:var(--card);border-radius:12px;overflow:hidden;margin:14px 0 10px}.pmx+.fset.folw{margin-top:0}
+.pmx .ph{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 13px;background:none;text-align:left}.pmx .ph b{font-size:13px;color:var(--hi);font-weight:700}.pmx .ph i{width:0;height:0;border:5px solid transparent;border-top:6px solid var(--lblue);border-bottom:0}.pmx .ph i.up{border:5px solid transparent;border-bottom:6px solid var(--lblue);border-top:0}
+.pmx .wg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:0 10px 10px}.pmx .wg button{height:36px;border:1px solid var(--line);border-radius:9px;font:700 16px 'Barlow Condensed',sans-serif;color:var(--fg);background:#0d1526;padding:0}.pmx .wg button.on{border-color:#3b82f6;background:#13294d;color:#93c5fd}
+.pmx .me{background:#0d1526;border-top:1px solid var(--line);padding:8px 13px}.pmx .n{display:block;font:700 14.5px/18px Inter,sans-serif;color:var(--hi);white-space:nowrap;overflow:hidden}
+.pmx .me span,.pmx .pr span{display:block;font:600 12px/16px Inter,sans-serif;color:var(--mut);white-space:nowrap;overflow:hidden}.pmx i{font-style:normal;color:#93c5fd}
+.pmx .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 13px;border-top:1px solid var(--line);text-decoration:none;min-height:36px}
+.pmx .q{text-align:right}.pmx .q b{display:block;font:700 15px/17px 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:var(--hi)}.pmx .q b.l{color:var(--dim)}.pmx .q small{display:block;font:600 11.5px/14px Inter,sans-serif;color:var(--mut)}
+.pmx .pe{display:block;width:100%;background:none;border-top:1px solid var(--line);padding:11px;text-align:center;font:600 13px Inter,sans-serif;color:#93c5fd}.pmx .pe i{display:inline-block;margin-left:6px;vertical-align:2px;border:4px solid transparent;border-top:5px solid #93c5fd;border-bottom:0}.pmx .pe i.up{border:4px solid transparent;border-bottom:5px solid #93c5fd;border-top:0}
+@media(max-width:380px){.pmx .pr{padding:7px 10px;gap:5px}.pmx .me{padding:8px 10px}.pmx .me span,.pmx .pr span{font-size:11px;letter-spacing:-.02em}.pmx .q small{font-size:10.5px}.pmx .q b{font-size:14px;letter-spacing:0}}
+.pmx .pl{padding:4px 13px 13px;color:var(--mut);font-size:13px}
 /* Dual meets (dmeet.js; Neil, 2026-12-18). Every rule is under .dmx, so nothing here reaches another screen. */
 .dmx .dmh{display:grid;grid-template-columns:1fr 92px 1fr;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0d1526;height:66px}
 .dmx .dmh .s{display:flex;flex-direction:column;justify-content:center;padding:0 12px;min-width:0;text-decoration:none}.dmx .dmh .s.r{text-align:right}

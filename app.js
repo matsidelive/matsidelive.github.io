@@ -372,7 +372,7 @@ async function loadEvent(id, force) {
     list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
     await pace(2); step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
-    buildBouts(m); fixTeamNames(m, id); if (!list.length && typeof DMEET !== 'undefined') await DMEET.load(m); await pace(3); step('mats'); // no brackets: a dual meet's preview (dmeet.js)
+    buildBouts(m); fixTeamNames(m, id); if (!list.length && typeof DMEET !== 'undefined') { await DMEET.load(m); await PM.load(m); } await pace(3); step('mats'); // no brackets: a dual meet's preview (dmeet.js)
     m.partial = !list.length || list.some((b, i) => !res[i]) || !m.people.length ? Date.now() : 0; // the Mac was still reading it (a past event's first open): keep filling in, below
     await Promise.all([refreshSched(m), refreshScores(m)]);
     await pace(4); step('done'); await pace(4); // all four ticked, held a moment before the screen
@@ -441,7 +441,7 @@ async function pull(m) {
   if (m.pulling) { m.pullAgain = true; return; } m.pulling = true;
   try {
     if (filling(m)) await fill(m);
-    if (!REPLAY && typeof DMEET !== 'undefined' && !Object.keys(m.br).length) await DMEET.load(m); // dual meets: preview and Flo's results
+    if (!REPLAY && typeof DMEET !== 'undefined' && !Object.keys(m.br).length) { await DMEET.load(m); await PM.load(m); } // dual meets: preview and Flo's results
     m.tick = (m.tick || 0) + 1;
     m.reading = true; try { await refreshSched(m); } finally { m.reading = false; }
     if (m.tick % (POLL_SCORES / POLL_LIVE) === 0 || FLO.streaming?.(m.id)) await refreshScores(m); // pushed: scores only re-read when their version changed
@@ -1449,6 +1449,7 @@ async function eventRoute(id, page, rest, isSoft) {
   if (page === 'tv' && typeof TV !== 'undefined') return draw(TV.page(id, m)); // TV Cast: one 16:9 picture for any device (tv.js; Neil, 2026-12-18)
   const DMP = typeof DMEET !== 'undefined' ? DMEET.page(id, m, page, rest) : null; if (DMP) return draw(DMP); // dual meets only (dmeet.js); null for every tournament
   const DP = typeof DUALS !== 'undefined' ? DUALS.page(id, m, page, rest) : null; if (DP) return draw(DP); // dual events only (duals.js); null for every tournament
+  if (page === 'pm' && typeof PM !== 'undefined') return draw(PM.page(id, m, rest)); // a potential matchup (dmeet.js)
   const WP = typeof WIDE !== 'undefined' && WIDE.on ? WIDE.page(id, m, page, rest) : null; if (WP) return draw(WP); // iPad, Mac, PC with ?wide=1 only (wide.js); null on phones
   const P = { teams: setupGone, wrestlers: setupGone, addw: addwPage, event: eventTab, now: nowTab, next: boutsTab, bouts: boutsTab, brackets: bracketsTab, wt: weightPage, bout: boutPage, w: wrestlerPage, pf: profilePage, t: teamPage, scores: scoresTab }[page] || eventTab;
   draw(P(id, m, rest));
@@ -1589,6 +1590,7 @@ function eventTab(id, m) {
       <div class="evdr">${fct.map(([v, l]) => { const act = l === 'Weights' && wts ? 'wbywt' : l === 'Wrestlers' && ppl.length ? 'wall' : l === 'Teams' && teamList(m).length && ppl.length ? 'wbyteam' : ''; // every number opens its own screen (Neil, 2026-12-11: "Every data point should be clickable to that specific screen")
       if (l === 'Brackets') return `<span>${l}</span><b><a class="evwt" href="#e/${id}/brackets">${E(v)}</a></b>`;
       return act ? `<span>${l}</span><b><a class="evwt" data-act="${act}">${E(v)}</a></b>` : `<span>${l}</span><b>${E(v)}</b>`; }).join('')}</div></div>`;
+    if (typeof PM !== 'undefined') body += PM.card(m); // likely matchups by weight until brackets post, collapsed (dmeet.js; Neil, 2026-12-24)
     body += followCard();
   }
   const T = teamList(m);

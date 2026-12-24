@@ -486,6 +486,7 @@ function fol(id) {
       if (hit && !wrestlers.some(w => w.key === hit.key)) wrestlers.push({ key: hit.key, name: hit.name, team: hit.team, color: g.color || '', gk: g.key });
       if (hit && hit.person && !g.pid) { g.pid = hit.person; pidNew = true; } // keep his Flo personId, so later events match him by ID
     }
+    if (!ents.length) for (const w of e.wrestlers || []) { const g = st.fw.find(g => g.key === (w.gk || w.key)); if (g && !wrestlers.some(x => x.key === w.key)) wrestlers.push({ ...w, color: g.color || '' }); } // teams are in but entries aren't yet: keep who was matched before (2026-12-24)
     const snap = { teams, wrestlers: wrestlers.map(({ key, name, team, gk, pending }) => ({ key, name, team, gk, ...(pending ? { pending } : {}) })) };
     if (pidNew || (st.events[id] && JSON.stringify([e.teams, e.wrestlers]) !== JSON.stringify([snap.teams, snap.wrestlers]))) { if (st.events[id]) st.events[id] = { ...e, ...snap }; try { localStorage.setItem('msl', JSON.stringify(st)); } catch (x) {} }
   }
@@ -938,11 +939,10 @@ const SUG = { e: {}, at: 0, busy: false, added: '',
   later() { try { return JSON.parse(localStorage.getItem('msl_suglt') || '{}'); } catch (e) { return {}; } },
   list() { const st = Store.get(), no = st.sugno || {}, lt = this.later(), now = Date.now();
     return Object.entries(this.e).filter(([id, v]) => Array.isArray(v) && v[0] && !st.events[id] && !no[id] && !lt[id] && this.on(v[5] === 'd' ? 'd' : 't') && new Date(v[3] || v[2]).getTime() + 3 * 36e5 > now)
-      .map(([id, v]) => ({ id, title: v[0], place: v[1] || '', start: v[2], end: v[3], why: v[4] || '', dual: v[5] === 'd' })).sort((a, b) => new Date(a.start) - new Date(b.start)); },
+      .map(([id, v]) => ({ id, title: v[0], place: v[1] || '', start: v[2], end: v[3], why: v[4] || '', dual: v[5] === 'd', nt: v[6] || 0 })).sort((a, b) => new Date(a.start) - new Date(b.start)); },
   btns: id => `<div class="sgb"><button class="sg1" data-act="sugadd" data-id="${E(id)}">Add</button><button data-act="suglater" data-id="${E(id)}">Maybe later</button><button data-act="sugno" data-id="${E(id)}">Not now</button></div>`,
-  card(e) { return `<div class="card evc sug"><a href="#add/${E(e.id)}"><div class="t">${E(e.title)}</div><div class="mut">${E(fmtSpan(e.start, e.end))}${e.place ? ' · ' + E(e.place) : ''}</div>${e.why ? `<div class="sgw">★ ${E(e.why)}</div>` : ''}</a>${this.btns(e.id)}</div>`; },
   add(id) { const e = this.list().find(x => x.id === id); if (!e) return; const [venue, city] = e.place.split(', ');
-    Store.saveEv(id, { title: e.title, start: e.start, end: e.end, venue: venue || '', city: city || '', state: '', setupDone: true }); LOG('added suggested event', { event: id, title: e.title, detail: e.why }); this.added = e.title; },
+    Store.saveEv(id, { title: e.title, start: e.start, end: e.end, venue: venue || '', city: city || '', state: '', setupDone: true, ...(e.nt ? { nt: e.nt } : {}) }); LOG('added suggested event', { event: id, title: e.title, detail: e.why }); this.added = e.title; },
   hide(id, good) { const e = this.e[id]; LOG(good ? 'suggestion not now' : 'suggestion maybe later', { event: id, title: e && e[0] });
     if (good) { const st = Store.get(); st.sugno = { ...(st.sugno || {}), [id]: Date.now() }; Store.set(st); }
     else { const lt = this.later(); lt[id] = Date.now(); try { localStorage.setItem('msl_suglt', JSON.stringify(lt)); } catch (e) {} } },
@@ -965,10 +965,7 @@ function home() {
   // today's events that haven't started sit apart from later ones (Neil, 2026-12-11: "Put today's tournament separately from upcoming")
   grp.today = grp.soon.filter(e => new Date(e.start).toDateString() === day); grp.soon = grp.soon.filter(e => !grp.today.includes(e));
   // Every event card is the same compact size: one line each for name, date and place, and who is followed (Neil, 2026-12-07)
-  const card = (e, live) => `<div class="${live ? 'nb' : 'card'} evc"><button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">×</button>
-    <a href="#e/${e.id}/auto"><div class="t">${live ? '<span class="pill live">● Live</span> ' : ''}${E(e.title || 'Event ' + e.id)}</div>
-    <div class="mut">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div>
-    <div class="mut">Following ${E(followLabel(e.id))}</div></a></div>`;
+  const C = (l, kind) => l.map(e => WIDE.card(e, kind)).join(''); // the same card as iPad, Mac and PC (wide.js), smaller
   let body = '';
   if (!evs.length) body += `<div class="empty"><div style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--hi)">No events yet</div></div>`;
   SUG.load().then(ch => { if (ch && route()[0] === 'home') render(); });
@@ -980,14 +977,15 @@ function home() {
   HOMECNT = [['live', grp.live.length, 'Live'], ['today', grp.today.length, 'Today'], ['soon', grp.soon.length, 'Upcoming']].filter(x => x[1]);
   const wh = typeof WIDE !== 'undefined' && WIDE.home ? WIDE.home(grp) : null; // iPad, Mac, PC: three columns (wide.js)
   if (wh) return shell({ logo: 'home', title: 'My Events', meta: '', body: body.replace(/<div class="empty">[\s\S]*$/, '') + wh });
-  if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + grp.live.map(e => card(e, true)).join('');
-  if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + grp.today.map(e => card(e)).join('');
+  WIDE.phRows([...grp.live, ...grp.today, ...grp.soon]);
+  if (grp.live.length) body += `<h3 id="sec-live">Live now</h3>` + C(grp.live, 'live');
+  if (grp.today.length) body += `<h3 id="sec-today">Today</h3>` + C(grp.today, 'soon');
   // Just ended sits above Coming up (Neil, 2026-12-13)
-  if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + grp.ended.map(e => card(e)).join('');
-  if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + grp.soon.map(e => card(e)).join('');
-  const sug = SUG.list(); if (sug.length) body += `<h3 id="sec-sug">Suggested based on who you follow</h3>` + sug.map(e => SUG.card(e)).join('');
-  if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? grp.prev.map(e => card(e)).join('') : '');
-  if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); body += `<h3 id="sec-rpl" class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? rl.map(r => `<div class="card evc"><a href="#e/${r.id}/auto"><div class="t"><span class="pill live">● Replay</span> ${E(r.title.replace(/^Replay Event · /, ''))}</div><div class="mut">${E(r.venue)}, ${E(r.city)} · ${E(r.note)}</div></a></div>`).join('') : ''); } // its own section, one card per replay (Neil, 2026-12-18)
+  if (grp.ended.length) body += `<h3 id="sec-ended">Just ended</h3>` + C(grp.ended, 'ended');
+  if (grp.soon.length) body += `<h3 id="sec-soon">Coming up</h3>` + C(grp.soon, 'soon');
+  const sug = SUG.list(); if (sug.length) body += `<h3 id="sec-sug">Suggested based on who you follow</h3>` + sug.map(e => WIDE.sug(e)).join('');
+  if (grp.prev.length) body += `<h3 id="sec-prev" class="hpv${HPREV ? ' op' : ''}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>` + (HPREV ? C(grp.prev, 'prev') : '');
+  if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); body += `<h3 id="sec-rpl" class="hpv${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? rl.map(r => WIDE.card({ ...r, title: r.title.replace(/^Replay Event · /, ''), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')).join('') : ''); } // its own section, one card per replay (Neil, 2026-12-18)
   body += `<div class="hbtns"><a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" onclick="WL.from='home'">Wrestler lookup</a></div>`; // side by side, half height (Neil, 2026-12-15)
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';

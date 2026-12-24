@@ -122,6 +122,7 @@ const WIDE = (() => {
   const SCY = {}; let snapTo = null;
   document.addEventListener('scroll', e => { const p = e.target; if (p.classList?.contains('wp') && p.dataset.sk) SCY[p.dataset.sk] = p.scrollTop; if (p.classList?.contains('wsplit')) SCY['x:' + location.hash] = p.scrollLeft; if (p.matches?.('.evL,.fset.folw')) SCY['c:' + p.className.split(' ')[0] + location.hash] = p.scrollTop; }, { passive: true, capture: true });
   W.after = () => {
+    wkFit();
     if (check()) { LASTHTML = ''; setTimeout(render); return; } // sign-in finished after the first screen: switch now
     if (!W.on) return;
     rzApply();
@@ -234,9 +235,9 @@ const WIDE = (() => {
     try {
       const g = k => ACC.write('GET', `/ev/${id}/r/${k}`).then(x => typeof x === 'string' ? JSON.parse(x) : x).catch(() => null);
       const v = await ACC.write('GET', `/ev/${id}/v`).catch(() => null); if (!v) return;
-      const [teams, scores] = await Promise.all([g('teams'), g('scores')]);
-      const brs = await Promise.all(Object.keys(v).filter(k => k.startsWith('b_')).map(k => g(k)));
-      let n = 0; for (const b of brs) for (const x of (b && b.bouts) || []) if (x.state === 'completed' && x.top && x.bottom && String(x.winType || '').toUpperCase() !== 'BYE') n++;
+      const [teams, bt] = await Promise.all([g('teams'), ACC.write('GET', `/status/${id}/bt`).catch(() => null)]), scores = (teams || []).length ? null : await g('scores');
+      const brs = bt ? [] : await Promise.all(Object.keys(v).filter(k => k.startsWith('b_')).map(k => g(k)));
+      let n = bt || 0; for (const b of brs) for (const x of (b && b.bouts) || []) if (x.state === 'completed' && x.top && x.bottom && String(x.winType || '').toUpperCase() !== 'BYE') n++;
       const items = ((scores && scores[0] && scores[0].items) || []).some(x => +x.score) ? scores[0].items : []; // all 0 = no team scoring
       pfGet()[id] = { t: (teams || []).length || items.length, b: n, s: items.map(x => [x.teamName, x.place, x.score]) };
       try { localStorage.setItem('msl_pf', JSON.stringify(WH.pf)); } catch (e) {}
@@ -248,29 +249,38 @@ const WIDE = (() => {
     return (w.length > 1 && w.join(' ').length > 9 ? w.map(x => x[0]).join('') : w.join(' ')).toUpperCase().slice(0, 9); };
   const cdShort = ms => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = n => String(n).padStart(2, '0');
     return d ? `${d}d ${h}:${p(m)}` : `${h}:${p(m)}:${p(x)}`; };
-  const fact = (k, v, cls) => `<div><span>${k}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
   const dayShort = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }; // "Jan 2" (Neil, 2026-12-24: "needs to have teh month not just day")
+  // One card for every event on wide My Events (Neil, 2026-12-24: board "Event cards - one style, every state"): date, orange slash, name, venue, ★ who you follow; the right side
+  // follows the event's state. No records, bout results or team places ("hard to maintain when following more than one wrestler / team"). Every part opens its own screen; blank areas open the event.
+  const season = d => d.getFullYear() - (d.getMonth() < 7 ? 1 : 0), LVN = {};
+  function lvN(id) { const c = LVN[id]; if (!RPXis(id) && (!c || Date.now() - c.at > 6e4)) { LVN[id] = { ...(c || {}), at: Date.now() }; // bouts done of all, from the Mac (/status/<id>/bd, bt)
+      Promise.all(['bd', 'bt'].map(k => ACC.write('GET', `/status/${id}/${k}`))).then(([d, t]) => { const o = LVN[id]; if (t && (o.d !== d || o.t !== t)) { LVN[id] = { ...o, d, t }; if (route()[0] === 'home') { LASTHTML = ''; soft(); } } }).catch(() => {}); }
+    const m = M[id], b = m && m.loaded ? m.bouts.filter(x => !x.bye) : []; return b.length ? [b.filter(x => x.done).length, b.length] : c && c.t ? [c.d || 0, c.t] : null; }
   function whCard(e, kind) {
-    const r = RPXis(e.id) ? { n: 50, k: 'b', g: [35.7333, -81.3412] } : (WH.rows || {})[e.id], zp = zipNow(), mi = zp.g && r && r.g ? Math.round(ixMiles(zp.g, r.g)) : null, f = [];
-    const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || '–', brk = r ? (hasLive(r) ? 'Posted' : 'Pending') : '–';
-    if (kind === 'prev' || kind === 'ended') {
-      pfLoad(e.id); const p = pfGet()[e.id] || null, ft = Store.get().ft || [];
-      const mine = p && p.s.find(x => ft.some(t => tn(t) === tn(x[0]))), top = p && p.s[0];
-      f.push(fact('ENDED', E(dayShort(e.end || e.start))), fact('TEAMS', p ? p.t || '–' : '–'), fact('BOUTS', p ? p.b || '–' : '–'),
-        mine ? fact(E(tCode(mine[0])), ord(mine[1])) : top ? fact('1ST', E(tCode(top[0]))) : fact('PLACE', '–'));
-    } else {
-      const s = new Date(e.start).getTime();
-      f.push(kind === 'live' ? fact('NOW', '● LIVE', 'lv') : s > Date.now() ? `<div><span>STARTS IN</span><b class="whcd" data-t="${s}">${cdShort(s - Date.now())}</b></div>` : fact('TODAY', 'Starting'),
-        fact('TEAMS', tms), fact('BRACKETS', brk, brk === 'Posted' ? '' : 'mu'), fact('MILES', mi == null ? '–' : mi));
-    }
-    return `<div class="whev"><a class="whin" href="#e/${e.id}/auto"><div class="t">${E(e.title || 'Event ' + e.id)}</div>
-      <div class="m">${E(fmtSpan(e.start, e.end, e.tz, e.days))} · ${E(e.venue || '')}${e.city ? ', ' + E(e.city) : ''}</div><div class="m">Following ${E(followLabel(e.id))}</div></a>
-      ${RPXis(e.id) ? '' : `<button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">✕</button>`}<a class="whf" href="#e/${e.id}/auto">${f.join('')}</a></div>`;
+    const rp = RPXis(e.id), r = rp ? { n: 50 } : (WH.rows || {})[e.id], sug = kind === 'sug', past = kind === 'prev' || kind === 'ended', H = `#e/${e.id}/`, open = sug ? `#add/${e.id}` : H + 'auto';
+    const d0 = new Date(e.start), span = fmtSpan(e.start, e.end, e.tz, e.days), dm = [...span.matchAll(/([A-Z][a-z]{2}) (\d+)(?:–(\d+))?/g)], day = dm.length ? dm[0][2] + (dm[0][3] ? '–' + dm[0][3] : dm[1] ? '–' + dm[1][2] : '') : '';
+    const mo = dm.length ? dm[0][1] + (season(d0) !== season(new Date()) ? ' ’' + String(d0.getFullYear()).slice(2) : '') : '', pre = !past && kind !== 'live' && d0 > Date.now();
+    const st = (v, l, h, cls, x) => `<${h ? `a href="${h}"` : 'div'} class="${cls || ''}"${x || ''}><b>${v}</b><s>${l}</s></${h ? 'a' : 'div'}>`, T = n => st(n, n === 1 ? 'Team' : 'Teams', sug || !(+n) ? '' : H + 'event', '', ` data-wtm="${e.id}"`), f = [];
+    const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || e.nt || 0, dual = e.dual || (!past && twoTeam(e));
+    if (past) { pfLoad(e.id); const p = pfGet()[e.id]; if (twoTeam(e)) f.push(st('Dual', 'Meet')); else { if (!p || p.t) f.push(T(p ? p.t : '–')); if (!p || p.b) f.push(st(p ? p.b : '–', 'Bouts', H + 'bouts')); } }
+    else if (kind === 'live') { const n = lvN(e.id); f.push(st('● LIVE', n ? `${n[0]} of ${n[1]}` : 'Now', H + 'now', 'cd lv'), dual ? st('Dual', 'Meet') : tms ? T(tms) : ''); }
+    else { const dd = Math.round((new Date(d0).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+      f.push(!pre ? st('Now', 'Starting') : dd > 0 ? st(dd, dd === 1 ? 'Day' : 'Days') : `<div class="cd"><b class="whcd" data-t="${d0.getTime()}">${cdShort(d0 - Date.now())}</b><s>Starts in</s></div>`, dual ? st('Dual', 'Meet') : tms ? T(tms) : ''); }
+    let who = '';
+    if (sug) who = String(e.why || '').replace(/ (is|are) entered/g, '').replace(/ · \d+ wrestlers?/g, '').split(' · ').map(x => `<span>${E(x)}</span>`).join('');
+    else { const g = fol(e.id); who = [...g.wrestlers.map(w => `<a href="${H}w/${encodeURIComponent(w.key)}"${w.color ? ` style="color:${w.color}"` : ''}>${E(w.name.replace(/\s*\(\d+\)$/, '').split(' ')[0])}</a>`), ...g.teams.filter((t, i, l) => l.findIndex(x => ftKey(x) === ftKey(t)) === i).map(t => `<a href="${H}t/${encodeURIComponent(t)}">${E(t.replace(/, [A-Z]{2}$/, ''))}</a>`)].join(''); }
+    const vn = e.venue || String(e.place || '').split(', ')[0] || e.city || '';
+    return `<div class="wk${kind === 'live' ? ' live' : ''}"><a class="wko" href="${open}" aria-label="${E(e.title || 'Event')}"></a><div class="wkd"><s>${E(mo)}</s><b class="${day.length > 2 ? 'lg' : ''}">${E(day)}</b>${pre && !rp ? `<u>${E(fmtTime(e.start))}</u>` : ''}</div>
+      <div class="wkm"><div class="wkt"><span>${E(e.title || 'Event ' + e.id)}</span></div><div class="wkv">${vn ? `<a href="${E(gmap({ venue: e.venue || e.place, city: e.venue ? e.city : '', state: e.state }))}" target="_blank" rel="noopener">${E(vn)}</a>` : ''}</div>${who ? `<div class="wkf"><i>★</i>${who}<em></em></div>` : ''}</div>
+      <div class="wkn">${f.join('')}</div>${rp || sug ? '' : `<button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">✕</button>`}</div>`;
   }
-  function sugCard(e) { // a suggested event: the same card, its reason in place of Following, and Add / Maybe later / Not now under it
-    const c = whCard({ ...e, venue: e.place }, 'soon').replace(/<div class="m">Following [^<]*<\/div>/, e.why ? `<div class="m sgw">★ ${E(e.why)}</div>` : '').replace(/<button class="x"[^>]*>✕<\/button>/, '').replace(/href="#e\/([^/"]+)\/auto"/g, 'href="#add/$1"');
-    return `<div class="whsug">${c}${SUG.btns(e.id)}</div>`;
+  function wkFit() { // names shrink to fit (22 → 15 px); followed names that don't fit become +N
+    $app.querySelectorAll('.wkt').forEach(t => { const s = t.firstChild; let z = 22; t.classList.remove('two'); t.style.fontSize = ''; const lo = W.on ? 15 : 17; while (s.offsetWidth > t.clientWidth - 3 && z > lo) t.style.fontSize = (z -= .5) + 'px'; if (!W.on && s.offsetWidth > t.clientWidth - 3) { t.classList.add('two'); t.style.fontSize = ''; } }); // phones: a long name takes two lines
+    $app.querySelectorAll('.wkf').forEach(f => { const a = [...f.querySelectorAll('a,span')], m = f.querySelector('em'); a.forEach(x => { x.hidden = false; }); m.textContent = ''; let k = a.length; while (k > 1 && f.scrollWidth > f.clientWidth) { a[--k].hidden = true; m.textContent = '+' + (a.length - k); } });
   }
+  document.fonts?.ready.then(() => wkFit());
+  document.addEventListener('click', e => { const a = W.on && e.target.closest?.('[data-wtm][href]'); if (!a) return; const m = model(a.dataset.wtm); m.ui.wsort = 'team'; m.ui.folW = true; m.ui.ewq = ''; }, true); // Teams: the event's wrestler list, grouped by team
+  function sugCard(e) { return `<div class="whsug">${whCard(e, 'sug')}${SUG.btns(e.id)}</div>`; } // a suggested event: the same card, with Add / Maybe later / Not now under it
   const RPXis = id => typeof RPX !== 'undefined' && RPX.is(id);
   function home(grp, extra) {
     check(); if (!W.on) return null; whLoad();
@@ -302,7 +312,11 @@ const WIDE = (() => {
     if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); right += `<h3 id="sec-rpl" class="hpv whrpl${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? `<div class="whgrid">${rl.map(r => whCard({ ...r, title: r.title.replace(/^Replay Event · /, ''), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')).join('')}</div>` : ''); } // its own section (Neil, 2026-12-18) // under Previous Events, collapsed (Neil, 2026-12-15)
     return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;
   }
-  setInterval(() => { if (!W.on) return; document.querySelectorAll('.whcd[data-t]').forEach(b => { b.textContent = cdShort(+b.dataset.t - Date.now()); }); }, 1000);
+  // phones draw the same cards, smaller (Neil, 2026-12-24: "Maintain the styling … on the phone like you are on the bigger screens"); the whole card opens the event there
+  W.card = whCard; W.sug = sugCard;
+  W.phRows = evs => { const d = [...new Set(evs.map(e => new Date(e.start)).filter(x => x - Date.now() < 14 * 864e5 && x - Date.now() > -864e5).map(x => x.toDateString()))]; if (!d.length || WH.busy || Date.now() - WH.at < 300000) return; WH.busy = true; // team counts: only the days of this phone's own events
+    Promise.all(d.map(x => evxDays(new Date(x).getTime(), 1).catch(() => null))).then(l => { WH.rows = Object.fromEntries(l.flat().filter(Boolean).map(e => [e.id, e])); }).finally(() => { WH.busy = false; WH.at = Date.now(); if (route()[0] === 'home') { LASTHTML = ''; soft(); } }); };
+  setInterval(() => { document.querySelectorAll('.whcd[data-t]').forEach(b => { b.textContent = cdShort(+b.dataset.t - Date.now()); }); }, 1000);
   document.addEventListener('submit', e => { const a = e.target.dataset?.act; if (!/^wh/.test(a || '')) return; e.preventDefault(); e.stopImmediatePropagation();
     if (a === 'whs') { const q = document.getElementById('whq').value.trim(); if (!q) return; location.hash = '#add'; setTimeout(() => { doSearch(q); LOG('searched', { detail: q }); }, 0); }
     if (a === 'whwl') { const q = document.getElementById('whw').value.trim(); if (!q) return; clearTimeout(wlTimer); lkGo(q); LOG('searched', { detail: 'Wrestler ' + q }); }

@@ -1299,3 +1299,5 @@ html:not(.wide) .wkt.two{height:auto;font-size:17px;line-height:17px;white-space
 /* screens outside an event on iPad, Mac and PC: the header runs the full width, the page sits centered (Neil's Mac, 2026-12-24: "bad screen") */
 html.wide #app:not(:has(>nav.tabs)):has(>header.top){max-width:none}html.wide #app:not(:has(>nav.tabs)):has(>header.top):not(:has(.whome))>.body{--px:max(18px,calc((100% - 760px) / 2));padding-left:var(--px);padding-right:var(--px)}html.wide #app>.accph{padding-left:max(18px,calc((100% - 760px) / 2));padding-right:max(18px,calc((100% - 760px) / 2))}
 html.wide #app:has(.nrg)>.body{--px:max(18px,calc((100% - 1100px) / 2))!important}html.wide .nrg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}html.wide .nrg .whsug{margin:0;container-type:inline-size}
+.whfl .whrow{grid-template-columns:auto minmax(0,1fr);gap:2px}.whfl .whrow .wst{align-self:start;padding:1px 6px 6px 2px;font-size:18px;line-height:18px}.whfl .whrow .wst.ask{align-self:center;padding:6px 10px;margin-right:8px;font-size:12px;line-height:1}
+.whfl .whrow.tmr .wst:not(.ask){align-self:center;padding:1px 6px 1px 2px}

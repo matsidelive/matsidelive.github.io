@@ -262,9 +262,9 @@ const WIDE = (() => {
     const mo = dm.length ? dm[0][1] + (season(d0) !== season(new Date()) ? ' ’' + String(d0.getFullYear()).slice(2) : '') : '', pre = !past && kind !== 'live' && d0 > Date.now();
     const st = (v, l, h, cls, x) => `<${h ? `a href="${h}"` : 'div'} class="${cls || ''}"${x || ''}><b>${v}</b><s>${l}</s></${h ? 'a' : 'div'}>`, T = n => st(n, n === 1 ? 'Team' : 'Teams', sug || !(+n) ? '' : H + 'event', '', ` data-wtm="${e.id}"`), f = [];
     const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || e.nt || 0, dual = e.dual || (!past && twoTeam(e));
-    if (near) { f.push(ixStarted(e) && hasLive(e) ? st('● LIVE', 'Now', '', 'cd lv') : ''); if (e.mi != null) f.push(st(e.mi < 1 ? '<1' : Math.round(e.mi), Math.round(e.mi) === 1 ? 'Mile' : 'Miles')); if (e.n > 0 && !f[0]) f.push(st(e.n, e.n === 1 ? 'Team' : 'Teams')); }
+    if (near) { f.push(ixStarted(e) && hasLive(e) ? st('<span class="rdot"></span>LIVE', 'Now', '', 'cd lv') : ''); if (e.mi != null) f.push(st(e.mi < 1 ? '<1' : Math.round(e.mi), Math.round(e.mi) === 1 ? 'Mile' : 'Miles')); if (e.n > 0 && !f[0]) f.push(st(e.n, e.n === 1 ? 'Team' : 'Teams')); }
     else if (past) { pfLoad(e.id); const p = pfGet()[e.id]; if (twoTeam(e)) f.push(st('Dual', 'Meet')); else { if (!p || p.t) f.push(T(p ? p.t : '–')); if (!p || p.b) f.push(st(p ? p.b : '–', 'Bouts', H + 'bouts')); } }
-    else if (kind === 'live') { const n = lvN(e.id); f.push(st('● LIVE', n ? `${n[0]} of ${n[1]}` : 'Now', H + 'now', 'cd lv'), dual ? st('Dual', 'Meet') : tms ? T(tms) : ''); }
+    else if (kind === 'live') { const n = lvN(e.id); f.push(st('<span class="rdot"></span>LIVE', n ? `${n[0]} of ${n[1]}` : 'Now', H + 'now', 'cd lv'), dual ? st('Dual', 'Meet') : tms ? T(tms) : ''); }
     else { const dd = Math.round((new Date(d0).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
       f.push(!pre ? st('Now', 'Starting') : dd > 0 ? st(dd, dd === 1 ? 'Day' : 'Days') : `<div class="cd"><b class="whcd" data-t="${d0.getTime()}">${cdShort(d0 - Date.now())}</b><s>Starts in</s></div>`, dual ? st('Dual', 'Meet') : tms ? T(tms) : ''); }
     let who = '';

@@ -185,7 +185,7 @@ const DUALS = (() => {
     const px = x || xs[0], prog = px?.dual ? `${where(px, D, did)} of ${px.dual.totalBouts}` : `${done} of ${W.length || 10}`;
     const lo = i => fin && t[i].score < t[1 - i].score ? ' lo' : '';
     let h = `<div class="lbh">${[b.roundName, mt, fin ? 'Final' : ''].filter(Boolean).map(E).join(' · ')}</div>`;
-    h += `<div class="dsb${x ? ' live' : ''}">${t.map((s, i) => `<div class="s ${i ? 'r' : 'l'}${lo(i)}" style="--c:${tc[i] || '#64748b'}"><div class="tx"><b>${E(s.name)}</b><span>${E(s.code)}</span></div><span class="n">${E(s.score)}</span></div>${i ? '' : `<div class="m">${fin ? `<b>FINAL</b><span>${E(prog)}</span>` : `<b>${E(prog)}</b><span>${x ? '<i>●</i> ' : ''}${E(mt)}</span>`}</div>`}`).join('')}</div>`;
+    h += `<div class="dsb${x ? ' live' : ''}">${t.map((s, i) => `<div class="s ${i ? 'r' : 'l'}${lo(i)}" style="--c:${tc[i] || '#64748b'}"><div class="tx"><b>${E(s.name)}</b><span>${E(s.code)}</span></div><span class="n">${E(s.score)}</span></div>${i ? '' : `<div class="m">${fin ? `<b>FINAL</b><span>${E(prog)}</span>` : `<b>${E(prog)}</b><span>${x ? '<span class="rdot"></span>' : ''}${E(mt)}</span>`}</div>`}`).join('')}</div>`;
     if (fin) { const w = t[0].score > t[1].score ? t[0] : t[1]; h += `<div class="dfin">${E(w.name)} won ${E(Math.max(t[0].score, t[1].score))}-${E(Math.min(t[0].score, t[1].score))}</div>`; }
     return head(id, m, 'Dual', { back: ['back', 'Back'], body: h + (rows || '<div class="card mut">No bouts yet.</div>') });
   }

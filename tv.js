@@ -27,7 +27,7 @@ const TV = (() => {
     const S = sideOfAct(m, x0, b0);
     const row = s => s ? `<div class="tvwr"><i class="tvst" style="background:${s.col || '#475569'}"></i><div class="tvnm">${nm(id, s)}<s>${E(first(s.name))}${s.code ? ' · ' + E(String(s.code).toUpperCase()) : ''}</s></div>${live && s.score != null ? `<b class="tvsc" style="color:${s.col || '#f1f5f9'}">${E(s.score)}</b>` : ''}</div>`
       : `<div class="tvwr"><i class="tvst" style="background:#334155"></i><div class="tvnm"><b class="tbd">To be decided</b></div></div>`;
-    const mid = live ? `<div class="tvck${clockRuns(ls) ? '' : ' st'}"><b${clockEl(ls)}>${E(clockNow(ls) || '')}</b><s>${clockRuns(ls) ? '● ' : ''}P${E(ls?.periodNumber || 1)}${clockRuns(ls) ? '' : ' · STOPPED'}</s></div>` : `<div class="tvck up"><b>UP NOW</b></div>`;
+    const mid = live ? `<div class="tvck${clockRuns(ls) ? '' : ' st'}"><b${clockEl(ls)}>${E(clockNow(ls) || '')}</b><s>${clockRuns(ls) ? '<span class="rdot"></span>' : ''}P${E(ls?.periodNumber || 1)}${clockRuns(ls) ? '' : ' · STOPPED'}</s></div>` : `<div class="tvck up"><b>UP NOW</b></div>`;
     const rest = all.slice(live ? 1 : 1, big ? 12 : 3);
     const q = (x, lab) => { const b = boutForActivity(m, x), s = sideOfAct(m, x, b), d = x.detail || {};
       return `<div class="tvq"><div class="tvqh"><span>${lab}</span><em>${x.number || b?.n ? '#' + E(x.number || b?.n) + ' · ' : ''}${E(b?.wt || d.weightClassName || '')}</em></div><div class="tvqw">${nm(id, s[0])} <em>${E(String(s[0]?.code || '').toUpperCase())}</em> <i>vs</i> ${nm(id, s[1])} <em>${E(String(s[1]?.code || '').toUpperCase())}</em></div></div>`; };
@@ -72,7 +72,7 @@ const TV = (() => {
       const n = show.length, cols = n <= 4 ? 2 : n <= 6 ? 3 : 4, rows = Math.max(1, Math.ceil(n / cols));
       body = names.length ? `<div class="tvmats c${cols} r${rows}">${show.map(mt => tile(id, m, mt, q[mt] || [], false)).join('')}</div>${pages > 1 ? `<div class="tvpg">${Array.from({ length: pages }, (_, i) => `<i${i === pg ? ' class="on"' : ''}></i>`).join('')}</div>` : ''}`
         : `<div class="tvmats none"><b>${st === 'final' ? 'All bouts are finished' : 'No bouts on the mats yet'}</b></div>`; }
-    const stw = st === 'live' ? '<b class="lv">● LIVE</b>' : st === 'final' ? '<b>FINAL</b>' : st === 'pre' ? '<b>UPCOMING</b>' : '<b>STARTING</b>';
+    const stw = st === 'live' ? '<b class="lv"><span class="rdot"></span>LIVE</b>' : st === 'final' ? '<b>FINAL</b>' : st === 'pre' ? '<b>UPCOMING</b>' : '<b>STARTING</b>';
     return `<div class="tvx"><div class="tvs">
       <div class="tvhd"><img src="img/wordmark.png" alt=""><i class="tvsl"></i><div class="tvtt"><b>${E(inf.title || '')}</b><s>${E(when)}${where ? ' | ' + E(where) : ''}</s></div><div class="tvrt">${stw}<s>${total ? `${done} of ${total} bouts · ` : ''}${E(now)}</s></div></div>
       <div class="tvbd"><div class="tvmw">${body}</div><div class="tvrail">${rail(id, m)}</div></div>

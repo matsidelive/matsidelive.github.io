@@ -18,7 +18,9 @@ async function keepShell(res) {
     const css = await r.clone().text(); await c.put(u, r);
     for (const [, w] of css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)) if (!(await c.match(w))) await fetch(w).then(x => x.ok && c.put(w, x)).catch(() => {});
   }
-  for (const q of await c.keys()) if ((/\?v=/.test(q.url) && !want.has(q.url)) || /[?&](fresh|vc)=/.test(q.url)) await c.delete(q); // older ?v= copies, and the self-update checks cached before 2026-12-22
+  // the Black and orange sheet (theme.js) is fetched only by a device that uses it, so the start page doesn't name it: this version's copy is kept like the rest
+  const bk = new Set([...want].filter(u => /\/app\.css\?v=/.test(u)).map(u => u.replace('/app.css?v=', '/app-bk.css?v=')));
+  for (const q of await c.keys()) if ((/\?v=/.test(q.url) && !want.has(q.url) && !bk.has(q.url)) || /[?&](fresh|vc)=/.test(q.url)) await c.delete(q); // older ?v= copies, and the self-update checks cached before 2026-12-22
 }
 const keepable = u => (u.origin === self.location.origin && !u.pathname.includes('/replay/')) || /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
 self.addEventListener('fetch', e => {

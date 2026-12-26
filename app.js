@@ -87,7 +87,7 @@ function fLoad(id) { try { const f = JSON.parse(localStorage.getItem('msl_f_' + 
 function fSave() { const r = route(); if (r[0] !== 'e' || !M[r[1]]) return; const u = M[r[1]].ui, f = {}; for (const k of FKEYS) if (u[k] != null && !(Array.isArray(u[k]) && !u[k].length)) f[k] = u[k];
   const j = JSON.stringify(f), k = 'msl_f_' + r[1]; try { if (j === '{}') localStorage.removeItem(k); else if (localStorage.getItem(k) !== j) localStorage.setItem(k, j); } catch (e) {} }
 // another of the person's devices changed the profile (access.js pfShow): follows, colors, events and filters show here without a reload
-function pfApply() { Store.ver++; for (const id in M) { const u = M[id].ui; for (const k of FKEYS) if (['nowMode', 'fTeam', 'fWt', 'fMat'].includes(k)) u[k] = null; else delete u[k]; fLoad(id); } NOTIFY.sync(); render(true); }
+function pfApply() { try { THEME.sync(); } catch (e) {} Store.ver++; for (const id in M) { const u = M[id].ui; for (const k of FKEYS) if (['nowMode', 'fTeam', 'fWt', 'fMat'].includes(k)) u[k] = null; else delete u[k]; fLoad(id); } NOTIFY.sync(); render(true); }
 const key = (name, team) => `${name}|${team}`;
 // School name without the school type: "China Grove Middle School" -> "China Grove" (Neil, 2026-12-07: "Show school name. Don't need to say middle school")
 function schoolName(team) { const t = String(team || '').trim(), s = t.replace(/\s+(middle|high|junior high|intermediate|elementary|charter|academy)?\s*(school|ms|hs)$/i, '').trim(); return s || t; }
@@ -546,7 +546,7 @@ function colorSheet(id, k) {
   const sw = (l, c) => `<button class="csw${(w.color || '') === c ? ' on' : ''}" data-act="setcolor" data-v="${E(c)}" data-k="${E(w.key)}" aria-label="${E(l)}"><i style="background:${c || 'var(--lblue)'}"></i><span>${E(l)}</span></button>`;
   return `<div class="sheetbg" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div><h2>Color for ${E(w.name)}</h2>
     <div class="cprev"><span style="color:${w.color || 'var(--lblue)'}">${E(w.name)}</span><small>how the name shows in bout lineups</small></div>
-    <div class="cgrid">${sw('Standard', '')}${WCOLORS.map(([l, c]) => sw(l, c)).join('')}</div>
+    <div class="cgrid">${sw('Standard', '')}${WCOLORS.filter(x => !(typeof THEME !== 'undefined' && THEME.shown() === 'bk' && (x[0] === 'Blaze' || x[0] === 'Neon Orange'))).map(([l, c]) => sw(l, c)).join('')}</div>
     <button class="btn" data-act="closesheet">Done</button></div></div>`;
 }
 function followsT(id, team) { return fol(id).teams.includes(team); }
@@ -2281,7 +2281,7 @@ function profilePage(id, m, rest) {
   const td = []; for (const e of ev) for (const r of e.r || []) if (byN.has(nm(r[1]))) td.push([r, e]);
   if (td.length) b += `<div class="pfsec"><b>Against this bracket</b></div><div class="pfe">` + td.map(([r, e]) => `<div class="pfr ${r[0] === 'W' ? 'w' : 'l'}"><i>${r[0]}</i><span class="o">${oppLink(r[1])}<small>${E(String(r[2] || '').toUpperCase())}</small><em>${E(shortEv(e.n))} · ${E(evDate(e.d))}</em></span><span class="h">${E(recHow(r))}</span></div>`).join('') + '</div>';
   // how he wins (career)
-  if (W) { const cols = [['F', F, 'Fall', '#3b82f6'], ['TF', T, 'Tech', '#60a5fa'], ['MD', MJ, 'Major', '#93c5fd'], ['DEC', D, 'Dec', '#cbd5e1'], ['O', O, 'Other', '#475569']];
+  if (W) { const cols = [['F', F, 'Fall', 'var(--hw1,#3b82f6)'], ['TF', T, 'Tech', 'var(--hw2,#60a5fa)'], ['MD', MJ, 'Major', 'var(--hw3,#93c5fd)'], ['DEC', D, 'Dec', 'var(--hw4,#cbd5e1)'], ['O', O, 'Other', 'var(--hw5,#475569)']]; // a color scheme may set --hw1…5 (theme.js); unset, these are the colors they always were
     b += `<div class="pfsec pfa" id="pf-how"><b>How he wins</b><span>${W} wins</span></div><div class="pfwt"><div class="bar">${cols.filter(c => c[1]).map(c => `<i style="flex:${c[1]};background:${c[3]}"></i>`).join('')}</div><div class="lg">${cols.map(c => `<button class="${m.ui.pfw === c[0] ? 'on' : ''}" data-act="pfwin" data-v="${c[0]}"><b>${c[1]}</b><span><em style="background:${c[3]}"></em>${c[2]}</span></button>`).join('')}</div></div>`; }
   // season by season
   if (C.length) b += `<div class="pfsec pfa" id="pf-sea"><b>Season by season</b></div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="pf-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
@@ -2439,7 +2439,7 @@ function ixBody(v, k, o = {}) {
   if (o.m) { const p = o.p, mates = new Set(ents.filter(x => x.key !== p.key && (p.ents || [p]).some(q => entIn(x, q.wt, q.div))).map(x => nm(x.name)));
     const d0 = String(o.m.info.start || '').slice(0, 10), td = (v.b || []).filter(r => mates.has(nm(r[5])) && !(r[0] >= d0 && String(r[1]) === String(o.id)));
     if (td.length) b += `<div class="pfsec"><b>Against this bracket</b></div><div class="pfe">` + td.map(r => row(r, `${shortEv((v.ev[r[1]] || [r[1]])[0])} · ${evDate(r[0])}`)).join('') + '</div>'; }
-  if (W) { const cols = [['F', F, 'Fall', '#3b82f6'], ['TF', T, 'Tech', '#60a5fa'], ['MD', MJ, 'Major', '#93c5fd'], ['DEC', D, 'Dec', '#cbd5e1'], ['O', O, 'Other', '#475569']];
+  if (W) { const cols = [['F', F, 'Fall', 'var(--hw1,#3b82f6)'], ['TF', T, 'Tech', 'var(--hw2,#60a5fa)'], ['MD', MJ, 'Major', 'var(--hw3,#93c5fd)'], ['DEC', D, 'Dec', 'var(--hw4,#cbd5e1)'], ['O', O, 'Other', 'var(--hw5,#475569)']]; // a color scheme may set --hw1…5 (theme.js); unset, these are the colors they always were
     b += `<div class="pfsec pfa" id="wl-how"><b>How he wins</b><span>${W} wins</span></div><div class="pfwt"><div class="bar">${cols.filter(c => c[1]).map(c => `<i style="flex:${c[1]};background:${c[3]}"></i>`).join('')}</div><div class="lg">${cols.map(c => `<button tabindex="-1"><b>${c[1]}</b><span><em style="background:${c[3]}"></em>${c[2]}</span></button>`).join('')}</div></div>`; }
   if (C.length) b += `<div class="pfsec pfa" id="wl-sea"><b>Season by season</b>${ixg ? '<span>From the index</span>' : ''}</div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="wl-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
   // every bout in the index, by season, then event (newest first); an event's bouts open with a tap, the latest two open to start
@@ -2510,7 +2510,7 @@ function menuSheet() {
   const own = m.owner ? row('mgo', ' data-h="people"', MI.people, 'People', m.n ? `${m.n} waiting` : '', m.n || '') : ''; // Quick add is off (Neil, 2026-12-09: "lets turn off the quick add for now")
   const bell = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
-  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${ACC.on && ACC.me() ? row('sugmenu', '', '★', 'Suggestions', SUG.sum(), '') : ''}${own}</div></div>`;
+  return `<div class="sheetbg mdbg" data-act="closesheet"><div class="mdrop" data-stop="1">${row('mgo', ' data-h="alerts"', bell, 'Alerts', ALERTS.n ? ALERTS.n + ' unread' : (ALERTS.list.length ? 'All read' : 'None yet'), ALERTS.n || '')}${sev ? row('sendev', '', SHARE_ICON, 'Send this event', '', '') : ''}${row('mgo', ' data-h="wl"', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>', 'Wrestler lookup', '', '')}${row('shareapp', '', SHARE_ICON, 'Share MatSideLIVE', '', '')}${row('mgo', ' data-h="notif"', bell, 'Alert settings', NOTIFY.on ? 'On' : 'Off', '')}${ACC.on && ACC.me() ? row('sugmenu', '', '★', 'Suggestions', SUG.sum(), '') : ''}${typeof THEME !== 'undefined' ? row('thmenu', '', THEME.icon, 'Color theme', THEME.name(), '') : ''}${own}</div></div>`;
 }
 // ---- Send this event to someone on MatSideLIVE (Neil, 2026-12-09: "the ability to send events to other users of the app, but do not preassign
 // the user's favorites"; "Just a simple list of all approved users. You can pick one or all users in the list. There is no select all button"; "Only show 1st name").
@@ -2598,6 +2598,9 @@ document.addEventListener('click', async e => {
     case 'inbx': INBOX.done(v); return render();
     case 'wltf': { const t = a.dataset.t, st = Store.get(), on = (st.ft || []).some(x => ftKey(x) === ftKey(t)); st.ft = on ? st.ft.filter(x => ftKey(x) !== ftKey(t)) : [...(st.ft || []), t]; Store.set(st); LOG(on ? 'unfollowed team' : 'followed team', { detail: t + ' (lookup)' }); const el = document.getElementById('wlres'); if (el && route()[1] !== 't') { el.innerHTML = wlList(); return; } return render(); }
     case 'sugmenu': { const d = sheetOpen?.querySelector('.mdrop'); if (d) d.innerHTML = SUG.menu(); return; }
+    // ☰ › Color theme (theme.js; Neil, 2026-12-26): its own menu as Suggestions has; a tap changes the scheme at once and saves it with the profile
+    case 'thmenu': { const d = sheetOpen?.querySelector('.mdrop'); if (d) d.innerHTML = THEME.menu(); return; }
+    case 'thset': { const k = a.dataset.k || ''; if (THEME.cur() !== k) LOG('color theme', { detail: THEME.name(k) }); THEME.set(k); const d = sheetOpen?.querySelector('.mdrop'); if (d) d.innerHTML = THEME.menu(); return; }
     case 'sugback': { const d = sheetOpen?.querySelector('.mdrop'), t = document.createElement('div'); t.innerHTML = menuSheet(); if (d) d.innerHTML = t.querySelector('.mdrop').innerHTML; return; }
     case 'sugt': { const st = Store.get(), k = a.dataset.k, on = SUG.on(k); st.sugt = { ...(st.sugt || {}), [k]: on ? 0 : 1 }; Store.set(st); LOG(`${on ? 'turned off' : 'turned on'} ${k === 'd' ? 'dual' : 'tournament'} suggestions`, {}); a.classList.toggle('on', !on); a.setAttribute('aria-checked', String(!on)); if (route()[0] === 'home') render(); return; }
     case 'sugadd': SUG.add(a.dataset.id); return render();
@@ -2757,7 +2760,7 @@ async function freshCheck() {
   }
   NOTIFY.onRender(() => { if (route()[0] === 'notif') render(); });
   let booting = true; // an alert that opened the app goes first, so My Events never flashes on the way to it
-  ACC.init(() => { if (!booting) render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
+  ACC.init(() => { try { THEME.sync(); } catch (e) {} if (!booting) render(); NOTIFY.sync(); NOTIFY.refresh(); }); // once approved: this phone's events and follows to the Mac, push address kept fresh
   alertGo(true).then(go => { BOOTLOG.go = go; BOOTLOG.goAt = Math.round(performance.now()); booting = false; BOOTING = false; render(); });
   setTimeout(() => { try { if (ACC.me()) ACC.write('PATCH', `/push/${ACC.me().uid}/diag`, { ...BOOTLOG, at: Date.now() }).catch(() => {}); } catch (e) {} }, 6000);
   setInterval(() => { if (!document.hidden && route()[0] === 'e' && Date.now() - lastRender > 5000) soft(); }, 10000); // keep "updated … ago" honest

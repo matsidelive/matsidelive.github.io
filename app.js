@@ -857,7 +857,7 @@ const ALERTS = (() => {
   }
   return { load, read, get list() { return list; }, isNew: id => unread.has(id), get n() { return list.filter(r => unread.has(r.id)).length; }, get ready() { return ready; } };
 })();
-const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], place: ['PLACE', 'rs'], brackets: ['BRKT', 'br'], team: ['TEAM', 'br'], start: ['START', 'br'], entered: ['ENTRY', 'br'], sent: ['SENT', 'br'], request: ['ACCESS', 'br'] };
+const ATYPE = { deck: ['DECK', 'dk'], mat: ['MAT', 'mt'], result: ['', 'rs'], place: ['PLACE', 'rs'], brackets: ['BRKT', 'br'], team: ['TEAM', 'br'], start: ['START', 'br'], entered: ['ENTRY', 'br'], sent: ['SENT', 'br'], request: ['ACCESS', 'br'], sched: ['SCHED', 'br'] };
 function alertTag(r) { const t = ATYPE[r.typ] || ['ALERT', 'br']; return r.typ === 'result' ? (/ won /.test(r.body) ? ['WON', 'rs'] : ['LOST', 'br']) : t; }
 function alertWhen(at) { const m = Math.round((Date.now() - at) / 6e4); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; const d = new Date(at), t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); return new Date().toDateString() === d.toDateString() ? t : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + t; }
 function alertEv(r) { if (r.ev) return r.ev; const m = String(r.url).match(/#(?:e|add)\/(\d+)/); return (m && Store.ev(m[1])?.title) || (r.typ === 'request' ? 'MatSideLIVE' : ''); }

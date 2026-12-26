@@ -805,6 +805,20 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   }
   document.addEventListener('click', e => { if (ASK && on() && !(e.target.closest && e.target.closest('[data-tm="star"]'))) { ASK = ''; if (IN && typeof render === 'function') render(true); } }, true); // a tap anywhere else takes "Unfollow?" back
 
+  // a row opened from a link (#tm/sched/o/<row key>) is brought back to the top while its details load and the page grows under it (a data redraw
+  // also puts the page back where it was, and a first open waits for the data). Stops once it has held still, at a touch or a key, or on leaving Schedule.
+  let SEEK = 0;
+  function seek(k) {
+    const id = ++SEEK, quit = () => { if (id === SEEK) SEEK++; }; let n = 0, same = 0, last = -1;
+    ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(t => addEventListener(t, quit, { once: true, capture: true, passive: true }));
+    const f = () => {
+      if (id !== SEEK || !on() || location.hash !== '#tm/sched') return;
+      const b = typeof SC === 'function' && SC(), el = b && [...b.querySelectorAll('.srow.open')].find(x => x.dataset.k === k);
+      if (el) { const y = Math.max(0, el.offsetTop - b.offsetTop - 6); if (Math.abs(b.scrollTop - y) > 1) b.scrollTop = y; same = b.scrollTop === last ? same + 1 : 0; last = b.scrollTop; }
+      if (++n < 24 && same < 4) setTimeout(f, 250);
+    };
+    setTimeout(f, 60);
+  }
   function route(r) {
     const tm = r[0] === 'tm';
     if (!on()) { sync(false); if (tm) { try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} } return null; }
@@ -812,6 +826,14 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     sync(true); if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
     if (typeof TEAMX !== 'undefined') { const p = TEAMX.route(r); if (p) return p; } // TEAMX
     const c = routeC(r); if (c != null) return c; // Roster, wrestler, opponent, Stats, Matchups
+    if (r[1] === 'sched' && r[2] === 'o' && r[3]) { // a tapped schedule-change alert (tools/matside_team.py): Schedule with that row opened and scrolled to, as a rowgo tap does
+      if (!want([['season'], ['schedule'], ['tournaments', '_order']])) return shellT('Schedule', 'sched', waitB(), strip());
+      const s = SCH().find(x => skey(x) === r[3]), x = (s && s.genders) || [];
+      if (s && s.team !== 'Team' && (s.endDate || s.date) >= todayET()) { if (!x.includes(SIDE) && !(SIDE === 'boys' && x.includes('jv'))) SIDE = x.includes('girls') && !x.includes('boys') && !x.includes('jv') ? 'girls' : 'boys'; LEV = 'all'; OPEN = r[3]; GOTO = OPEN; seek(OPEN); }
+      else OPEN = ''; // the event is over or off the schedule: Schedule, with no row opened
+      try { history.replaceState(history.state, '', location.pathname + location.search + '#tm/sched'); } catch (e) {} CURH = location.hash; // the address is Schedule's own from here: the row can be closed, and Back leaves as usual
+      return schedPage(false);
+    }
     return r[1] === 'sched' ? schedPage(r[2] === 'r') : homePage();
   }
   // My Events with the switch on: My Events | War Eagles Wrestling under the page (no bar for anyone else, as published)

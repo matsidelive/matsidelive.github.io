@@ -21,6 +21,10 @@ const NOTIFY = (() => {
   let P = ls.get('msl_push', { on: false, types: { ...DEF }, skip: {} });
   P.types = { ...DEF, ...(P.types || {}) }; P.skip = P.skip || {};
   let msg = '', busy = false;
+  // Schedule changes (key sched; the Mac's tools/matside_team.py sends them): only a phone with DC Wrestling (ACC.team, ACC.device.phone) sees the row. On unless
+  // switched off, and written to P.types only when its switch is tapped, so for everyone else the screen, /push and the profile are as before.
+  const tm = () => { try { return !!ACC.team && !!ACC.device.phone; } catch (e) { return false; } }; // phones only: the team section isn't on iPad, Mac or PC, and the Mac sends these to phones only
+  const schedOn = () => P.types.sched !== false;
 
   const standalone = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
   const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -85,12 +89,13 @@ const NOTIFY = (() => {
       place: '<circle cx="12" cy="9" r="5"/><path d="m9 13.5-1.5 7L12 18l4.5 2.5-1.5-7"/>',
       brackets: '<path d="M4 5h5v5H4M4 14h5v5H4M9 7.5h3v9H9M12 12h4M16 9h4v6h-4z"/>',
       start: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
-      team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/>' };
+      team: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"/>',
+      sched: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/><path d="M12 12.5v3l2 1.2"/>' };
     const ico = k => `<span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg></span>`;
     if (!can() || !standalone()) return head('Off') + `<main class="body acc"><div class="card ntc"><div class="ntb">${BELL.replace('18', '40').replace('18', '40')}</div><div class="ntt">Open MatSideLIVE from its Home Screen icon</div>${/iPhone/.test(navigator.userAgent) ? '<div class="mut">iOS 16.4 or later</div>' : ''}</div></main>`;
     if (!P.on || perm() !== 'granted') {
       const denied = perm() === 'denied' || msg === 'denied';
-      const list = TYPES.map(([k, n]) => `<div class="nit dim">${ico(k)}<div class="ntx"><b>${E(n)}</b></div>${sw(false, 'x', '', true)}</div>`).join('');
+      const list = TYPES.map(([k, n]) => `<div class="nit dim">${ico(k)}<div class="ntx"><b>${E(n)}</b></div>${sw(false, 'x', '', true)}</div>`).join('') + (tm() ? `<div class="nit dim">${ico('sched')}<div class="ntx"><b>Schedule changes</b></div>${sw(false, 'x', '', true)}</div>` : '');
       return head('Off') + `<main class="body acc nslk"><div class="nhero"><span class="nbell">${BELL.replace('width="18" height="18"', 'width="26" height="26"')}</span><div class="ntx"><b>Alerts</b></div>${denied ? '' : `<button class="btn nonb" data-nt="on"${busy ? ' disabled' : ''}>${busy ? 'Turning on…' : 'Turn on'}</button>`}</div>
         ${denied ? `<div class="ntw">Blocked. Settings › Notifications › MatSideLIVE</div>` : `<div class="mut ntm">Tap Allow when asked</div>`}
         ${msg === 'fail' ? '<div class="ntw">Didn’t turn on. Check your connection.</div>' : ''}
@@ -102,7 +107,7 @@ const NOTIFY = (() => {
     const none = !F.w.length && !F.t.length ? `<div class="mut" style="margin:4px 2px 10px">Not following anyone yet</div>` : '';
     return head('On') + `<main class="body acc nslk"><div class="nhero"><span class="nbell">${BELL.replace('width="18" height="18"', 'width="26" height="26"')}</span><div class="ntx"><b>Alerts</b></div>${sw(true, 'master')}</div>${none}
       <h3 class="nh">Your wrestlers</h3><div class="nset">${TYPES.filter(t => t[4] === 'w').map(row).join('')}</div>
-      <h3 class="nh">Events and teams</h3><div class="nset">${TYPES.filter(t => t[4] !== 'w').map(row).join('')}</div>
+      <h3 class="nh">Events and teams</h3><div class="nset">${TYPES.filter(t => t[4] !== 'w').map(row).join('')}</div>${tm() ? `<h3 class="nh">DC Wrestling</h3><div class="nset"><div class="nit${schedOn() ? '' : ' dim'}">${ico('sched')}<div class="ntx"><b>Schedule changes</b></div>${sw(schedOn(), 'type', 'sched')}</div></div>` : ''}
       ${msg === 'fail' ? '<div class="ntw">Couldn’t save that. Check your connection.</div>' : ''}</main>`;
   }
   document.addEventListener('click', e => {
@@ -111,7 +116,7 @@ const NOTIFY = (() => {
     const k = a.dataset.nt, v = a.dataset.v;
     if (k === 'on') return turnOn();
     if (k === 'master') return setOn(false);
-    if (k === 'type') { P.types[v] = !P.types[v]; later(); return rerender(); }
+    if (k === 'type') { P.types[v] = v === 'sched' ? !schedOn() : !P.types[v]; later(); return rerender(); }
     if (k === 'skip') { const t = a.dataset.k, L = P.skip[t] || []; P.skip[t] = L.includes(v) ? L.filter(x => x !== v) : [...L, v]; later(); return rerender(); }
   });
   // a phone whose alerts were on keeps its push address fresh (browsers can change it)

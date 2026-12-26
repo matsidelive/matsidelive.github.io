@@ -196,7 +196,11 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const HOUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>';
   const ICAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
   // My Events | Team · Schedule. Roster, Stats and Matchups join the bar when their screens are built: a tab that opens nothing isn't shown.
-  const bar = a => `<nav class="tabs tmb"><div><a class="tab home" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dc${a === 'team' ? ' on' : ''}" href="#tm"><i class="dci"><img class="dctab" src="${IMG}dc${a === 'team' ? '' : '-off'}.png" alt=""></i>Team</a><a class="tab${a === 'sched' ? ' on' : ''}" href="#tm/sched"><i>${ICAL}</i>Schedule</a></div></nav>`;
+  // Roster, Stats and Matchups carry the Davie app's own icons (Neil, 2026-12-26)
+  const IROS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 10h1M12 10h4M8.5 14h1M12 14h4M8.5 18h1M12 18h4"/></svg>';
+  const ISTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>';
+  const IMU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.9" cy="9.3" r="2.3"/><path d="M0.5 19.5v-1a3.4 3.4 0 0 1 6.8 0v1"/><circle cx="20.1" cy="9.3" r="2.3"/><path d="M16.7 19.5v-1a3.4 3.4 0 0 1 6.8 0v1"/><path d="M10.6 12.5l1.4 3.8 1.4-3.8"/></svg>';
+  const bar = a => `<nav class="tabs tmb"><div><a class="tab home" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dc${a === 'team' ? ' on' : ''}" href="#tm"><i class="dci"><img class="dctab" src="${IMG}dc${a === 'team' ? '' : '-off'}.png" alt=""></i>Team</a><a class="tab${a === 'sched' ? ' on' : ''}" href="#tm/sched"><i>${ICAL}</i>Schedule</a><a class="tab${a === 'ros' ? ' on' : ''}" href="#tm/roster"><i>${IROS}</i>Roster</a><a class="tab${a === 'stats' ? ' on' : ''}" href="#tm/stats"><i>${ISTA}</i>Stats</a><a class="tab${a === 'mu' ? ' on' : ''}" href="#tm/mu"><i>${IMU}</i>Matchups</a></div></nav>`;
   const homeBar = () => `<nav class="tabs hm2"><div><a class="tab home on" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dcl" href="#tm" aria-label="${E(C.bar)}"><img class="dctab" src="${IMG}dc.png" alt=""><b class="dcn">${E(C.bar)}</b></a></div></nav>`;
   function status() { // UPCOMING · day, date · time, or LIVE: the same line on every team screen; it opens the event
     const lv = liveT();
@@ -206,10 +210,10 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const t = todayET(), d = n.date < t ? t : n.date, tm = d === n.date ? stime(n) : '', end = tm ? ' · ' + E(tm) : '';
     return `<a${rowA(n)} data-sh="· ${md(d)}${end}"><b class="tks">UPCOMING</b><span>· ${dlab(d)}${end}</span></a>`;
   }
-  function shellT(tag, active, body, strip) {
+  function shellT(tag, active, body, strip, back) {
     const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     const sea = typeof all('season') === 'string' ? all('season') : '';
-    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header><main class="body">${cssOk ? body : ''}</main>${bar(active)}`;
+    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? '<a class="hbk" href="#back" aria-label="Back">‹</a>' : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header><main class="body">${cssOk ? body : ''}</main>${bar(active)}`;
   }
   const waitB = () => ERR || !navigator.onLine && !VER ? `<div class="tmno">${ERR === 'none' ? 'No team data' : 'Can’t reach MatSideLIVE'}</div>` : '<div class="tml"><i></i><i class="s"></i><i></i><i></i></div>';
   const h2 = (a, b) => `<div class="dh2"><span>${a}</span>${b || ''}</div>`;
@@ -230,9 +234,9 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   function following() {
     const rows = []; for (const f of folFw()) { const x = WR().find(w => sameName(w.name, f.name)); if (x && !rows.some(r => r[0] === x)) rows.push([x, f]); }
     if (!rows.length) return '';
-    return h2('Following') + '<div class="sl">' + rows.map(([x, f]) => { const m = (x.matches || []).filter(y => y.wl === 'W' || y.wl === 'L').sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).pop(), st = x.stats || {};
+    return h2('Following', '<a class="go" href="#tm/roster">Roster ›</a>') + '<div class="sl">' + rows.map(([x, f]) => { const m = (x.matches || []).filter(y => y.wl === 'W' || y.wl === 'L').sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).pop(), st = x.stats || {};
       const col = f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : '';
-      return `<a class="ltr${m && m.wl === 'L' ? ' lo' : ''}"><span class="w">${E(x.latest || (x.weights || [])[0] || '')}</span><div><b><em${col ? ` style="color:${E(col)}"` : ''}>★</em>${E(dname(x.name))}${st.w != null ? ` · ${st.w}-${st.l}` : ''}</b>${m ? `<span>${m.wl === 'W' ? 'Won' : 'Lost'} · ${E(m.result || '')} · ${E(dname(m.opp))} · ${md(m.date)}</span>` : ''}</div><i></i></a>`; }).join('') + '</div>';
+      return `<a class="ltr${m && m.wl === 'L' ? ' lo' : ''}" href="#tm/w/${E(x.slug)}"><span class="w">${E(x.latest || (x.weights || [])[0] || '')}</span><div><b><em${col ? ` style="color:${E(col)}"` : ''}>★</em>${E(dname(x.name))}${st.w != null ? ` · ${st.w}-${st.l}` : ''}</b>${m ? `<span>${m.wl === 'W' ? 'Won' : 'Lost'} · ${E(m.result || '')} · ${E(dname(m.opp))} · ${md(m.date)}</span>` : ''}</div><i></i></a>`; }).join('') + '</div>';
   }
   const sideA = (h, g) => ` href="#${h}" data-tm="side" data-g="${g}"`;
   function tiles(g) {
@@ -242,7 +246,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (le && le.tour) { const [pl] = tscore(le.tour); lt = `<a${xA('tour', le.tour.id) || evA(fid(le.tour.flo), le.tour.name)}><small>LAST EVENT</small><b>${E(pl || '–')}</b>${le.tour.teamCount ? `<span>of ${E(le.tour.teamCount)}</span>` : ''}</a>`; } // TEAMX
     else if (le) { const d = dualsOf(le.ev), s = srow(le.date, g), nm = s ? s.name : le.ev.name, one = d.length === 1 && !multi(nm), wn = d.filter(x => x.wl === 'W').length;
       lt = `<a${xA('ev', le.ev.id) || (one ? evA(fid(le.ev.flo), nm) : sideA('tm/sched/r', g))}><small>LAST EVENT</small><b>${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn}`}</b><span>${d.length === 1 ? E(oname(d[0].opp)) : 'duals'}</span></a>`; } // TEAMX
-    return `<div class="slab">${g === 'boys' ? 'Boys' : 'Girls'}</div><div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${w}-${l}</b></a>${lt}<a><small>RANKED</small><b>${rk}</b><span>top 10</span></a><a${sideA('tm/sched', g)}><small>LEFT</small><b>${mine(g).length}</b><span>events</span></a></div>`;
+    return `<div class="slab">${g === 'boys' ? 'Boys' : 'Girls'}</div><div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${w}-${l}</b></a>${lt}<a${sideA('tm/roster/stats', g)}><small>RANKED</small><b>${rk}</b><span>top 10</span></a><a${sideA('tm/sched', g)}><small>LEFT</small><b>${mine(g).length}</b><span>events</span></a></div>`;
   }
   function lastRows() { // the last event: both rows when boys and girls wrestled on the same schedule row
     const L = ['boys', 'girls'].map(g => [g, lastEv(g)]).filter(x => x[1]); if (!L.length) return '';
@@ -265,7 +269,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
       // those rows carry no time and list after the timed ones (Tiger Holiday Classic Women's, Dec 22: all 23 bouts stamped 9:32:02 PM)
       const cnt = {}; for (const d of t.davie || []) for (const b of d.bouts || []) if (b.doneAt) cnt[b.doneAt] = (cnt[b.doneAt] || 0) + 1;
       for (const d of t.davie || []) for (const b of d.bouts || []) if ((b.wl === 'W' || b.wl === 'L') && b.doneAt && dayET(b.doneAt) === today) res.push([cnt[b.doneAt] < 4 ? Date.parse(b.doneAt) : 0, d, b, t.gender === 'girls' ? 'G' : 'B', code, t]); // TEAMX (t: the row opens its bout)
-      return `<div class="slab">${t.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(t.name)}${day > 1 ? ' · day ' + day : ''}</div><a class="card evf evd tcd livec"${xA('tour', t.id) || evA(fid(t.flo), t.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i>${pl ? `<b class="big">${E(pl)}${pts ? ' · ' + E(pts.replace(/ pts$/, '')) : ''}</b>` : ''}<span>${t.teamCount ? `of ${E(t.teamCount)} teams · ` : ''}Open event ›</span></div><div class="evdr"><span>Bouts</span><b>${w}-${l}</b><span>Placed</span><b>${(t.davie || []).filter(d => d.place).length}</b><span>Wrestlers</span><b>${(t.davie || []).length}</b></div></a>`; }).join(''); // TEAMX
+      return `<div class="slab">${t.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(t.name)}${day > 1 ? ' · day ' + day : ''}</div><a class="card evf evd tcd livec"${xA('tour', t.id) || evA(fid(t.flo), t.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i>${pl ? `<b class="big">${E(pl)}${pts ? ' · ' + E(pts.replace(/ pts$/, '')) : ''}</b>` : ''}<span>${t.teamCount ? `of ${E(t.teamCount)} teams ` : ''}›</span></div><div class="evdr"><span>Bouts</span><b>${w}-${l}</b><span>Placed</span><b>${(t.davie || []).filter(d => d.place).length}</b><span>Wrestlers</span><b>${(t.davie || []).length}</b></div></a>`; }).join(''); // TEAMX
     res.sort((a, b) => b[0] - a[0]);
     const rows = res.slice(0, 12).map(([ms, d, b, g, code, t]) => { const f = folFw().find(x => sameName(x.name, d.name)), col = f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : ''; // TEAMX (t)
       return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${xA('tb', t.id, (t.davie || []).indexOf(d), (d.bouts || []).indexOf(b))}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))} · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}</span></div><i></i></a>`; }).join(''); // TEAMX
@@ -276,13 +280,13 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (ok) { const n2 = n.concat(tneeds(newestT())); ok = want(n2); if (ok && folMaybe()) ok = want(n2.concat([['wrestlers']])); }
     if (!ok) return shellT('Team', 'team', waitB());
     const rk = RK(), fl = folTeam(), today = todayET(), up = upcoming().filter(s => s.team !== 'Team'), lv = liveT();
-    const ident = `<div class="tid"><img src="${IMG}dc.png" alt=""><div class="tx"><b>${E(C.full)}</b><span>${[rk.team && rk.team.class, rk.conference && rk.conference.name].filter(Boolean).map(E).join(' · ')}</span></div><button class="tfs${fl ? ' on' : ''}" data-tm="fol" aria-label="${fl ? 'Following' : 'Follow'} ${E(C.team)}">${fl ? '★' : '☆'}</button></div>`;
+    const ident = `<div class="tid"><img src="${IMG}dc.png" alt=""><a class="tx" href="#tm/stats"><b>${E(C.full)}</b><span>${[rk.team && rk.team.class, rk.conference && rk.conference.name].filter(Boolean).map(E).join(' · ')}</span></a><button class="tfs${fl ? ' on' : ''}" data-tm="fol" aria-label="${fl ? 'Following' : 'Follow'} ${E(C.team)}">${fl ? '★' : '☆'}</button></div>`;
     if (lv.length) return shellT('Team', 'team', ident + liveBlock(lv) + xF()); // TEAMX
     let next = '';
     if (up[0]) { const s = up[0], tm = stime(s), ms = tm ? etMs(s.date, tm) : 0, tw = town(s.address), dr = s.drive && s.drive !== '–' ? s.drive : '', gm = s.address && venue(s) !== 'Site TBD' ? gmap(s) : '', ml = x => (gm ? `<a class="src" href="${E(gm)}" target="_blank" rel="noopener">${x}</a>` : x), map = gm ? ' · ' + ml('Map') : '';
       next = h2('Up next', `<a${rowA(s)}>${E(s.name)}</a>`) + `<div class="card evf evd tcd"${rowA(s)}><div class="evdl">${ms > Date.now() ? `<i>Starts in</i><b class="evcd dd" data-t="${ms}">${cdText(ms)}</b>` : ms ? `<i>Started</i><b class="tcdt">${E(tm)}</b>` : `<i>Starts</i><b class="tcdt">${E(s.label)}</b>`}<span>${ms ? E(s.label) : ''}${ms ? map : map.replace(/^ · /, '')}</span></div><div class="evdr">${tm ? `<span>Wrestling</span><b>${E(tm)}</b>` : ''}${dr ? `<span>Drive</span><b>${ml(E(dr))}</b>` : ''}${tw ? `<span>Where</span><b>${ml(E(tw))}</b>` : ''}</div></div>`; }
     const coming = up.length > 1 ? h2('Coming up', '<a class="go" href="#tm/sched">Schedule ›</a>') + '<div class="sl sea">' + up.slice(1, 4).map(s => crow(s, today, null, { attr: rowA(s) })).join('') + '</div>' : '';
-    return shellT('Team', 'team', ident + next + h2('Season') + tiles('boys') + tiles('girls') + lastRows() + coming + following() + xF()); // TEAMX
+    return shellT('Team', 'team', ident + next + h2('Season', '<a class="go" href="#tm/stats">Stats ›</a>') + tiles('boys') + tiles('girls') + lastRows() + coming + following() + xF()); // TEAMX
   }
 
   // ---- Schedule (#tm/sched Coming up, #tm/sched/r Results): BOYS | GIRLS and ALL | VAR | JV; a row opens in place to the one details listing
@@ -403,12 +407,411 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   }
 
   // ---- the app asks here first (app.js render): a team page for a phone with the switch, null for everyone else and every other screen
+  // ======================================================================== Roster, wrestler and opponent pages, Stats, Matchups (stage C, 2026-12-26)
+  // Rules behind the numbers are the Davie app's own (its site_template.html, read only): a wrestler's stats and bonus %, the seeding points, the likely
+  // lineup of both teams, who is favored at a weight and the projected team score.
+  const WTS = [106, 113, 120, 126, 132, 138, 144, 150, 157, 165, 175, 190, 215, 285];
+  const rkKey = n => { const p = String(n || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/\s+/); return p.length ? p[p.length - 1] + '|' + (p[0] || '').slice(0, 3) : ''; };
+  const slugOf = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const nkey = n => String(n || '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/[^a-z]/g, '');
+  const isWL = m => m.wl === 'W' || m.wl === 'L', lvOf = m => m.level || 'V';
+  const TMAP = { MFF: 'FOR', INJ: 'FOR', DQ: 'FOR', DEF: 'FOR', SV: 'DEC', TB: 'DEC' };
+  function mst(M) { const s = { w: 0, l: 0, F: 0, TF: 0, MD: 0, DEC: 0, FOR: 0 }; for (const m of M) { if (m.wl === 'W') { s.w++; const c = TMAP[m.type] || m.type; if (c !== 'w' && c !== 'l' && s[c] != null) s[c]++; } else if (m.wl === 'L') s.l++; } return s; }
+  const bonusP = s => (s.w ? Math.round(100 * (s.F + s.TF + s.MD) / s.w) + '%' : '–');
+  const lvm = (x, lv, kind) => (x.matches || []).filter(m => isWL(m) && (!lv || lvOf(m) === lv) && (!kind || m.kind === kind));
+  const lastM = M => M.reduce((a, b) => (b.date >= a.date ? b : a)); // the latest match: the feed lists a day's matches in the order wrestled
+  const rkRows = g => ((RK().wrestlers || {})[g] || []).filter(r => !r.gone);
+  const rkOf = x => rkRows(x.gender === 'girls' ? 'girls' : 'boys').find(r => rkKey(r.name) === rkKey(x.name));
+  const rkLive = x => { const r = rkOf(x); return r && r.rec !== '0-0' ? r : null; };
+  const CLS = () => (RK().team && RK().team.class) || '';
+  function grOf(x) { const y = (all('gradYears') || {})[x.name], end = parseInt(String(all('season') || '').slice(0, 4), 10) + 1; if (y && end) return { 0: 'Sr', 1: 'Jr', 2: 'So', 3: 'Fr' }[y - end] || ''; const r = rkOf(x); return (r && r.gr) || ''; }
+  const f1 = v => (v == null ? '–' : Number(v).toFixed(1));
+  const shortR = m => { const t = TMAP[m.type] || m.type || '', r = String(m.result || ''), s = (r.match(/\d+-\d+/) || [''])[0], tm = (r.match(/\d+:\d\d/) || [''])[0]; return (t + ' ' + (t === 'F' ? tm : s)).trim() || r; };
+  const tcase = n => { const s = String(n || ''); return s && (s === s.toUpperCase() || s === s.toLowerCase()) ? s.toLowerCase().replace(/(^|[\s-])([a-z])/g, (m, p, c) => p + c.toUpperCase()) : s; };
+  const evNm = n => String(n || '').replace(/^\d{4} | \d{4}$/g, '');
+  const seaFrom = () => (parseInt(String(all('season') || '').slice(0, 4), 10) || new Date().getFullYear()) + '-08-01';
+  // what every one of these screens needs before its own pieces: the status line's (and, on an event day, the newest tournament pieces so it can say LIVE)
+  function needs(extra) { const b = [['season'], ['schedule'], ['tournaments', '_order']].concat(extra); if (!want(b)) return false; const t = todayET(); if (SCH().some(s => s.date <= t && t <= (s.endDate || s.date))) want(b.concat(tneeds(newestT()))); return true; }
+  const stripG = () => { const b = (v, l) => `<button class="fc${SIDE === v ? ' on' : ''}" data-tm="g" data-v="${v}"><i>${l}</i></button>`; return `<div class="fchips one fstrip">${b('boys', 'Boys')}${b('girls', 'Girls')}</div>`; };
+  const stripV = () => { const b = (k, v, l, cur, na) => `<button class="fc${cur === v ? ' on' : ''}${na ? ' na' : ''}" data-tm="${k}" data-v="${v}"><i>${l}</i></button>`; // Seeding counts varsity matches only
+    return `<div class="fchips one fstrip">${b('g', 'boys', 'Boys', SIDE)}${b('g', 'girls', 'Girls', SIDE)}<span class="fsep"></span>${b('lv', 'all', 'All', 'v', true)}${b('noop', 'v', 'VAR', 'v')}${b('lv', 'jv', 'JV', 'v', true)}</div>`; };
+  const card = rows => `<div class="dlc">${rows}</div>`;
+
+  // ---- following a wrestler here is MatSideLIVE's app-wide follow (the same list as every event screen): ☆ follows, ★ asks once, then unfollows
+  let ASK = '';
+  const pidOf = x => (String(x.profile || '').match(/\/people\/([A-Za-z0-9]+)-/) || [])[1] || '';
+  const fwIs = x => { const p = pidOf(x); return f => (!!p && [f.pid, ...(f.pids || [])].includes(p)) || sameName(f.name, x.name); };
+  const fwOf = x => folFw().find(fwIs(x));
+  const fcol = f => (f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : '');
+  function star(x, cls) { const f = fwOf(x), c = fcol(f), ask = !!f && ASK === x.slug;
+    return `<button class="${cls || 'fst'}${f ? ' on' : ''}${ask ? ' ask' : ''}" data-tm="star" data-s="${E(x.slug)}" aria-label="${f ? 'Unfollow' : 'Follow'} ${E(dname(x.name))}"${c && !ask ? ` style="color:${E(c)}"` : ''}>${ask ? 'Unfollow?' : f ? '★' : '☆'}</button>`; }
+  const fa = x => { const f = fwOf(x), c = fcol(f); return f ? ` class="fol"${c ? ` style="color:${E(c)}"` : ''}` : ''; };
+  const folSt = x => { const f = fwOf(x), c = fcol(f); return f ? [' fol', c ? ` style="color:${E(c)}"` : ''] : ['', '']; };
+  function starTap(slug) { const x = WR().find(w => w.slug === slug); if (!x) return; const st = Store.get(), is = fwIs(x); st.fw = st.fw || [];
+    if (st.fw.some(is)) { if (ASK !== slug) { ASK = slug; return; } st.fw = st.fw.filter(g => !is(g)); Store.set(st); LOG('unfollowed wrestler', { detail: `${x.name} (DC Wrestling)` }); }
+    else { const p = pidOf(x); st.fw.push({ key: key(x.name, C.team), name: x.name, team: C.team, ...(p ? { pid: p } : {}) }); Store.set(st); LOG('followed wrestler', { detail: `${x.name} (DC Wrestling)` }); }
+    ASK = ''; }
+
+  // ---- Roster (#tm/roster By weight, #tm/roster/stats, #tm/roster/seed)
+  let RSORT = 'f';
+  const rseg = v => '<div class="rseg">' + [['', 'By weight'], ['stats', 'Stats'], ['seed', 'Seeding']].map(([k, t]) => `<a${k === v ? ' class="on"' : ''} data-tm="rv" data-v="${k}"><i>${t}</i></a>`).join('') + '</div>';
+  function rosterWt(L) { // weight, then the varsity and the JV wrestlers side by side; one level picked on the strip is one column
+    const V = {}, J = {}, put = (M, w, it) => (M[w] = M[w] || []).push(it), wl = M => { const w = M.filter(m => m.wl === 'W').length; return [w, M.length - w]; };
+    for (const x of L) { const vm = lvm(x, 'V'), jm = lvm(x, 'JV');
+      if (vm.length || (!jm.length && x.level === 'V')) put(V, vm.length ? lastM(vm).weight : x.latest, [x, wl(vm)]);
+      if (jm.length || (!vm.length && x.level === 'JV')) put(J, jm.length ? lastM(jm).weight : x.latest, [x, wl(jm)]); }
+    const nv = Object.values(V).reduce((a, b) => a + b.length, 0), nj = Object.values(J).reduce((a, b) => a + b.length, 0);
+    const cols = LEV === 'v' ? [['Varsity', V, nv]] : LEV === 'jv' ? [['JV', J, nj]] : nj ? [['Varsity', V, nv], ['JV', J, nj]] : [['Varsity', V, nv]];
+    const ent = ([x, r]) => { const [fc, fs] = folSt(x), sub = [grOf(x), r[0] + r[1] ? `${r[0]}-${r[1]}` : ''].filter(Boolean).join(' · ');
+      return `<div class="e${fc}${ASK === x.slug ? ' ask' : ''}"><a href="#tm/w/${E(x.slug)}"><b${fs}>${E(dname(x.name))}</b><span>${E(sub)}</span></a>${star(x)}</div>`; };
+    const wts = [...new Set(cols.flatMap(c => Object.keys(c[1])))].map(Number).sort((a, b) => a - b), one = cols.length === 1 ? ' one' : '';
+    const rows = wts.map(w => `<div class="vjr${one}"><span class="wtc">${w}</span>${cols.map(c => `<div class="c">${(c[1][w] || []).slice().sort((a, b) => b[1][0] - a[1][0]).map(ent).join('')}</div>`).join('')}</div>`).join('');
+    return `<div class="vjh${one}"><span>WT</span>${cols.map(c => `<span>${c[0].toUpperCase()} · ${c[2]}</span>`).join('')}</div>` + (rows ? `<div class="vjl">${rows}</div>` : '');
+  }
+  function rosterStats(L) { // RankWrestlers ranks at the top; the table sorts by the column tapped
+    const lv = LEV === 'v' ? 'V' : LEV === 'jv' ? 'JV' : '', rw = rkRows(SIDE).filter(r => r.rec !== '0-0'), cls = CLS();
+    const cards = [['#1', rw.filter(r => r.rank === 1).length], ['TOP 5', rw.filter(r => r.rank <= 5).length], ['TOP 10', rw.filter(r => r.rank <= 10).length], ['RANKED', rw.length]].map(([a, b]) => `<a data-tm="sort" data-v="rk"><small>${a}</small><b>${b}</b></a>`).join('');
+    const T = []; for (const x of L) { const M = lvm(x, lv); if (lv && !M.length) continue; const s = mst(M), r = rkLive(x); T.push({ x, wt: lv && M.length ? lastM(M).weight : x.latest, w: s.w, l: s.l, f: s.F, bon: s.w ? Math.round(100 * (s.F + s.TF + s.MD) / s.w) : null, r }); }
+    const nn = (a, b, d) => (a == null) - (b == null) || (a == null ? 0 : d * (a - b)), by = { f: (a, b) => b.f - a.f || b.w - a.w || a.wt - b.wt, w: (a, b) => b.w - a.w || a.l - b.l || a.wt - b.wt, b: (a, b) => nn(a.bon, b.bon, -1) || b.w - a.w, wt: (a, b) => a.wt - b.wt || b.w - a.w,
+      rk: (a, b) => nn(a.r && a.r.rank, b.r && b.r.rank, 1) || a.wt - b.wt, sc: (a, b) => nn(a.r && a.r.score, b.r && b.r.score, -1) || a.wt - b.wt, n: (a, b) => (dname(a.x.name) < dname(b.x.name) ? -1 : 1) };
+    T.sort(by[RSORT] || by.f);
+    const so = k => (RSORT === k ? ' class="so"' : ''), hd = (k, t) => `<span${so(k)} data-tm="sort" data-v="${k}">${t}${RSORT === k ? ' ▾' : ''}</span>`;
+    const tr = T.map(t => { const [fc, fs] = folSt(t.x); return `<a class="str${fc}" href="#tm/w/${E(t.x.slug)}"><span class="wtc${RSORT === 'wt' ? ' so' : ''}">${E(t.wt)}</span><b${fs}>${E(dname(t.x.name))}</b><span${so('w')}>${t.w}-${t.l}</span><span${so('f')}>${t.f}</span><span${so('b')}>${t.bon == null ? '–' : t.bon + '%'}</span><span class="rk${RSORT === 'rk' ? ' so' : ''}">${t.r ? '#' + E(t.r.rank) : '–'}</span><span${so('sc')}>${t.r ? f1(t.r.score) : '–'}</span></a>`; }).join('');
+    return h2(`${E(cls)} rank at weight`) + `<div class="stt four">${cards}</div><div class="sth">${hd('wt', 'WT')}${hd('n', 'NAME')}${hd('w', 'W–L')}${hd('f', 'FALLS')}${hd('b', 'BONUS')}${hd('rk', E(cls) || 'RANK')}${hd('sc', 'SCORE')}</div>` + (tr ? `<div class="stl">${tr}</div>` : '');
+  }
+  function rosterSeed(L) { // seeding points: 100 × varsity wins ÷ varsity matches (at least 15 counted; girls 7), plus last season's state points
+    const MIN = SIDE === 'girls' ? 7 : 15, ST = (SIDE === 'boys' && RK().state2026 && RK().state2026.places) || {}, S = [];
+    for (const x of L) { const M = lvm(x, 'V'); if (!M.length) continue; const w = M.filter(m => m.wl === 'W').length, st = ST[String(x.name).split(/\s+/).pop().toLowerCase().replace(/[^a-z]/g, '')], p = 100 * w / Math.max(M.length, MIN);
+      S.push({ x, wt: lastM(M).weight, w, m: M.length, p, st, tot: p + (st ? st[0] : 0) }); }
+    S.sort((a, b) => b.tot - a.tot);
+    const nm = s => { const [fc, fs] = folSt(s.x); return [fc, `<b${fs}>${E(dname(s.x.name))}</b>`]; };
+    const fin = S.filter(s => s.st).map(s => `<a class="stf" href="#tm/w/${E(s.x.slug)}">${nm(s)[1]}<span>${E(String(s.st[1]).split(': ').pop().replace(/, /g, ' · '))}</span><i>+${E(s.st[0])}</i></a>`).join('');
+    const sr = S.map(s => `<a class="str sd${nm(s)[0]}" href="#tm/w/${E(s.x.slug)}"><span class="wtc">${E(s.wt)}</span>${nm(s)[1]}<span>${s.w}</span><span>${s.m}</span><span>${s.p.toFixed(1)}</span><span>${s.st ? '+' + E(s.st[0]) : '–'}</span><span class="so">${s.tot.toFixed(1)}</span></a>`).join('');
+    const yr = (String((RK().state2026 || {}).url || '').match(/\/(20\d\d)-/) || [])[1] || '';
+    return (fin ? h2(`${yr} state finish`.trim()) + `<div class="stl">${fin}</div>` : '') + h2('Seeding points') + '<div class="sth sd"><span>WT</span><span>NAME</span><span>WINS</span><span>MAT</span><span>WIN PTS</span><span>STATE</span><span class="so">TOTAL ▾</span></div>' + (sr ? `<div class="stl">${sr}</div>` : '');
+  }
+  function rosterPage(view) {
+    view = view === 'stats' || view === 'seed' ? view : ''; if (SIDE === 'girls' && LEV === 'jv') LEV = 'all';
+    const st = view === 'seed' ? stripV() : strip();
+    if (!needs([['wrestlers'], ['rankings'], ['gradYears']])) return shellT('Roster', 'ros', rseg(view) + waitB(), st);
+    const L = WR().filter(x => x.gender === SIDE);
+    return shellT('Roster', 'ros', rseg(view) + (view === 'stats' ? rosterStats(L) : view === 'seed' ? rosterSeed(L) : rosterWt(L)), st);
+  }
+
+  // ---- a Davie wrestler's season (#tm/w/<slug>)
+  const EVO = {};
+  // Davie's page at an event (teamx.js, when it is there): the event, and a bout by its place in the feed's event or tournament piece; '' until that piece is in hand
+  const hasX = () => typeof TEAMX !== 'undefined' && !!TEAMX.link;
+  const evPc = id => { const o = D.events?._order, r = Array.isArray(o) ? o.find(q => q[0] === id) : null; return r ? r[1] : id; };
+  const evNeed = (id, kind) => (!hasX() ? [] : kind === 'duals' ? (all('events') !== undefined ? [] : [['events', evPc(id)]]) : tneeds([id]));
+  function boutA(x, m) {
+    if (!hasX()) return '';
+    if (m.kind === 'duals') { const e = EVS().find(q => q.id === m.ev); if (!e) return ''; const i = (e.bouts || []).findIndex(b => b.name === x.name && b.opp === m.opp && String(b.weight) === String(m.weight) && (b.round || '') === (m.round || '')); return i < 0 ? xA('ev', e.id) : ` href="#tm/ev/${E(e.id)}/b/${i}"`; }
+    const t = tours().find(q => q.id === m.ev); if (!t) return '';
+    for (let wi = 0; wi < (t.davie || []).length; wi++) { const d = t.davie[wi]; if (d.name !== x.name) continue; const j = (d.bouts || []).findIndex(b => b.opp === m.opp && (b.round || '') === (m.round || '') && b.wl === m.wl); if (j >= 0) return xA('tb', t.id, wi, j); }
+    return xA('tour', t.id);
+  }
+  const oppA = (name, team) => (name && team ? ` href="#tm/o/${E(slugOf(team))}--${E(slugOf(name))}"` : '');
+  function wrestlerPage(slug) {
+    const wb = [['wrestlers'], ['rankings'], ['gradYears'], ['events', '_order']]; if (!needs(wb)) return shellT('Wrestler', 'ros', waitB(), '', true);
+    const x = WR().find(w => w.slug === slug); if (!x) return shellT('Wrestler', 'ros', '<div class="tmno">Not on the roster</div>', '', true);
+    const am = lvm(x), s = mst(am), r = rkLive(x), rr = rkOf(x), cls = CLS(), wts = [...new Set(am.map(m => m.weight))].sort((a, b) => a - b).join('/') || x.latest;
+    const sub = [C.team, grOf(x), wts, r ? `#${r.rank} ${cls}` : ''].filter(Boolean).map(E).join(' · ');
+    const links = [x.profile && /^https:\/\//.test(x.profile) ? `<a class="src slk" href="${E(x.profile)}" target="_blank" rel="noopener">FloWrestling ›</a>` : '', rr && rr.id ? `<a class="src slk" href="https://www.rankwrestlers.com/wrestler/${E(rr.id)}" target="_blank" rel="noopener">RankWrestlers ›</a>` : ''].filter(Boolean).join('');
+    const tl = [['RECORD', `${s.w}-${s.l}`], ['FALLS', s.F], ['TECH', s.TF], ['MAJOR', s.MD], ['DEC', s.DEC], ['FORFEIT', s.FOR], ['BONUS', bonusP(s)]].map(([a, b]) => `<a><small>${a}</small><b>${b}</b></a>`).join('');
+    const d = mst(lvm(x, '', 'duals')), t = mst(lvm(x, '', 'tournament'));
+    const keys = [...new Set(am.map(m => m.weight + '|' + lvOf(m)))].map(k => k.split('|')).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? 1 : -1));
+    const byw = keys.map(([w, lv]) => { const c = mst(am.filter(m => String(m.weight) === w && lvOf(m) === lv)); return `<div class="wlr"><span class="wtc">${E(w)}</span><span><em class="tg">${E(lv)}</em></span><span class="k">${c.w}-${c.l}</span><span>${c.F}</span><span>${c.TF}</span><span>${c.MD}</span><span>${c.DEC}</span><span>${c.FOR}</span></div>`; }).join('');
+    const evd = {}, evs = {}; for (const m of am) { evd[m.ev] = m.date; (evs[m.ev] = evs[m.ev] || []).push(m); }
+    const PL = {}; for (const p of x.places || []) if (p.place) PL[p.ev] = p;
+    const plc = Object.values(PL).filter(p => evd[p.ev]).sort((a, b) => (evd[a.ev] < evd[b.ev] ? 1 : -1)).map(p => { const xa = xA('tour', p.ev), tg = xa ? 'a' : 'div'; return `<${tg} class="plr"${xa}><b>${E(p.place)}</b><span>${E(p.evName)}</span><i>${md(evd[p.ev])}</i></${tg}>`; }).join('');
+    const more = [], evh = Object.entries(evs).sort((a, b) => (a[1][0].date < b[1][0].date ? 1 : a[1][0].date > b[1][0].date ? -1 : 0)).map(([k, ms], i) => { const c = mst(ms), ok = slug + '|' + k, open = ok in EVO ? EVO[ok] : i === 0, xe = open ? xA(ms[0].kind === 'duals' ? 'ev' : 'tour', k) : ''; if (open) more.push(...evNeed(k, ms[0].kind));
+      return `<div class="wev${open ? ' open' : ''}"><a class="wevh" data-tm="evo" data-k="${E(ok)}" data-o="${open ? 1 : 0}"><i></i><b>${E(ms[0].evName)}</b><span>${md(ms[0].date)} · ${c.w}-${c.l}${PL[k] ? ' · ' + E(PL[k].place) : ''}</span></a>`
+        + (open ? ms.map(m => `<div class="c4b${m.wl === 'L' ? ' lo' : ''}"><span class="wl">${m.wl}</span><a class="o"${oppA(m.opp, m.oppTeam)}><b>${E(dname(tcase(m.opp)) || 'Forfeit')}</b>${m.oppTeam ? ' · ' + E(m.oppTeam) : ''}</a><a class="rs"${boutA(x, m)}>${E(shortR(m))}</a><em class="tg">${E(lvOf(m))}</em></div>`).join('') + (xe ? `<a class="c4x src slk"${xe}>Event ›</a>` : '') : '') + '</div>'; }).join('');
+    if (more.length) needs(wb.concat(more)); // the opened events' own pieces, for the links to each bout
+    const body = `<div class="tid"><img src="${IMG}dc.png" alt=""><div class="tx"><b>${E(dname(x.name))}</b><span>${sub}</span></div>${star(x, 'tfs')}</div>${links ? `<div class="chips">${links}</div>` : ''}`
+      + h2(E(all('season') || 'Season'), `<span>${am.length} matches</span>`) + `<div class="stt seven">${tl}</div><div class="dsp2"><div><small>DUALS</small><b>${d.w}-${d.l}</b></div><div><small>TOURNAMENTS</small><b>${t.w}-${t.l}</b></div></div>`
+      + (byw ? h2('By weight and level') + '<div class="wlh"><span>WT</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span><span>FOR</span></div>' + `<div class="stl">${byw}</div>` : '')
+      + (plc ? h2('Placings') + `<div class="stl">${plc}</div>` : '') + (evh ? h2('Events') + `<div class="stl evl">${evh}</div>` : '');
+    return shellT('Wrestler', 'ros', body, '', true);
+  }
+
+  // ---- an opponent (#tm/o/<team>--<name>): his bouts the feed holds (oppBouts: one bucket of 16 by the key's crc32, as the feed splits it; oppRecent: his team's dual nights)
+  const CRCT = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = s => { let c = 0xFFFFFFFF; for (const b of new TextEncoder().encode(s)) c = CRCT[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const obPiece = k => 'b' + String(crc32(k) % 16).padStart(2, '0');
+  const obKey = (name, team) => (Array.isArray(D.oppBouts?._order) ? D.oppBouts._order : []).find(q => { const a = String(q).split('|'); return rkKey(a[0]) === rkKey(name) && (!team || nkey(a[1] || '').slice(0, 5) === nkey(team).slice(0, 5)); }) || '';
+  const obNeed = list => { const out = []; for (const [n, t] of list) { const k = obKey(n, t); if (k && !out.some(x => x[1] === obPiece(k))) out.push(['oppBouts', obPiece(k)]); } return out; };
+  function oppEvents(name, team) {
+    const out = [], k = obKey(name, team), OB = (k && D.oppBouts[obPiece(k)] && D.oppBouts[obPiece(k)][k]) || {}, tmOf = r => (String(r || '').match(/\d+:\d\d/) || [''])[0];
+    for (const e in OB) { const L = OB[e] || []; if (L.length) out.push({ name: L[0].evName || e, date: L[0].date || '', rows: L.map(b => ({ won: !!b.win, opp: b.opp || '', team: b.oppTeam || '', type: b.type || '', sc: b.me || b.them ? `${b.me}-${b.them}` : '', tm: tmOf(b.res), rnd: b.rnd || '', wt: +b.wt || '' })) }); }
+    const OR = all('oppRecent') || {}, tk = Object.keys(OR).find(t => team && nkey(t).slice(0, 5) === nkey(team).slice(0, 5));
+    for (const e of (tk && OR[tk].events) || []) { const rows = [];
+      for (const d of e.duals || []) for (const b of d.bouts || []) if (rkKey(b.name) === rkKey(name) && b.opp) rows.push({ won: !!b.win, opp: b.opp, team: b.oppTeam || d.opp || '', type: b.type || '', sc: /^\d+-\d+$/.test(b.res || '') && b.type !== 'F' ? b.res : '', tm: tmOf(b.res), rnd: d.round ? d.round + (d.opp ? ' · vs ' + d.opp : '') : 'vs ' + (d.opp || ''), wt: +b.wt || '' });
+      if (!rows.length) continue; const i = out.findIndex(x => x.date === e.date); if (i < 0) out.push({ name: e.name, date: e.date || '', rows }); else if (out[i].rows.length < rows.length) out[i] = { name: out[i].name, date: out[i].date, rows }; }
+    return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+  const oppBoutsOf = (name, team) => oppEvents(name, team).flatMap(e => e.rows.slice().reverse().map(b => ({ ...b, d: e.date, ev: e.name })));
+  const ores = b => { const t = TMAP[b.type] || b.type || ''; return (t + ' ' + (t === 'F' ? b.tm : b.sc)).trim(); };
+  const flip = s => String(s).replace(/(\d+)-(\d+)/, '$2-$1');
+  const oppOf = n => { const id = (EI().opponents || {})[n], o = id && (RK().opponents || {})[id]; return o || null; };
+  const oppGr = (name, team) => { const G = all('oppGrades') || {}, k = Object.keys(G).find(t => nkey(t) === nkey(team)) || Object.keys(G).find(t => nkey(t).slice(0, 5) === nkey(team).slice(0, 5)); return (k && G[k][rkKey(name)]) || ''; };
+  function oppPage(id) {
+    const [ts, ns] = String(id).split('--'), base = [['wrestlers'], ['rankings'], ['eventInfo'], ['oppGrades'], ['oppNights'], ['oppBouts', '_order']];
+    if (!needs(base)) return shellT('Wrestler', 'mu', waitB(), '', true);
+    // who he is: a RankWrestlers roster the feed holds, else the name and team as Davie's own results have them
+    let name = '', team = '', r = null, o = null;
+    for (const q of Object.values(RK().opponents || {})) if (q && slugOf(q.name) === ts) { const x = (q.boys || []).find(z => slugOf(z.name) === ns); if (x) { o = q; r = x; name = x.name; team = q.name; } }
+    const vd = []; for (const x of WR()) for (const m of lvm(x)) if (m.opp && slugOf(m.opp) === ns && slugOf(m.oppTeam) === ts) { vd.push([x, m]); if (!name) { name = tcase(m.opp); team = m.oppTeam; } }
+    if (!name) { const k = (Array.isArray(D.oppBouts?._order) ? D.oppBouts._order : []).find(q => { const a = String(q).split('|'); return slugOf(a[0]) === ns && slugOf(a[1]) === ts; }); if (k) [name, team] = k.split('|'); }
+    if (!name) { const ON = all('oppNights') || {}, tk = Object.keys(ON).find(t => slugOf(t) === ts); for (const nt of (tk && ON[tk]) || []) for (const nm in nt[1] || {}) if (!name && slugOf(nm) === ns) { name = tcase(nm); team = tk; } } // a wrestler only his team's dual nights list
+    if (!name) return shellT('Wrestler', 'mu', '<div class="tmno">No results on file</div>', '', true);
+    const ok = needs(base.concat([['oppRecent']], obNeed([[name, team]]))); // his bouts arrive after the page is up
+    const SB = ok ? oppBoutsOf(name, team).filter(b => b.d >= seaFrom()) : [], lost = {}; for (const b of SB) if (!b.won) { const t = TMAP[b.type] || b.type; lost[t] = (lost[t] || 0) + 1; }
+    const gr = (r && r.gr) || oppGr(name, team), cls = (o && o.cls) || '', ranked = r && r.rec !== '0-0';
+    const sub = [oname(team), gr, r && r.wt, ranked ? `#${r.rank} ${cls}` : ''].filter(Boolean).map(E).join(' · ');
+    const links = r && r.id ? `<a class="src slk" href="https://www.rankwrestlers.com/wrestler/${E(r.id)}" target="_blank" rel="noopener">RankWrestlers ›</a>` : '';
+    const row = (won, a, b, res, date) => `<div class="l5${won ? '' : ' lo'}"><span class="wl">${won ? 'W' : 'L'}</span><span class="o"><b>${a}</b><span>${b}</span></span><span class="sc">${E(res)}<small>${date}</small></span></div>`;
+    const l5 = SB.slice(0, 5).map(b => row(b.won, E(dname(tcase(b.opp)) || 'Forfeit'), [b.team, evNm(b.ev)].filter(Boolean).map(E).join(' · '), ores(b), md(b.d))).join('');
+    const nl = SB.filter(b => !b.won).length, rl = r ? +String(r.rec || '').split('-')[1] || 0 : 0, lt = [['FALL', 'F'], ['TECH', 'TF'], ['MAJOR', 'MD'], ['DEC', 'DEC']].map(([a, k]) => `<a><small>${a}</small><b>${lost[k] || 0}</b></a>`).join('');
+    const rwt = r ? [['WIN %', f1(r.win)], ['ADJ WIN %', f1(r.adj)], ['BEST 3', f1(r.top3)], ['H2H', r.h2h ? (r.h2h > 0 ? '+' : '') + f1(r.h2h) : '0.0'], ['SCORE', f1(r.score)], ['RANK', ranked ? `#${r.rank} ${cls}` : '–']].map(([a, b]) => `<a><small>${a}</small><b>${E(b)}</b></a>`).join('') : '';
+    const ON = all('oppNights') || {}, ntk = Object.keys(ON).find(t => nkey(t) === nkey(team)), NN = ((ntk && ON[ntk]) || []).map(q => { const k = Object.keys(q[1] || {}).find(z => rkKey(z) === rkKey(name)); return k ? [q[0], q[1][k]] : null; }).filter(Boolean);
+    const nts = ok && !l5 && NN.length ? h2('Dual nights', `<span>${NN.reduce((a, q) => a + (+q[1][2] || 0), 0)}-${NN.reduce((a, q) => a + (+q[1][3] || 0), 0)}</span>`) + `<div class="stl">${NN.map(([d, b]) => `<div class="plr"><b>${E(b[0])}</b><span>${E(b[2])}-${E(b[3])}</span><i>${md(d)}</i></div>`).join('')}</div>` : '';
+    vd.reverse().sort((a, b) => (a[1].date < b[1].date ? 1 : a[1].date > b[1].date ? -1 : 0)); const vw = vd.filter(v => v[1].wl === 'L').length;
+    const vdh = vd.map(([x, m]) => `<a class="l5${m.wl === 'L' ? '' : ' lo'}" href="#tm/w/${E(x.slug)}"><span class="wl">${m.wl === 'L' ? 'W' : 'L'}</span><span class="o"><b>${E(dname(x.name))} · ${E(m.weight)}</b><span>${[m.evName, m.round].filter(Boolean).map(E).join(' · ')}</span></span><span class="sc">${E(flip(shortR(m)))}<small>${md(m.date)}</small></span></a>`).join('');
+    const body = `<div class="tid">${lg((EI().logos || {})[team], oname(team))}<div class="tx"><b>${E(dname(name))}</b><span>${sub}</span></div></div>${links ? `<div class="chips">${links}</div>` : ''}`
+      + (l5 ? h2('Last 5') + `<div class="stl">${l5}</div>` : ok ? nts : '<div class="tml" style="margin-top:12px"><i></i></div>')
+      + (SB.length ? h2('Lost by', `<span>${rl > nl ? `${nl} of ${rl} losses` : `${nl} ${nl === 1 ? 'loss' : 'losses'}`}</span>`) + `<div class="stt four">${lt}</div>` : '')
+      + (rwt ? h2('RankWrestlers', `<span>${E(String(r.rec))}${o && o.readAt ? ' · ' + md(String(o.readAt).slice(0, 10)) : ''}</span>`) + `<div class="stt three">${rwt}</div>` : '')
+      + (vdh ? h2(`vs ${E(C.team)}`, `<span>${vw}-${vd.length - vw}</span>`) + `<div class="stl">${vdh}</div>` : '');
+    return shellT('Wrestler', 'mu', body, '', true);
+  }
+
+  // ---- Stats (#tm/stats): the season's numbers and the rankings
+  const canon = n => { const c = Object.keys(EI().logos || {}).filter(k => String(n).includes(k)); return c.length ? c.reduce((a, b) => (b.length > a.length ? b : a)) : n; }; // the feed's own name for a school Flo spells out
+  const shortT = n => (EI().short || {})[n] || n;
+  const lineupsOf = s => (((EI().events || {})[skey(s)] || {}).lineups || []);
+  function statsPage() {
+    const g = SIDE, gl = g === 'girls';
+    if (!needs([['events', '*'], ['rankings'], ['wrestlers'], ['eventInfo']])) return shellT('Stats', 'stats', waitB(), stripG());
+    const T = RK().team || {}, LS = T.lastSeason, LY = T.lastYr || {}, CF = RK().conference, CH = T.duals2026 || {}, today = todayET();
+    let dw = 0, dl = 0, cw = 0, cl = 0; const conf = CF ? CF.teams.map(t => t[0]) : [];
+    for (const e of EVS()) if (e.gender === g) for (const d of dualsOf(e)) { dw += d.wl === 'W'; dl += d.wl === 'L'; if (conf.includes(canon(d.opp))) { cw += d.wl === 'W'; cl += d.wl === 'L'; } }
+    const s = mst(WR().filter(x => x.gender === g).flatMap(x => lvm(x))), bn = s.F + s.TF + s.MD;
+    const t1 = `<div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${dw}-${dl}</b></a><a href="#tm/roster/stats"><small>MATCHES</small><b>${s.w}-${s.l}</b>${s.w + s.l ? `<span>${(100 * s.w / (s.w + s.l)).toFixed(1)}% wins</span>` : ''}</a><a href="#tm/roster/stats"><small>FALLS</small><b>${s.F}</b></a><a href="#tm/roster/stats"><small>BONUS</small><b>${bn}</b><span>of ${s.w} wins</span></a></div>`;
+    const dly = String(LY[C.team] || '').split(' '), rk10 = rkRows(g).filter(r => r.rank != null && r.rank <= 10).length;
+    const t2 = [`<a><small>CLASS</small><b>${E(T.class || '–')}</b></a>`, `<a href="#tm/roster/stats"><small>RANKED</small><b>${rk10}</b><span>top 10</span></a>`, !gl && dly[0] ? `<a><small>LAST YEAR</small><b>${E(dly[0])}</b><span>${E(dly[1] || '')}${CH.champions && CH.champions[C.team] ? ' · champs' : ''}</span></a>` : ''].filter(Boolean);
+    const left = {}; for (const x of upcoming()) if ((x.genders || []).includes(g)) for (const n of lineupsOf(x)) { const c = canon(n); if (!(c in left)) left[c] = [x, lineupsOf(x).indexOf(n)]; }
+    const lyn = n => { const m = /^#(\d+)/.exec(LY[n] || ''); return m ? +m[1] : null; };
+    const hd3 = `<div class="hd"><span>Team</span><span class="c">Date</span>${gl ? '' : '<span class="c">Last yr</span>'}</div>`;
+    const orow = (n, us) => { const l = left[n], r = lyn(n), tag = l && !gl ? 'a' : 'div'; return `<${tag} class="${us ? 'us' : ''}"${l && !gl ? ` href="#tm/mu/${E(l[0].date)}${l[1] ? '/' + l[1] : ''}"` : ''}><b>${E(n)}</b><span class="c">${l ? md(l[0].date) : '–'}</span>${gl ? '' : `<span class="c${r && r <= 20 ? ' t20' : ' no'}">${E(LY[n] || '–')}</span>`}</${tag}>`; };
+    let out = t1 + `<div class="stt n${t2.length}">${t2.join('')}</div>`;
+    if (!gl) { const sd = SCH().find(x => /^State Duals/.test(x.name) && (x.endDate || x.date) >= today), mo = (/\bin (January|February|March|November|December)\b/.exec(T.currentNote || '') || [])[1];
+      out += h2(`${E(all('season') || '')} state dual rank`) + card(T.current ? drow('Rank', `<b>#${E(T.current.rank)}</b> ${E(T.class || '')}${T.current.asOf ? ' · ' + E(T.current.asOf) : ''}${T.current.record ? ' · ' + E(T.current.record) : ''}`) : drow('Posts', [mo, sd ? `seeds State Duals, ${md(sd.date)}` : ''].filter(Boolean).map(E).join(' · ') || 'Not posted'));
+      if (LS && Array.isArray(LS.top)) out += h2('Last season', `<span>${[LS.asOf, LS.count && `${LS.count} teams in ${T.class || ''}`].filter(Boolean).map(E).join(' · ')}</span>`) + '<div class="et ls"><div class="hd"><span class="c">#</span><span>Team</span><span class="c">W-L</span><span class="c">Score</span></div>' + LS.top.map(([i, n, rec, p]) => `<div class="${n === C.team ? 'us' : ''}"><span class="c">${E(i)}</span><b>${E(n)}</b><span class="c">${E(String(rec).replace('–', '-'))}</span><span class="c">${E(p)}</span></div>`).join('') + '</div>'; }
+    if (CF) out += h2('Conference', `<span>${E(CF.name)} · ${cw}-${cl}</span>`) + `<div class="et cf${gl ? ' g2' : ''}">${hd3}${conf.map(n => orow(n, n === C.team)).join('')}</div>`;
+    const nc = Object.keys(left).filter(n => !conf.includes(n));
+    if (nc.length) out += h2('Non-conference left', gl ? '' : `<span>top 20 last year: ${nc.filter(n => (lyn(n) || 99) <= 20).length} of ${nc.length}</span>`) + `<div class="et cf${gl ? ' g2' : ''}">${hd3}${nc.map(n => orow(n)).join('')}</div>`;
+    return shellT('Stats', 'stats', out, stripG());
+  }
+
+  // ---- Matchups (#tm/mu): what is coming and what each row opens, then the duals wrestled
+  const dualA = (e, d, g) => { const id = dualsOf(e).length === 1 && !multi(e.name) ? fid(e.flo) : ''; return id ? evA(id, e.name) : sideA('tm/sched/r', g); }; // a finished dual: the event when it is the night's only dual, else Schedule › Results
+  function muPage() {
+    const g = SIDE; if (!needs([['events', '*'], ['eventInfo']])) return shellT('Matchups', 'mu', waitB(), stripG());
+    const today = todayET(), up = upcoming().filter(s => s.team !== 'Team' && (s.genders || []).includes(g)), nx = up.slice(0, 6);
+    const nrow = s => { const lu = g === 'boys' ? lineupsOf(s) : [], id = listing(s, g) || listing(s, g === 'boys' ? 'girls' : 'boys'), ev = id && !multi(s.name), tm = stime(s);
+      const what = lu.length ? (lu.length === 1 ? 'Lineup' : `${lu.length} lineups`) : ev ? (/^Dual\b/i.test(s.name) ? 'Lineup' : 'Potential matchups') : 'Details', flag = s.date <= today && today <= (s.endDate || s.date) ? 'Today' : s === up[0] ? 'Up next' : '';
+      return `<a class="srow"${lu.length ? ` href="#tm/mu/${E(s.date)}"` : ev ? evA(id, s.name, skey(s)) : ` data-tm="rowgo" data-k="${E(skey(s))}"`}>${slogo(s)}<div class="tx"><div class="sl1"><b>${E(s.name)}</b><u class="sdt${flag ? ' fl' : ''}">${flag ? `<i>${flag}</i>` : ''}${E(s.label)}</u></div><div class="sl2"><span class="sc2">${what} ›</span>${tm ? `<u class="stm">${E(tm)}</u>` : ''}</div></div></a>`; };
+    let pw = 0, pl = 0, past = '';
+    for (const e of EVS().filter(e => e.gender === g).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))) { const dd = dualsOf(e), kind = String(e.name).split(':')[0], s = SCH().find(x => x.date === e.date && (x.genders || []).includes(g)), k2 = dd.length > 1 || (s && multi(s.name)) ? kind : '';
+      for (const d of dd) { const n = canon(d.opp); pw += d.wl === 'W'; pl += d.wl === 'L';
+        past += `<a class="srow"${xA('dual', e.id, (e.duals || []).indexOf(d)) || dualA(e, d, g)}>${lg((EI().logos || {})[n], oname(n))}<div class="tx"><b>${E(shortT(oname(n)))}</b><span>${E(e.label || dlab(e.date))}${k2 ? ' · ' + E(k2) : ''}</span></div><span class="sc2"><b${d.wl === 'W' ? '' : ' class="snlo"'}>${d.wl} ${E(d.us)}-${E(d.them)}</b></span></a>`; } }
+    return shellT('Matchups', 'mu', (nx.length ? h2('Coming up', `<span>${nx.length} events</span>`) + `<div class="sl sea">${nx.map(nrow).join('')}</div>` : '') + (past ? h2('Results', `<a class="go"${sideA('tm/sched/r', g)}>Duals ${pw}-${pl} ›</a>`) + `<div class="sl">${past}</div>` : ''), stripG());
+  }
+
+  // ---- a dual's likely lineup (#tm/mu/<date>[/<n>]) and everyone at one weight (#tm/mu/<date>/<n>/<wt>)
+  const estWt = N => { let cur = 0, pend = 0, k = 0; for (const n of N) { const w = n[1]; if (!cur) cur = w; else if (w === cur) { pend = 0; k = 0; } else if (w === pend) { if (++k >= 2) { cur = w; pend = 0; k = 0; } } else { pend = w; k = 1; } } return cur; };
+  const nightWt = B => { const c = {}; B.forEach((b, q) => { const e = c[b] = c[b] || [0, 0]; e[0]++; e[1] = q; }); return +Object.keys(c).sort((a, b) => c[b][0] - c[a][0] || c[b][1] - c[a][1])[0]; };
+  const RBall = () => (RK().wrestlers || {}).boys || [];
+  const boysW = () => WR().filter(x => x.gender === 'boys');
+  function luDavie() { // each boy at his weight from his varsity dual nights; he must have wrestled in one of the team's last 3 varsity dual dates
+    const by = {}, RB = RBall(), isV = m => lvOf(m) === 'V' && m.kind === 'duals' && isWL(m), DT = {};
+    for (const x of boysW()) for (const m of x.matches || []) if (isV(m) && m.date) DT[m.date] = 1;
+    const LAST3 = Object.keys(DT).sort().slice(-3);
+    for (const x of boysW()) { const V = (x.matches || []).filter(isV); if (!V.length) continue;
+      const per = {}; for (const m of V) (per[m.date] = per[m.date] || []).push(m.weight);
+      const N = Object.keys(per).sort().map(d => [d, nightWt(per[d])]), W = estWt(N), in3 = N.filter(n => LAST3.includes(n[0])); if (!in3.length) continue;
+      const at = in3.filter(n => n[1] === W), w = V.filter(m => m.wl === 'W').length;
+      (by[W] = by[W] || []).push({ x, date: (at.length ? at[at.length - 1] : in3[in3.length - 1])[0], n: V.length, at: at.length, w, l: V.length - w, rk: RB.find(r => rkKey(r.name) === rkKey(x.name)) }); }
+    for (const k in by) by[k].sort((a, b) => b.at - a.at || b.w - a.w || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    return by;
+  }
+  function luAllDavie() { // everyone else at a weight: his last match's weight (duals first) and level; no one without a match in the team's last 21 days
+    const by = {}, LD = luDavie(), at = {}; for (const w in LD) for (const a of LD[w]) at[a.x.name] = w;
+    let lastD = ''; for (const x of boysW()) for (const m of x.matches || []) if (isWL(m) && m.date > lastD) lastD = m.date;
+    const cut = lastD ? new Date(new Date(lastD + 'T12:00').getTime() - 21 * 864e5).toISOString().slice(0, 10) : '';
+    for (const x of boysW()) { let M = (x.matches || []).filter(isWL); if (!M.length) continue;
+      if (!at[x.name] && cut && !M.some(m => m.date >= cut)) continue;
+      if (at[x.name]) { const AV = M.filter(m => lvOf(m) === 'V'), wv = AV.filter(m => m.wl === 'W').length; (by[at[x.name]] = by[at[x.name]] || []).push({ x, lv: 'V', w: wv, l: AV.length - wv }); continue; }
+      const MD = M.filter(m => m.kind === 'duals'); if (MD.length) M = MD;
+      const l = M[M.length - 1], lv = lvOf(l), A = M.filter(m => lvOf(m) === lv), w = A.filter(m => m.wl === 'W').length;
+      (by[l.weight] = by[l.weight] || []).push({ x, lv, w, l: A.length - w }); }
+    for (const k in by) by[k].sort((a, b) => (a.lv === 'V' ? 0 : 1) - (b.lv === 'V' ? 0 : 1) || (b.w + b.l) - (a.w + a.l));
+    return by;
+  }
+  function floIn(date, team) { // who a team has entered on FloWrestling for that date, once it is posted
+    const FE = all('floEntries') || {}, En = FE[date]; if (!En) return null;
+    const k = Object.keys(En).find(t => nkey(t) === nkey(team) || nkey(t).indexOf(nkey(team)) === 0 || nkey(team).indexOf(nkey(t)) === 0); if (!k || !Array.isArray(En[k]) || !En[k].length) return null;
+    const keys = {}, wts = {}, W0 = ((FE._wts || {})[date] || {})[k] || {}; for (const nm of En[k]) keys[rkKey(nm)] = true; for (const nm in W0) wts[rkKey(nm)] = W0[nm];
+    return { keys, names: En[k], wts };
+  }
+  function luDavieFor(date) {
+    let by = luDavie(), allBy = luAllDavie(); const FD = floIn(date, C.team);
+    if (FD) { const RB = RBall(), nb = {}, na = {}, seen = {}, put = (M, w, it) => (M[w] = M[w] || []).push(it);
+      for (const w of WTS) {
+        for (const it of by[w] || []) { const k = rkKey(it.x.name); if (!FD.keys[k]) continue; seen[k] = 1; put(nb, FD.wts[k] || w, FD.wts[k] ? { ...it, ew: 1 } : it); }
+        for (const a of allBy[w] || []) { const k = rkKey(a.x.name); if (!FD.keys[k]) continue; put(na, FD.wts[k] || w, a);
+          if (!seen[k] && a.lv !== 'V') { seen[k] = 1; put(nb, FD.wts[k] || w, { x: a.x, date: '', n: a.w + a.l, w: a.w, l: a.l, rk: RB.find(r => rkKey(r.name) === k), jvOnly: true, ew: FD.wts[k] ? 1 : 0 }); } } }
+      for (const k in nb) nb[k].sort((a, b) => (b.ew ? 1 : 0) - (a.ew ? 1 : 0) || (a.jvOnly ? 1 : 0) - (b.jvOnly ? 1 : 0));
+      by = nb; allBy = na; }
+    return { by, allBy };
+  }
+  function oppLast(team) { // the opponent's dual nights: each wrestler at his weight, only those in the team's last 3 nights, most nights at the weight first
+    const DU = (all('oppNights') || {})[team]; if (!DU || !DU.length) return null; const who = {};
+    DU.slice().reverse().forEach((En, i) => { const in3 = i >= DU.length - 3;
+      for (const nm in En[1]) { const b = En[1][nm], k = rkKey(nm), x = who[k] = who[k] || { name: nm.replace(/(^|[\s-])([a-z])/g, (m, p, c) => p + c.toUpperCase()), nights: [], w: 0, l: 0, n3: {} };
+        x.nights.push([En[0], b[0]]); x.w += b[2]; x.l += b[3]; x.date = En[0]; x.ord = i + 1; if (in3) x.n3[b[0]] = (x.n3[b[0]] || 0) + 1; } });
+    const out = {}; for (const k in who) { const x = who[k]; if (!Object.keys(x.n3).length) continue; x.wt = estWt(x.nights); x.n = x.nights.filter(q => q[1] === x.wt).length; x.fill = Object.keys(x.n3).map(Number).filter(w => w !== x.wt); (out[x.wt] = out[x.wt] || []).push(x); }
+    for (const k in out) out[k].sort((a, b) => b.n - a.n || b.ord - a.ord);
+    return out;
+  }
+  function oppFor(o, FE) { // his RankWrestlers roster, then moved to where his dual nights put him; an entry list for the date outranks both
+    let OR; const boys = o.boys || [];
+    if (!FE) OR = boys.slice();
+    else { OR = boys.filter(r => FE.keys[rkKey(r.name)]).map(r => { const ew = FE.wts[rkKey(r.name)]; return ew ? { ...r, wt: ew, ew: 1 } : r; });
+      const onR = {}; for (const r of boys) onR[rkKey(r.name)] = 1;
+      for (const nm of FE.names) { const k = rkKey(nm), ew = FE.wts[k]; if (!onR[k] && ew) OR.push({ name: nm, wt: ew, rec: '0-0', rank: 999, gr: '', score: null, entOnly: true, ew: 1 }); } }
+    const LB = oppLast(o.name); if (!LB) return OR;
+    const sw = (nm, x) => { const r = boys.find(z => rkKey(z.name) === rkKey(nm)); return r && r.rec ? parseInt(r.rec, 10) || 0 : x.w; };
+    for (const wt in LB) LB[wt].sort((a, b) => b.n - a.n || sw(b.name, b) - sw(a.name, a) || b.ord - a.ord);
+    for (const wt in LB) LB[wt].forEach((x, i) => { const k = rkKey(x.name), j = OR.map(r => rkKey(r.name)).lastIndexOf(k), lw = { wt: +wt, lw: 100 - i };
+      if (j >= 0) { if (!OR[j].ew) OR[j] = { ...OR[j], ...lw }; }
+      else if (!FE || FE.keys[k]) OR.push({ name: x.name, rec: `${x.w}-${x.l}`, rank: 999, gr: '', score: null, lwOnly: true, ...lw }); });
+    for (const wt in LB) for (const x of LB[wt]) for (const fw of x.fill) { const me = OR.find(r => rkKey(r.name) === rkKey(x.name) && !r.fill);
+      if (!me || me.ew || me.wt === fw || !OR.some(r => r.wt === fw && !r.fill)) continue; OR.push({ ...me, wt: fw, lw: -1, fill: 1 }); }
+    return OR;
+  }
+  function favOf(x, rk, tr) { // who is favored at one weight: 65% RankWrestlers score gap, 35% win-rate gap, plus this season's meetings; 8+ points is favored, 20+ clearly
+    if (!x || !tr) return null;
+    const V = (x.matches || []).filter(m => lvOf(m) === 'V' && isWL(m)), vw = V.filter(m => m.wl === 'W').length, tm = String(tr.rec || '0-0').split('-'), tW = +tm[0] || 0, tN = tW + (+tm[1] || 0), parts = [];
+    if (rk && rk.score != null && tr.score != null && V.length && tN) parts.push([0.65, rk.score - tr.score]);
+    if (V.length >= 3 && tN >= 3) parts.push([0.35, (vw / V.length - tW / tN) * 100 * Math.min(1, Math.min(V.length, tN) / 6)]);
+    const MP = { F: 20, TF: 16, MD: 12, DEC: 8, SV: 5, TB: 5, MFF: 3, INJ: 3, DQ: 3 }; let H = 0, met = 0;
+    for (const m of x.matches || []) if (isWL(m) && m.opp && rkKey(m.opp) === rkKey(tr.name)) { met++; H += (m.wl === 'W' ? 1 : -1) * (MP[m.type] || 8); }
+    H = Math.max(-25, Math.min(25, H)); if (!parts.length && !met) return null;
+    const ws = parts.reduce((a, p) => a + p[0], 0), base = ws ? parts.reduce((a, p) => a + p[0] * p[1], 0) / ws : 0, conf = Math.min(1, Math.min(V.length, tN) / 5), edge = base * (0.6 + 0.4 * conf) + H, ae = Math.abs(edge);
+    return { s: ae < 8 ? 'e' : edge > 0 ? 'd' : 't', lv: ae >= 20 ? 'f' : 's', edge: Math.round(edge * 10) / 10 };
+  }
+  function actualDual(date, n) { // the real dual on that date, once FloWrestling has it
+    const ev = EVS().filter(e => e.date === date && e.gender === 'boys'); let hit = null;
+    for (const e of ev) for (const d of e.duals || []) if (!hit && nkey(d.opp) === nkey(n)) hit = [e, d];
+    if (!hit) for (const e of ev) for (const d of e.duals || []) { const a = ' ' + String(d.opp).toLowerCase(), b = ' ' + String(n).toLowerCase(); if (!hit && (a.slice(-b.length) === b || b.slice(-a.length) === a)) hit = [e, d]; }
+    return hit && hit[1].started !== false ? hit : null;
+  }
+  const seaRec = x => { const s = mst(lvm(x)); return `${s.w}-${s.l}`; };
+  const favOn = () => { try { return localStorage.getItem('msl_tmfav') !== '0'; } catch (e) { return true; } };
+  const LUN = [['wrestlers'], ['rankings'], ['eventInfo'], ['oppNights'], ['floEntries'], ['oppGrades'], ['gradYears'], ['events', '*']];
+  function luSet(date, n) { // the schedule row, its opponents, and both teams by weight
+    const s = SCH().find(x => x.date === date && lineupsOf(x).length), names = s ? lineupsOf(s) : [], i = Math.min(Math.max(+n || 0, 0), Math.max(names.length - 1, 0)), opp = names[i], o = opp && oppOf(opp);
+    if (!s || !o) return { s, names, i, opp, o: null };
+    const dv = luDavieFor(date), OR = oppFor(o, floIn(date, opp)), ob = {}; for (const r of OR) (ob[r.wt] = ob[r.wt] || []).push(r);
+    for (const k in ob) ob[k].sort((a, b) => (b.ew ? 1 : 0) - (a.ew ? 1 : 0) || (b.lw || 0) - (a.lw || 0) || (a.rank || 999) - (b.rank || 999));
+    return { s, names, i, opp, o, by: dv.by, allBy: dv.allBy, ob };
+  }
+  const otabs = (L, wt) => (L.names.length > 1 ? `<div class="rseg n${L.names.length}">${L.names.map((n, j) => `<a${j === L.i ? ' class="on"' : ''} data-tm="lu" data-v="tm/mu/${E(L.s.date)}/${j}${wt ? '/' + wt : ''}"><i>${E(shortT(n))}</i></a>`).join('')}</div>` : '');
+  function lineupPage(date, n) {
+    if (!needs(LUN)) return shellT('Lineup', 'mu', waitB(), '', true);
+    const L = luSet(date, n); if (!L.s) return shellT('Lineup', 'mu', '<div class="tmno">No lineup for that date</div>', '', true);
+    const s = L.s, head = `<div class="tid">${lg((EI().logos || {})[L.opp], oname(L.opp))}<div class="tx"><b>${E(oname(L.opp))}</b><span>${[s.label, stime(s), s.name.split(':')[0] !== 'Dual' ? s.name.split(':')[0] : ''].filter(Boolean).map(E).join(' · ')}</span></div></div>`;
+    if (!L.o) return shellT('Lineup', 'mu', head + otabs(L) + '<div class="tmno">No roster posted</div>', '', true);
+    const o = L.o, cls = CLS(), ad = actualDual(date, L.opp), fav = favOn(), base = `tm/mu/${E(date)}/${L.i}`;
+    let dw = 0, dl = 0; for (const e of EVS()) if (e.gender === 'boys') for (const d of dualsOf(e)) { dw += d.wl === 'W'; dl += d.wl === 'L'; }
+    const ow = (o.duals || []).filter(d => d.wl === 'W').length, ol = (o.duals || []).filter(d => d.wl === 'L').length;
+    const tally = { d: 0, t: 0, e: 0 }, PJ = { d: 0, t: 0 }; let open = 0, rows = '';
+    for (const w of WTS) { const a = (L.by[w] || [])[0], t = (L.ob[w] || [])[0], FV = a && t ? favOf(a.x, a.rk, t) : null, more = Math.max((L.allBy[w] || []).length - (a ? 1 : 0), 0) + Math.max((L.ob[w] || []).length - 1, 0);
+      if (!a || !t) open++; if (FV) tally[FV.s]++;
+      if (a && !t) PJ.d += 6; else if (t && !a) PJ.t += 6; else if (FV) { const tp = 6 * Math.tanh(FV.edge / 20); if (tp > 0) PJ.d += tp; else PJ.t -= tp; }
+      const dc = a ? `<div class="lc${fav && FV && FV.s === 'd' ? ' f' + (FV.lv === 's' ? ' slt' : '') : ''}"><b${fa(a.x)}>${E(dname(a.x.name))}</b><span>${[seaRec(a.x), grOf(a.x), a.rk && !a.rk.gone && a.rk.rec !== '0-0' ? `#${a.rk.rank} ${cls}` : ''].filter(Boolean).map(E).join(' · ')}</span></div>` : '<div class="lc no"><b>No one</b></div>';
+      const tc = t ? `<div class="lc${fav && FV && FV.s === 't' ? ' f' + (FV.lv === 's' ? ' slt' : '') : ''}"><b>${E(dname(t.name))}</b><span>${[t.rec && t.rec !== '0-0' ? t.rec : '', t.gr || oppGr(t.name, L.opp), t.rank && t.rank < 999 && t.rec !== '0-0' ? `#${t.rank} ${o.cls || ''}`.trim() : ''].filter(Boolean).map(E).join(' · ')}</span></div>` : '<div class="lc no"><b>No one</b></div>';
+      rows += `<a class="lr" href="#${base}/${w}"><span class="wtc">${w}${more ? `<small>+${more}</small>` : ''}</span>${dc}${tc}</a>`; }
+    let top = `<div class="stt three rec3"><a${sideA('tm/sched/r', 'boys')}><small>${E(C.team.toUpperCase())}</small><b>${dw}-${dl}</b><span>duals</span></a><a><small>${E(shortT(L.opp).toUpperCase())}</small><b>${ow}-${ol}</b><span>duals</span></a><a><small>OPEN WEIGHTS</small><b>${open}</b><span>of ${WTS.length}</span></a></div>`;
+    if (ad) { const [e, d] = ad, id = fid(e.flo), B = (e.bouts || []).filter(b => b.dual === d.opp).sort((a, b) => a.weight - b.weight), done = d.wl === 'W' || d.wl === 'L';
+      const xd = xA('dual', e.id, (e.duals || []).indexOf(d));
+      top += h2(done ? 'Result' : 'Under way', xd ? `<a class="go"${xd}>Dual ›</a>` : id ? `<a class="go"${evA(id, e.name)}>Open the event ›</a>` : '') + card(drow('Score', `<b>${E(C.team)} ${E(d.us)}</b> · ${E(oname(L.opp))} ${E(d.them)}`))
+        + (B.length ? `<div class="stl">${B.map(b => `<div class="c4b${b.wl === 'L' ? ' lo' : ''}"><span class="wl">${E(b.weight)}</span><span class="o"><b>${E(dname(b.name))}</b>${b.opp ? ' · ' + E(dname(tcase(b.opp))) : ''}</span><a class="rs"${hasX() ? ` href="#tm/ev/${E(e.id)}/b/${(e.bouts || []).indexOf(b)}"` : ''}>${E(b.wl || '')} ${E(shortR(b))}</a></div>`).join('')}</div>` : ''); }
+    const facts = fav ? `<div class="lfx"><div><small>FAVORED</small><span><b>${E(C.team)} ${tally.d}</b> · ${E(shortT(L.opp))} ${tally.t} · Even ${tally.e}</span></div><div><small>PROJECTED</small><span><b>${E(C.team)} ${Math.round(PJ.d)}</b> · ${E(shortT(L.opp))} ${Math.round(PJ.t)}</span></div></div>` : '';
+    const body = head + otabs(L) + top + h2('Projected lineup', `<button class="fvs${fav ? ' on' : ''}" data-tm="fav" role="switch" aria-checked="${fav}"><i></i>Favored</button>`) + facts
+      + `<div class="lh"><span>WT</span><span>${E(C.team.toUpperCase())}</span><span>${E(shortT(L.opp).toUpperCase())}</span></div><div class="stl lul">${rows}</div>`;
+    return shellT('Lineup', 'mu', body, '', true);
+  }
+  function comparePage(date, n, wt) {
+    wt = +wt; if (!needs(LUN.concat([['oppBouts', '_order']]))) return shellT('Matchup', 'mu', waitB(), '', true);
+    const L = luSet(date, n); if (!L.s || !L.o || !WTS.includes(wt)) return shellT('Matchup', 'mu', '<div class="tmno">No lineup for that weight</div>', '', true);
+    const o = L.o, cls = CLS(), st = (L.by[wt] || [])[0], DV = (L.allBy[wt] || []).slice().sort((a, b) => (st && a.x === st.x ? -1 : st && b.x === st.x ? 1 : 0)), OP = L.ob[wt] || [];
+    if (st && !DV.some(a => a.x === st.x)) DV.unshift({ x: st.x, lv: 'V', w: st.w, l: st.l });
+    const ok = needs(LUN.concat([['oppBouts', '_order'], ['oppRecent']], obNeed(OP.map(r => [r.name, L.opp]))));
+    const nd = Math.min(DV.length, 2), no = Math.min(OP.length, Math.max(4 - nd, 2)), sg = v => (v == null ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(1));
+    const cols = [].concat(DV.slice(0, nd).reverse().map((a, i, A) => ({ d: a, tag: i === A.length - 1 ? '' : a.lv === 'JV' ? 'JV' : 'also' })), OP.slice(0, no).map((r, i) => ({ t: r, tag: i ? 'or' : 'likely' })));
+    const FV = st && OP[0] ? favOf(st.x, st.rk, OP[0]) : null, fav = favOn();
+    const val = (c, k) => { if (c.d) { const x = c.d.x, s = mst(lvm(x)), r = rkLive(x), h = OP[0] ? lvm(x).filter(m => m.opp && rkKey(m.opp) === rkKey(OP[0].name)) : [];
+        return { school: C.team, gr: grOf(x), rec: `${s.w}-${s.l}`, ptm: `${s.F} · ${s.TF} · ${s.MD}`, bon: bonusP(s), win: r ? f1(r.win) : s.w + s.l ? (100 * s.w / (s.w + s.l)).toFixed(1) : '–', adj: r ? f1(r.adj) : '–', top3: r ? f1(r.top3) : '–', h2h: r ? sg(r.h2h) : '–', sc: r && r.score != null ? Number(r.score).toFixed(3) : '–', rank: r ? `#${r.rank} ${cls}` : '–', aa: r && r.aa ? r.aa : '–' }[k]; }
+      const r = c.t, B = ok ? oppBoutsOf(r.name, L.opp).filter(b => b.d >= seaFrom()) : [], cn = t => B.filter(b => b.won && (TMAP[b.type] || b.type) === t).length, w = B.filter(b => b.won).length, h = st ? lvm(st.x).filter(m => m.opp && rkKey(m.opp) === rkKey(r.name)) : [], live = r.rank && r.rank < 999 && r.rec !== '0-0', full = B.length > 0 && `${w}-${B.length - w}` === String(r.rec || '');
+      return { school: shortT(L.opp), gr: r.gr || oppGr(r.name, L.opp), rec: r.rec || '–', ptm: full ? `${cn('F')} · ${cn('TF')} · ${cn('MD')}` : '–', bon: full && w ? Math.round(100 * (cn('F') + cn('TF') + cn('MD')) / w) + '%' : '–', win: r.win != null ? f1(r.win) : '–', adj: r.adj != null ? f1(r.adj) : '–', top3: r.top3 != null ? f1(r.top3) : '–', h2h: r.lwOnly || r.entOnly ? '–' : sg(r.h2h), sc: r.score != null ? Number(r.score).toFixed(3) : '–', rank: live ? `#${r.rank} ${o.cls || ''}`.trim() : '–', aa: r.aa || '–' }[k]; };
+    const nmA = c => (c.d ? ` href="#tm/w/${E(c.d.x.slug)}"` : oppA(c.t.name, L.opp)), fcl = c => (fav && FV && ((c.d && st && c.d.x === st.x && FV.s === 'd') || (c.t === OP[0] && FV.s === 't')) ? ' f' + (FV.lv === 's' ? ' slt' : '') : '');
+    const hdr = `<div class="cr ch"><span></span>${cols.map(c => `<a class="cn${fcl(c)}"${nmA(c)}><b${c.d ? fa(c.d.x) : ''}>${E(dname(c.d ? c.d.x.name : c.t.name))}</b>${c.tag ? `<small>${c.tag}</small>` : ''}</a>`).join('')}</div>`;
+    const tr = [['School', 'school'], ['Grade', 'gr'], ['Record', 'rec'], ['Pin · TF · MD', 'ptm'], ['Bonus', 'bon'], ['Win %', 'win'], ['Adj. win %', 'adj'], ['Best 3 wins', 'top3'], ['Head-to-head', 'h2h'], ['RW score', 'sc'], ['Rank', 'rank'], ['All-Am.', 'aa']].map(([t, k]) => `<div class="cr"><span>${t}</span>${cols.map(c => `<i>${E(val(c, k) || '–')}</i>`).join('')}</div>`).join('');
+    const last = c => { if (c.d) { const M = lvm(c.d.x).slice().reverse().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3); return M.map(m => `<a class="l5${m.wl === 'L' ? ' lo' : ''}"${oppA(m.opp, m.oppTeam)}><span class="wl">${m.wl}</span><span class="o"><b>${E(dname(tcase(m.opp)) || 'Forfeit')}</b><span>${[m.oppTeam, evNm(m.evName)].filter(Boolean).map(E).join(' · ')}</span></span><span class="sc">${E(shortR(m))}<small>${md(m.date)}</small></span></a>`).join(''); }
+      return (ok ? oppBoutsOf(c.t.name, L.opp) : []).slice(0, 3).map(b => `<div class="l5${b.won ? '' : ' lo'}"><span class="wl">${b.won ? 'W' : 'L'}</span><span class="o"><b>${E(dname(tcase(b.opp)) || 'Forfeit')}</b><span>${[b.team, evNm(b.ev)].filter(Boolean).map(E).join(' · ')}</span></span><span class="sc">${E(ores(b))}<small>${md(b.d)}</small></span></div>`).join(''); };
+    const lasts = cols.slice().reverse().sort((a, b) => (a.d ? 0 : 1) - (b.d ? 0 : 1)).map(c => { const h = last(c); return h ? h2(E(dname(c.d ? c.d.x.name : c.t.name)), `<a class="go"${nmA(c)}>Season ›</a>`) + `<div class="stl">${h}</div>` : ''; }).join('');
+    const rest = [].concat(DV.slice(nd).map(a => `<a class="l5" href="#tm/w/${E(a.x.slug)}"><span class="wl">${E(a.lv)}</span><span class="o"><b>${E(dname(a.x.name))}</b><span>${E(C.team)}</span></span><span class="sc">${a.w}-${a.l}</span></a>`), OP.slice(no).map(r => `<a class="l5"${oppA(r.name, L.opp)}><span class="wl"></span><span class="o"><b>${E(dname(r.name))}</b><span>${E(shortT(L.opp))}</span></span><span class="sc">${E(r.rec || '')}</span></a>`)).join('');
+    const wsel = `<div class="wsel">${WTS.map(w => `<a${w === wt ? ' class="on"' : ''} data-tm="lu" data-v="tm/mu/${E(date)}/${L.i}/${w}">${w}</a>`).join('')}</div>`;
+    const body = `<div class="tid">${lg((EI().logos || {})[L.opp], oname(L.opp))}<div class="tx"><b>${wt} · ${E(oname(L.opp))}</b><span>${[L.s.label, stime(L.s)].filter(Boolean).map(E).join(' · ')}</span></div></div>` + wsel
+      + (cols.length ? `<div class="cmp n${cols.length}">${hdr}${tr}</div>` : '<div class="tmno">No one listed</div>') + lasts + (rest ? h2(`Also at ${wt}`) + `<div class="stl">${rest}</div>` : '');
+    return shellT('Matchup', 'mu', body, '', true);
+  }
+
+  // ---- stage C routes and taps
+  function routeC(r) {
+    switch (r[1]) {
+      case 'roster': return rosterPage(r[2]);
+      case 'w': return wrestlerPage(r[2] || '');
+      case 'o': return oppPage(r[2] || '');
+      case 'stats': return statsPage();
+      case 'mu': return !r[2] ? muPage() : r[4] ? comparePage(r[2], r[3], r[4]) : lineupPage(r[2], r[3]);
+    }
+    return null;
+  }
+  function clickC(k, a, v) { // true when the tap was one of these screens' own
+    if (k === 'star') { starTap(a.dataset.s); render(true); return true; }
+    ASK = '';
+    if (k === 'rv') { location.replace('#tm/roster' + (v ? '/' + v : '')); return true; }
+    if (k === 'lu') { location.replace('#' + v); return true; }
+    if (k === 'sort') { RSORT = v; render(true); return true; }
+    if (k === 'evo') { EVO[a.dataset.k] = a.dataset.o !== '1'; render(true); return true; }
+    if (k === 'fav') { try { localStorage.setItem('msl_tmfav', favOn() ? '0' : '1'); } catch (e) {} render(true); return true; }
+    if (k === 'noop') return true;
+    return false;
+  }
+  document.addEventListener('click', e => { if (ASK && on() && !(e.target.closest && e.target.closest('[data-tm="star"]'))) { ASK = ''; if (IN && typeof render === 'function') render(true); } }, true); // a tap anywhere else takes "Unfollow?" back
+
   function route(r) {
     const tm = r[0] === 'tm';
     if (!on()) { sync(false); if (tm) { try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} } return null; }
     if (!tm) { sync(false); return null; }
     sync(true); if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
     if (typeof TEAMX !== 'undefined') { const p = TEAMX.route(r); if (p) return p; } // TEAMX
+    const c = routeC(r); if (c != null) return c; // Roster, wrestler, opponent, Stats, Matchups
     return r[1] === 'sched' ? schedPage(r[2] === 'r') : homePage();
   }
   // My Events with the switch on: My Events | War Eagles Wrestling under the page (no bar for anyone else, as published)
@@ -420,6 +823,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (typeof TEAMX !== 'undefined' && TEAMX.click && TEAMX.click(a, e)) return; // TEAMX
     if (k === 'side') { SIDE = a.dataset.g === 'girls' ? 'girls' : 'boys'; LEV = 'all'; OPEN = ''; return; } // the link itself goes on to Schedule
     e.preventDefault();
+    if (clickC(k, a, v)) return; // Roster, Stats and Matchups taps
     if (k === 'ev') return openEv(a);
     if (k === 'seg') { OPEN = ''; return location.replace('#tm/sched' + (v === 'r' ? '/r' : '')); }
     if (k === 'g') { if (SIDE !== v) { SIDE = v; OPEN = ''; } }

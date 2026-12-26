@@ -35,6 +35,7 @@ html.dcw:not(.wide) .tabs.tmb .tab, html.dcw:not(.wide) .tabs.hm2 .tab{white-spa
 html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 calc((100% - 1px) / 6 + 1px)}`;
   let css = null, font = null, cssOk = false, IN = false;
   function sheets() {
+    if (!document.getElementById('tmxjs') && Date.now() - (sheets.xt || 0) > 20000) { sheets.xt = Date.now(); const s = document.createElement('script'); s.id = 'tmxjs'; s.src = 'teamx.js' + V; s.onload = () => redraw(); s.onerror = () => s.remove(); document.head.appendChild(s); } // TEAMX (teamx.js: the event pages and About; without it everything opens what it did before)
     if (!document.getElementById('tmbar')) { const st = document.createElement('style'); st.id = 'tmbar'; st.textContent = BARCSS; document.head.appendChild(st); }
     if (!font) { font = document.createElement('link'); font.rel = 'stylesheet'; font.id = 'tmfont'; font.media = IN ? 'all' : 'not all'; font.href = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap'; document.head.appendChild(font); } // the mock's dates, tiles and scores are in the upright 700
     if (css) return; css = document.createElement('link'); css.rel = 'stylesheet'; css.id = 'tmcss'; css.media = IN ? 'all' : 'not all'; css.href = 'team.css' + V;
@@ -179,6 +180,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
 
   // ---- opening an event: its own page when it is in My Events, else the app's Preview (Back returns to where it was tapped)
   const inMine = id => { try { return !!Store.get().events[id]; } catch (e) { return false; } };
+  const xA = (...a) => (typeof TEAMX !== 'undefined' && TEAMX.link ? TEAMX.link(...a) : ''), xF = () => (typeof TEAMX !== 'undefined' && TEAMX.foot ? TEAMX.foot() : ''); // TEAMX: a link to Davie's page at an event, the About line; '' without teamx.js
   const evA = (id, title, k) => id ? ` data-tm="ev" data-id="${E(id)}" data-t="${E(title)}"${k ? ` data-k="${E(k)}"` : ''}` : '';
   // a schedule row from Team home: the event; with no Flo listing, or a tri, quad or quint (no screens yet), its Schedule row opened
   function rowA(s) { const ids = ['boys', 'girls'].map(g => listing(s, g)).filter(Boolean), id = ids.find(inMine) || ids[0]; return id && !multi(s.name) ? evA(id, s.name, skey(s)) : ` data-tm="rowgo" data-k="${E(skey(s))}"`; }
@@ -237,9 +239,9 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     let w = 0, l = 0; for (const e of EVS()) if (e.gender === g) for (const d of dualsOf(e)) { w += d.wl === 'W'; l += d.wl === 'L'; }
     const le = lastEv(g), rk = ((RK().wrestlers || {})[g] || []).filter(x => !x.gone && x.rank != null && x.rank <= 10).length;
     let lt = '<a><small>LAST EVENT</small><b>–</b></a>';
-    if (le && le.tour) { const [pl] = tscore(le.tour); lt = `<a${evA(fid(le.tour.flo), le.tour.name)}><small>LAST EVENT</small><b>${E(pl || '–')}</b>${le.tour.teamCount ? `<span>of ${E(le.tour.teamCount)}</span>` : ''}</a>`; }
+    if (le && le.tour) { const [pl] = tscore(le.tour); lt = `<a${xA('tour', le.tour.id) || evA(fid(le.tour.flo), le.tour.name)}><small>LAST EVENT</small><b>${E(pl || '–')}</b>${le.tour.teamCount ? `<span>of ${E(le.tour.teamCount)}</span>` : ''}</a>`; } // TEAMX
     else if (le) { const d = dualsOf(le.ev), s = srow(le.date, g), nm = s ? s.name : le.ev.name, one = d.length === 1 && !multi(nm), wn = d.filter(x => x.wl === 'W').length;
-      lt = `<a${one ? evA(fid(le.ev.flo), nm) : sideA('tm/sched/r', g)}><small>LAST EVENT</small><b>${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn}`}</b><span>${d.length === 1 ? E(oname(d[0].opp)) : 'duals'}</span></a>`; }
+      lt = `<a${xA('ev', le.ev.id) || (one ? evA(fid(le.ev.flo), nm) : sideA('tm/sched/r', g))}><small>LAST EVENT</small><b>${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn}`}</b><span>${d.length === 1 ? E(oname(d[0].opp)) : 'duals'}</span></a>`; } // TEAMX
     return `<div class="slab">${g === 'boys' ? 'Boys' : 'Girls'}</div><div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${w}-${l}</b></a>${lt}<a><small>RANKED</small><b>${rk}</b><span>top 10</span></a><a${sideA('tm/sched', g)}><small>LEFT</small><b>${mine(g).length}</b><span>events</span></a></div>`;
   }
   function lastRows() { // the last event: both rows when boys and girls wrestled on the same schedule row
@@ -249,9 +251,9 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const same = show.length > 1 && show.every(x => x[1].tour) && new Set(show.map(x => x[1].tour.name)).size === 1; // boys and girls of one tournament: the girls' row says so
     const rows = show.map(([g, e]) => { const s = srow(e.date, g);
       if (e.tour) { const t = e.tour, [pl, pts] = tscore(t), [w, l] = tb(t), n = (t.davie || []).filter(d => d.place).length;
-        return `<a class="srow"${evA(fid(t.flo), t.name)}>${lg(t.logo)}<div class="tx"><b>${E(t.name + (same && g === 'girls' ? " Women's" : ''))}</b><span>${[pl && `${E(pl)}${t.teamCount ? ' of ' + E(t.teamCount) : ''}`, pts && E(pts), `bouts ${w}-${l}`, `${n} placed`].filter(Boolean).join(' · ')}</span></div><i class="chev">›</i></a>`; }
+        return `<a class="srow"${xA('tour', t.id) || evA(fid(t.flo), t.name)}>${lg(t.logo)}<div class="tx"><b>${E(t.name + (same && g === 'girls' ? " Women's" : ''))}</b><span>${[pl && `${E(pl)}${t.teamCount ? ' of ' + E(t.teamCount) : ''}`, pts && E(pts), `bouts ${w}-${l}`, `${n} placed`].filter(Boolean).join(' · ')}</span></div><i class="chev">›</i></a>`; } // TEAMX
       const d = dualsOf(e.ev), nm = s ? s.name : e.ev.name, one = d.length === 1 && !multi(nm), wn = d.filter(x => x.wl === 'W').length, id = one ? fid(e.ev.flo) : '';
-      return `<a class="srow"${id ? evA(id, nm) : sideA('tm/sched/r', g)}>${lg(e.ev.logo, oname(d[0].opp))}<div class="tx"><b>${E(nm)}</b><span>${show.length > 1 ? (g === 'boys' ? 'Boys' : 'Girls') + ' · ' : ''}${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn} duals`}</span></div><i class="chev">›</i></a>`; });
+      return `<a class="srow"${xA('ev', e.ev.id) || (id ? evA(id, nm) : sideA('tm/sched/r', g))}>${lg(e.ev.logo, oname(d[0].opp))}<div class="tx"><b>${E(nm)}</b><span>${show.length > 1 ? (g === 'boys' ? 'Boys' : 'Girls') + ' · ' : ''}${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn} duals`}</span></div><i class="chev">›</i></a>`; }); // TEAMX
     const e = top[1], lab = e.tour ? dlab(e.tour.iso, e.tour.isoEnd).replace(/^\w+, /, '') : md(e.date);
     return h2('Last event', `<span>${lab}</span>`) + `<div class="sl">${rows.join('')}</div>`;
   }
@@ -262,11 +264,11 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
       // the feed stamps a bout when its reader first sees the result. One stamp on four or more bouts of an event is a catch-up read, not when they ended:
       // those rows carry no time and list after the timed ones (Tiger Holiday Classic Women's, Dec 22: all 23 bouts stamped 9:32:02 PM)
       const cnt = {}; for (const d of t.davie || []) for (const b of d.bouts || []) if (b.doneAt) cnt[b.doneAt] = (cnt[b.doneAt] || 0) + 1;
-      for (const d of t.davie || []) for (const b of d.bouts || []) if ((b.wl === 'W' || b.wl === 'L') && b.doneAt && dayET(b.doneAt) === today) res.push([cnt[b.doneAt] < 4 ? Date.parse(b.doneAt) : 0, d, b, t.gender === 'girls' ? 'G' : 'B', code]);
-      return `<div class="slab">${t.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(t.name)}${day > 1 ? ' · day ' + day : ''}</div><a class="card evf evd tcd livec"${evA(fid(t.flo), t.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i>${pl ? `<b class="big">${E(pl)}${pts ? ' · ' + E(pts.replace(/ pts$/, '')) : ''}</b>` : ''}<span>${t.teamCount ? `of ${E(t.teamCount)} teams · ` : ''}Open event ›</span></div><div class="evdr"><span>Bouts</span><b>${w}-${l}</b><span>Placed</span><b>${(t.davie || []).filter(d => d.place).length}</b><span>Wrestlers</span><b>${(t.davie || []).length}</b></div></a>`; }).join('');
+      for (const d of t.davie || []) for (const b of d.bouts || []) if ((b.wl === 'W' || b.wl === 'L') && b.doneAt && dayET(b.doneAt) === today) res.push([cnt[b.doneAt] < 4 ? Date.parse(b.doneAt) : 0, d, b, t.gender === 'girls' ? 'G' : 'B', code, t]); // TEAMX (t: the row opens its bout)
+      return `<div class="slab">${t.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(t.name)}${day > 1 ? ' · day ' + day : ''}</div><a class="card evf evd tcd livec"${xA('tour', t.id) || evA(fid(t.flo), t.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i>${pl ? `<b class="big">${E(pl)}${pts ? ' · ' + E(pts.replace(/ pts$/, '')) : ''}</b>` : ''}<span>${t.teamCount ? `of ${E(t.teamCount)} teams · ` : ''}Open event ›</span></div><div class="evdr"><span>Bouts</span><b>${w}-${l}</b><span>Placed</span><b>${(t.davie || []).filter(d => d.place).length}</b><span>Wrestlers</span><b>${(t.davie || []).length}</b></div></a>`; }).join(''); // TEAMX
     res.sort((a, b) => b[0] - a[0]);
-    const rows = res.slice(0, 12).map(([ms, d, b, g, code]) => { const f = folFw().find(x => sameName(x.name, d.name)), col = f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : '';
-      return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))} · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}</span></div><i></i></a>`; }).join('');
+    const rows = res.slice(0, 12).map(([ms, d, b, g, code, t]) => { const f = folFw().find(x => sameName(x.name, d.name)), col = f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : ''; // TEAMX (t)
+      return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${xA('tb', t.id, (t.davie || []).indexOf(d), (d.bouts || []).indexOf(b))}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))} · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}</span></div><i></i></a>`; }).join(''); // TEAMX
     return h2('Live now', `<span>${dlab(today)}</span>`) + cards + following() + (res.length ? h2('Latest results', `<span>${res.length} today</span>`) + `<div class="sl">${rows}</div>` : '');
   }
   function homePage() {
@@ -275,12 +277,12 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (!ok) return shellT('Team', 'team', waitB());
     const rk = RK(), fl = folTeam(), today = todayET(), up = upcoming().filter(s => s.team !== 'Team'), lv = liveT();
     const ident = `<div class="tid"><img src="${IMG}dc.png" alt=""><div class="tx"><b>${E(C.full)}</b><span>${[rk.team && rk.team.class, rk.conference && rk.conference.name].filter(Boolean).map(E).join(' · ')}</span></div><button class="tfs${fl ? ' on' : ''}" data-tm="fol" aria-label="${fl ? 'Following' : 'Follow'} ${E(C.team)}">${fl ? '★' : '☆'}</button></div>`;
-    if (lv.length) return shellT('Team', 'team', ident + liveBlock(lv));
+    if (lv.length) return shellT('Team', 'team', ident + liveBlock(lv) + xF()); // TEAMX
     let next = '';
     if (up[0]) { const s = up[0], tm = stime(s), ms = tm ? etMs(s.date, tm) : 0, tw = town(s.address), dr = s.drive && s.drive !== '–' ? s.drive : '', gm = s.address && venue(s) !== 'Site TBD' ? gmap(s) : '', ml = x => (gm ? `<a class="src" href="${E(gm)}" target="_blank" rel="noopener">${x}</a>` : x), map = gm ? ' · ' + ml('Map') : '';
       next = h2('Up next', `<a${rowA(s)}>${E(s.name)}</a>`) + `<div class="card evf evd tcd"${rowA(s)}><div class="evdl">${ms > Date.now() ? `<i>Starts in</i><b class="evcd dd" data-t="${ms}">${cdText(ms)}</b>` : ms ? `<i>Started</i><b class="tcdt">${E(tm)}</b>` : `<i>Starts</i><b class="tcdt">${E(s.label)}</b>`}<span>${ms ? E(s.label) : ''}${ms ? map : map.replace(/^ · /, '')}</span></div><div class="evdr">${tm ? `<span>Wrestling</span><b>${E(tm)}</b>` : ''}${dr ? `<span>Drive</span><b>${ml(E(dr))}</b>` : ''}${tw ? `<span>Where</span><b>${ml(E(tw))}</b>` : ''}</div></div>`; }
     const coming = up.length > 1 ? h2('Coming up', '<a class="go" href="#tm/sched">Schedule ›</a>') + '<div class="sl sea">' + up.slice(1, 4).map(s => crow(s, today, null, { attr: rowA(s) })).join('') + '</div>' : '';
-    return shellT('Team', 'team', ident + next + h2('Season') + tiles('boys') + tiles('girls') + lastRows() + coming + following());
+    return shellT('Team', 'team', ident + next + h2('Season') + tiles('boys') + tiles('girls') + lastRows() + coming + following() + xF()); // TEAMX
   }
 
   // ---- Schedule (#tm/sched Coming up, #tm/sched/r Results): BOYS | GIRLS and ALL | VAR | JV; a row opens in place to the one details listing
@@ -341,7 +343,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   function results(g) {
     const out = [];
     for (const e of EVS()) { if (e.gender !== g) continue; const d = dualsOf(e); if (!d.length) continue; const s = SCH().find(x => x.date === e.date && (x.genders || []).includes(g)), nm = s ? s.name : e.name;
-      out.push({ date: e.date, name: nm, sub: `${s ? s.label : dlab(e.date)} · ${venue(s || e)}`, logo: lg(e.logo, oname(d[0].opp)), duals: d, id: d.length === 1 && !multi(nm) ? fid(e.flo) : '' }); }
+      out.push({ date: e.date, name: nm, sub: `${s ? s.label : dlab(e.date)} · ${venue(s || e)}`, logo: lg(e.logo, oname(d[0].opp)), duals: d, id: d.length === 1 && !multi(nm) ? fid(e.flo) : '', ev: e }); } // TEAMX (ev)
     for (const t of tours()) { if (t.gender !== g || t.status !== 'final') continue; const [pl, pts] = tscore(t), v = tb(t, 'V'), j = tb(t, 'JV');
       out.push({ date: t.iso, tour: t, name: t.name, logo: lg(t.logo), place: pl, pts, v, j, id: fid(t.flo) }); }
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -353,15 +355,15 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (r.tour) rs = `<b>${E(r.place || '–')}</b><small>${[r.tour.teamCount && `of ${E(r.tour.teamCount)}`, r.pts && E(r.pts)].filter(Boolean).join(' · ')}</small>`;
     else if (r.duals.length === 1) rs = sc(r.duals[0]);
     else { const w = r.duals.filter(d => d.wl === 'W').length; rs = `<b>${w}-${r.duals.length - w}</b><small>duals</small>`;
-      sub = r.duals.map(d => `<div class="snrd"><i></i>${lg((EI().logos || {})[oname(d.opp)], oname(d.opp))}<span class="so">${E(oname(d.opp))}</span>${sc(d)}</div>`).join(''); }
+      sub = r.duals.map(d => { const xa = xA('dual', r.ev && r.ev.id, r.ev ? r.ev.duals.indexOf(d) : -1), tg = xa ? 'a' : 'div'; return `<${tg} class="snrd"${xa}><i></i>${lg((EI().logos || {})[oname(d.opp)], oname(d.opp))}<span class="so">${E(oname(d.opp))}</span>${sc(d)}</${tg}>`; }).join(''); } // TEAMX
     const line = r.tour ? dlab(r.tour.iso, r.tour.isoEnd) + (LEV === 'all' && r.j[0] + r.j[1] ? ` · V ${r.v[0]}-${r.v[1]} · JV ${r.j[0]}-${r.j[1]}` : ` · bouts ${r.v[0]}-${r.v[1]}`) : r.sub;
-    return `<div class="snrg"><a class="snrv"${evA(r.id, r.name)}>${r.logo}<div class="tx"><b>${E(r.name)}</b><span>${E(line)}</span></div><div class="snrs">${rs}</div></a>${sub}</div>`;
+    return `<div class="snrg"><a class="snrv"${xA(r.tour ? 'tour' : 'ev', r.tour ? r.tour.id : r.ev && r.ev.id) || evA(r.id, r.name)}>${r.logo}<div class="tx"><b>${E(r.name)}</b><span>${E(line)}</span></div><div class="snrs">${rs}</div></a>${sub}</div>`; // TEAMX
   }
   const shortJ = r => String(r || '').replace('Major decision', 'MD').replace('Decision', 'Dec').replace('Tech fall', 'TF').replace('Medical forfeit', 'Med FF').replace('Fall · ', 'Fall ').split(' · ')[0];
   function jvGroup(r) { // JV: each JV wrestler at the event with his bouts
     const ent = (r.tour.davie || []).filter(d => d.level === 'JV').map(d => [d, (d.bouts || []).filter(b => b.wl === 'W' || b.wl === 'L')]).filter(x => x[1].length), wins = b => b.filter(y => y.wl === 'W').length;
     ent.sort((a, b) => a[0].weight - b[0].weight || wins(b[1]) - wins(a[1]));
-    return `<div class="snrg"><a class="snrv"${evA(r.id, r.name)}>${r.logo}<div class="tx"><b>${E(r.name)}</b><span>${dlab(r.date)} · ${ent.length} JV wrestlers</span></div><div class="snrs"><b>${r.j[0]}-${r.j[1]}</b><small>JV bouts</small></div></a><div class="jr jh"><span>Wt</span><span>Wrestler</span><span>Place</span><span>W-L</span></div>`
+    return `<div class="snrg"><a class="snrv"${xA('tour', r.tour.id) || evA(r.id, r.name)}>${r.logo}<div class="tx"><b>${E(r.name)}</b><span>${dlab(r.date)} · ${ent.length} JV wrestlers</span></div><div class="snrs"><b>${r.j[0]}-${r.j[1]}</b><small>JV bouts</small></div></a><div class="jr jh"><span>Wt</span><span>Wrestler</span><span>Place</span><span>W-L</span></div>` // TEAMX
       + ent.map(([d, b]) => `<div class="jr"><span class="jw">${E(d.weight)}</span><div class="jnm"><b>${E(dname(d.name))}</b><div class="snbl">${b.map(y => `<i${y.wl === 'W' ? '' : ' class="snlo"'}>${y.wl} ${E(shortJ(y.result))}</i>`).join('')}</div></div><span class="jp">${E(d.place || '')}</span><span class="jrc">${wins(b)}-${b.length - wins(b)}</span></div>`).join('') + '</div>';
   }
   function schedPage(res) {
@@ -406,6 +408,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (!on()) { sync(false); if (tm) { try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} } return null; }
     if (!tm) { sync(false); return null; }
     sync(true); if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
+    if (typeof TEAMX !== 'undefined') { const p = TEAMX.route(r); if (p) return p; } // TEAMX
     return r[1] === 'sched' ? schedPage(r[2] === 'r') : homePage();
   }
   // My Events with the switch on: My Events | War Eagles Wrestling under the page (no bar for anyone else, as published)
@@ -414,6 +417,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('[data-tm]'); if (!a || !on() || e.target.closest('a[target="_blank"]')) return;
     const k = a.dataset.tm, v = a.dataset.v;
+    if (typeof TEAMX !== 'undefined' && TEAMX.click && TEAMX.click(a, e)) return; // TEAMX
     if (k === 'side') { SIDE = a.dataset.g === 'girls' ? 'girls' : 'boys'; LEV = 'all'; OPEN = ''; return; } // the link itself goes on to Schedule
     e.preventDefault();
     if (k === 'ev') return openEv(a);
@@ -425,5 +429,6 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     else if (k === 'fol') { const st = Store.get(), f = (st.ft || []).some(x => ftKey(x) === ftKey(C.team)); st.ft = f ? st.ft.filter(x => ftKey(x) !== ftKey(C.team)) : [...(st.ft || []), C.team]; Store.set(st); LOG(f ? 'unfollowed team' : 'followed team', { detail: C.team + ' (DC Wrestling)' }); }
     if (typeof render === 'function') render(true);
   });
-  return { route, home, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); } };
+  return { route, home, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, // TEAMX
+    x: { T, C, D, IMG, want, ready, all, items, shellT, waitB, h2, lg, redraw, evA, SCH, EVS, EI, RK, tours, tneeds, newestT, liveT, dualsOf, tscore, tb, fid, srow, skey, status, dname, oname, md, dlab, clock, todayET, dayET, multi, venue, stime } }; // TEAMX (x: what teamx.js draws with)
 })();

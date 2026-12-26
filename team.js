@@ -166,7 +166,17 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const tpiece = id => { const o = D.tournaments?._order; const r = Array.isArray(o) ? o.find(x => x[0] === id) : null; return r ? r[1] : id; };
   const tneeds = ids => all('tournaments') !== undefined ? [] : ids.map(id => ['tournaments', tpiece(id)]);
   const tours = () => tord().map(x => x[1]).filter(Boolean);
-  function liveT() { const t = todayET(); return tours().filter(x => x.status === 'live' && x.iso <= t).sort((a, b) => (a.gender === 'boys' ? 0 : 1) - (b.gender === 'boys' ? 0 : 1)); }
+  function liveT() { const t = todayET(); return tours().filter(x => x.status === 'live' && x.iso <= t).concat(liveD()).sort((a, b) => (a.gender === 'boys' ? 0 : 1) - (b.gender === 'boys' ? 0 : 1)); } // live tournaments, and duals under way ({ dual: true, … })
+  // Today's duals under way, told as teamx.js's dual pages tell it (dstate): today's date, no W or L yet, before the schedule row's "over" time, and started (the feed's own mark, or a bout in).
+  // Every team screen's status line asks, so on a day the schedule has an event this brings today's events pieces when the screen on show didn't ask for them.
+  function liveD() {
+    const t = todayET(), out = [];
+    if (VER && VER.events && SCH().some(s => s.team !== 'Team' && s.date <= t && t <= (s.endDate || s.date)))
+      for (const p of Object.keys(VER.events)) if ((p === '_order' || p === '_all' || p.startsWith(t) || !/^\d{4}-\d\d-\d\d/.test(p)) && !current('events', p) && !BUSY[kk('events', p)] && !(FAIL[kk('events', p)] && Date.now() - FAIL[kk('events', p)] < 15000)) piece('events', p).then(x => { if (x) redraw(); });
+    for (const e of EVS()) if (e.date === t) { const one = (e.duals || []).length === 1, s = srow(e.date, e.gender); if (s && s.over && Date.now() >= Date.parse(s.over)) continue;
+      (e.duals || []).forEach((d, i) => { if (d.wl === 'W' || d.wl === 'L') return; const n = (e.bouts || []).filter(b => (b.dual || (one ? d.opp : '')) === d.opp).length; if (d.started || n) out.push({ dual: true, e, d, i, n, gender: e.gender }); }); }
+    return out;
+  }
   const tb = (t, lv) => { let w = 0, l = 0; for (const d of t.davie || []) if (!lv || (d.level || 'V') === lv) for (const b of d.bouts || []) { w += b.wl === 'W'; l += b.wl === 'L'; } return [w, l]; };
   const tscore = t => { const [pl, pts] = String(t.davieScore || '').split(' · '); return [pl || '', pts || '']; };
   const dualsOf = e => (e.duals || []).filter(d => d.wl === 'W' || d.wl === 'L');
@@ -204,7 +214,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const homeBar = () => `<nav class="tabs hm2"><div><a class="tab home on" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dcl" href="#tm" aria-label="${E(C.bar)}"><img class="dctab" src="${IMG}dc.png" alt=""><b class="dcn">${E(C.bar)}</b></a></div></nav>`;
   function status() { // UPCOMING · day, date · time, or LIVE: the same line on every team screen; it opens the event
     const lv = liveT();
-    if (lv.length) return `<a${evA(fid(lv[0].flo), lv[0].name)}><b class="tks" style="color:var(--live,#facc15)!important"><span class="rdot"></span>LIVE</b></a>`;
+    if (lv.length) return `<a${lv[0].dual ? xA('ev', lv[0].e.id) || evA(fid(lv[0].e.flo), lv[0].e.name) : evA(fid(lv[0].flo), lv[0].name)}><b class="tks" style="color:var(--live,#facc15)!important"><span class="rdot"></span>LIVE</b></a>`; // a dual under way opens its own page
     const n = upcoming().find(s => s.team !== 'Team'); if (!n) return '';
     // one day and its time; a later day of an event under way says that day. When the line is too long for the row it drops the weekday (after()).
     const t = todayET(), d = n.date < t ? t : n.date, tm = d === n.date ? stime(n) : '', end = tm ? ' · ' + E(tm) : '';
@@ -262,17 +272,24 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     return h2('Last event', `<span>${lab}</span>`) + `<div class="sl">${rows.join('')}</div>`;
   }
   const short = r => String(r || '').replace('Major decision', 'MD').replace('Decision', 'Dec').replace('Tech fall', 'TF').replace('Medical forfeit', 'Med. forfeit').replace('Fall · ', 'Fall ').replace(/ · /g, ' ');
+  function liveDual(x, res, today) { // the live card of a dual under way: the score so far and bouts done, counted as teamx.js's dual page counts them; its finished bouts join the day's results, the last wrestled first
+    const { e, d, i, n } = x, one = (e.duals || []).length === 1, B = (e.bouts || []).filter(b => (b.dual || (one ? d.opp : '')) === d.opp), s = srow(e.date, e.gender);
+    const sum = b => (Array.isArray(b.after) ? b.after[0] + b.after[1] : -1), fin = B.filter(b => b.wl === 'W' || b.wl === 'L').sort((a, b) => sum(b) - sum(a) || b.weight - a.weight);
+    const w = fin.filter(b => b.wl === 'W').length, tot = Math.max((d.lineup || []).filter(Array.isArray).length, n), sc = v => (typeof v === 'number' ? v : '–');
+    for (const b of fin) res.push([b.doneAt && dayET(b.doneAt) === today ? Date.parse(b.doneAt) : 0, { weight: b.weight, name: b.name }, b, e.gender === 'girls' ? 'G' : 'B', {}, null, hasX() ? ` href="#tm/ev/${E(e.id)}/b/${(e.bouts || []).indexOf(b)}"` : '']);
+    return `<div class="slab">${e.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(s ? s.name : e.name)}</div><a class="card evf evd tcd livec"${xA('dual', e.id, i) || evA(fid(e.flo), e.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i><b class="big">${sc(d.us)}-${sc(d.them)}</b><span>${E(C.team)} · ${E(oname(d.opp))} ›</span></div><div class="evdr"><span>Bouts</span><b>${fin.length}${tot > fin.length ? ' of ' + tot : ''}</b><span>Won</span><b>${w}</b><span>Lost</span><b>${fin.length - w}</b></div></a>`;
+  }
   function liveBlock(lv) { // an event day: one live card per event, then who you follow, then the day's results from every live event, newest first
     const today = todayET(), res = [];
-    const cards = lv.map(t => { const [pl, pts] = tscore(t), [w, l] = tb(t), day = t.isoEnd && t.isoEnd !== t.iso ? Math.round((dt(today) - dt(t.iso)) / 864e5) + 1 : 0, code = {}; for (const x of t.teams || []) code[x[1]] = x[0];
+    const cards = lv.map(t => { if (t.dual) return liveDual(t, res, today); const [pl, pts] = tscore(t), [w, l] = tb(t), day = t.isoEnd && t.isoEnd !== t.iso ? Math.round((dt(today) - dt(t.iso)) / 864e5) + 1 : 0, code = {}; for (const x of t.teams || []) code[x[1]] = x[0];
       // the feed stamps a bout when its reader first sees the result. One stamp on four or more bouts of an event is a catch-up read, not when they ended:
       // those rows carry no time and list after the timed ones (Tiger Holiday Classic Women's, Dec 22: all 23 bouts stamped 9:32:02 PM)
       const cnt = {}; for (const d of t.davie || []) for (const b of d.bouts || []) if (b.doneAt) cnt[b.doneAt] = (cnt[b.doneAt] || 0) + 1;
       for (const d of t.davie || []) for (const b of d.bouts || []) if ((b.wl === 'W' || b.wl === 'L') && b.doneAt && dayET(b.doneAt) === today) res.push([cnt[b.doneAt] < 4 ? Date.parse(b.doneAt) : 0, d, b, t.gender === 'girls' ? 'G' : 'B', code, t]); // TEAMX (t: the row opens its bout)
       return `<div class="slab">${t.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(t.name)}${day > 1 ? ' · day ' + day : ''}</div><a class="card evf evd tcd livec"${xA('tour', t.id) || evA(fid(t.flo), t.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i>${pl ? `<b class="big">${E(pl)}${pts ? ' · ' + E(pts.replace(/ pts$/, '')) : ''}</b>` : ''}<span>${t.teamCount ? `of ${E(t.teamCount)} teams ` : ''}›</span></div><div class="evdr"><span>Bouts</span><b>${w}-${l}</b><span>Placed</span><b>${(t.davie || []).filter(d => d.place).length}</b><span>Wrestlers</span><b>${(t.davie || []).length}</b></div></a>`; }).join(''); // TEAMX
     res.sort((a, b) => b[0] - a[0]);
-    const rows = res.slice(0, 12).map(([ms, d, b, g, code, t]) => { const f = folFw().find(x => sameName(x.name, d.name)), col = f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : ''; // TEAMX (t)
-      return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${xA('tb', t.id, (t.davie || []).indexOf(d), (d.bouts || []).indexOf(b))}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))} · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}</span></div><i></i></a>`; }).join(''); // TEAMX
+    const rows = res.slice(0, 12).map(([ms, d, b, g, code, t, hr]) => { const f = folFw().find(x => sameName(x.name, d.name)), col = f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : ''; // TEAMX (t)
+      return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${hr != null ? hr : xA('tb', t.id, (t.davie || []).indexOf(d), (d.bouts || []).indexOf(b))}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))}${b.opp ? ` · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}` : ''}</span></div><i></i></a>`; }).join(''); // TEAMX
     return h2('Live now', `<span>${dlab(today)}</span>`) + cards + following() + (res.length ? h2('Latest results', `<span>${res.length} today</span>`) + `<div class="sl">${rows}</div>` : '');
   }
   function homePage() {

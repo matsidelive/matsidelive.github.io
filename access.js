@@ -448,7 +448,19 @@ const ACC = (() => {
     // each row names the screen it was on (Neil, 2026-12-15: "a lot of folks … just open the app and appear not to view any other pages"; the rows said only the event)
     const SCN = { event: 'Event', auto: 'Event', bouts: 'Bouts', now: 'Mats', brackets: 'Brackets', scores: 'Scores', wt: 'Weight', bout: 'Matchup', w: 'Wrestler', t: 'Team', pf: 'Profile', cc: 'Control Center', lb: 'Live bout', dual: 'Dual', addw: 'Add a wrestler', home: 'My Events', add: 'Add an event', alerts: 'Alerts', notif: 'Alert settings', people: 'People', sent: 'Sent event', wl: 'Wrestler lookup' };
     const scr = h => { const p = (h || 'home').split('/'); let d = ''; try { d = decodeURIComponent(p[p.length - 1] || '').split('|')[0]; } catch (e) {}
-      if (p[0] === 'tm') return p[1] === 'sched' ? (p[2] === 'r' ? 'Team · Results' : 'Team · Schedule') : 'Team home'; // DC Wrestling (team.js)
+      if (p[0] === 'tm') { // DC Wrestling (team.js, teamx.js): named from the route alone
+        const k = p[1] || '', dec = x => { try { return decodeURIComponent(x || ''); } catch (e) { return String(x || ''); } }, cap = x => dec(x).replace(/-+/g, ' ').trim().replace(/(^|\s)[a-z]/g, c => c.toUpperCase());
+        const day = x => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(dec(x)); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + +m[3] : cap(x); };
+        const evn = x => { const s = dec(x), m = /^\d{4}-\d\d-\d\d-?(.*)$/.exec(s); return m ? (day(s) + ' ' + cap(m[1])).trim() : cap(s.replace(/-\d{4}(-g)?$/, '')) + (/-g$/.test(s) ? ' Girls' : ''); };
+        if (k === 'sched') return p[2] === 'r' ? 'Team · Results' : 'Team · Schedule';
+        if (k === 'roster') return p[2] === 'stats' ? 'Team · Roster stats' : p[2] === 'seed' ? 'Team · Seeding' : 'Team · Roster';
+        if (k === 'w') return ('Team · Wrestler ' + cap(p[2])).trim();
+        if (k === 'o') return ('Team · Opponent ' + cap(dec(p[2]).split('--').pop())).trim();
+        if (k === 'stats') return 'Team · Stats';
+        if (k === 'mu') return !p[2] ? 'Team · Matchups' : p[4] ? 'Team · Matchup ' + dec(p[4]) : 'Team · Lineup ' + day(p[2]);
+        if (k === 'ev') return p[3] === 'd' ? 'Team · Dual' : p[3] === 'b' ? 'Team · Bout' : ('Team · Event ' + evn(p[2])).trim();
+        if (k === 'about') return 'Team · About';
+        return 'Team home'; }
       if (p[0] === 'e') { const k = p[2] || 'event'; return (SCN[k] || k) + (['w', 't', 'pf'].includes(k) && d ? ' ' + d : ''); }
       return SCN[p[0]] || p[0]; };
     const actText = r => r.action === 'viewed' || r.action === 'opened app'

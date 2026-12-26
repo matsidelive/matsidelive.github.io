@@ -806,7 +806,7 @@ function draw(html, after) { html = html.replace(/<input (?=[^>]*(?:type="search
       nb.querySelectorAll('img[src]').forEach(i => { const k = i.getAttribute('src') + '|' + i.className, o = keepI.get(k); if (o) { keepI.delete(k); i.replaceWith(o); } });
       ob.replaceChildren(...nb.childNodes); if (ob.scrollTop !== y) ob.scrollTop = y; }
     else if (DRAWN === location.hash && $app.querySelector(':scope>.tvx') && [...tp.content.children].some(n => n.classList.contains('tvx'))) domKids($app, tp.content); // TV Cast: patched in place, no flashing
-    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); offBar(); after && after(); }
+    else $app.innerHTML = html; DRAWN = location.hash; } brZoomApply(); alignW(); $app.querySelectorAll('.brsc').forEach(r => { const c = r.querySelector('.brc'); if (r.dataset.k in bx) { [r.scrollLeft, r.scrollTop] = bx[r.dataset.k]; } else r.scrollLeft = c ? c.getBoundingClientRect().left - r.getBoundingClientRect().left + r.scrollLeft - 12 : 0; }); if (!$app.querySelector('.brsc')) brFull(false); else { const tb = document.querySelector('.tabs'); if (tb) document.documentElement.style.setProperty('--tabh', tb.offsetHeight + 'px'); } lastRender = Date.now(); fSave(); fitTitle(); fitNames(); fitSets(); chipView(sx); evClock(); if (typeof WIDE !== 'undefined') WIDE.after(); offBar(); brxAfter(); after && after(); }
 // the one-row filter chips keep their sideways place across redraws and slide to show a pick that sits past the edge (filter review, Neil 2026-12-08)
 function chipView(sx) { $app.querySelectorAll('.fchips.one').forEach((r, i) => { if (sx[i]) r.scrollLeft = sx[i]; }); } // labels never change now, so the row only keeps its place
 // Bout cards: a name too wide for its line switches to a first initial (J. Vanderburg), measured on the phone itself; never wraps or cuts
@@ -1917,8 +1917,9 @@ function brLabel(m, b, pos) {
 }
 function brSvgM(id, m, root, endLabel, mir, pos) {
   if (!root) return '';
+  const BX = brxOn(), RN = [], mineSide = (i, s) => brxMineG(i, s) || brxIs(i, s); // DC Wrestling (bracket extras): round names go to the bar that stays in view (data-rn), and the wrestler the bracket was opened from is drawn as a followed wrestler is
   const FF = getComputedStyle(document.body).fontFamily || 'system-ui', FN = `600 13px ${FF}`, FC = `700 10.5px ${FF}`, FL = `600 10.5px ${FF}`, FH = `800 10.5px ${FF}`;
-  const U = 46, G = 14, TOP = 40; // room for the result between the two names
+  const U = 46, G = 14, TOP = BX ? 26 : 40; // room for the result between the two names (26: the round names are in the bar)
   // columns: leaves (furthest from the root) on the left
   const depth = t => t ? 1 + Math.max(0, ...t.kids.map(depth)) : 0, D = depth(root);
   const cols = Array.from({ length: D }, () => []);
@@ -1950,6 +1951,7 @@ function brSvgM(id, m, root, endLabel, mir, pos) {
   cols.forEach((L, c) => {
     const x = XS[c], w = CW[c];
     hg += `<text x="${fx(x + w / 2)}" y="14" text-anchor="middle" class="bh">${E(hdr(c).toUpperCase())}</text>`;
+    if (BX) RN.push([fx(x), fx(x + w), hdr(c).toUpperCase()]);
     for (const t of L) {
       const b = t.b, me = [b.top, b.bot].some(s => s && !s.tbd && mineSide(id, s)), live = pos[b.id]?.act?.activityStatus === 'live';
       const sa = side(b, true), sb = side(b, false);
@@ -1961,8 +1963,9 @@ function brSvgM(id, m, root, endLabel, mir, pos) {
   });
   const fy = (root.y.a + root.y.b) / 2, X = XS[D];
   hg += `<text x="${fx(X + EW / 2)}" y="14" text-anchor="middle" class="bh">${E(endLabel.toUpperCase())}</text>`;
+  if (BX) RN.push([fx(X), fx(X + EW), endLabel.toUpperCase()]);
   g += line(X, fy, X + EW, fy, win && mineSide(id, win)) + (win ? nm({ ...win, winner: true }, { done: true }, X, fy) : txt(X + 4, fy - 6, 'bn gh', E(endLabel)));
-  return `<svg class="brd" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">${hg}${g}</svg>`;
+  return `<svg class="brd"${BX ? ` data-rn="${E(JSON.stringify(RN))}"` : ''} width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}">${BX ? '' : hg}${g}</svg>`;
 }
 // Full screen and pinch zoom, as in the Davie app (Neil, 2026-12-08: "same logic with consolation and championship sides, zoom and full page features")
 function brFull(on) {
@@ -1970,10 +1973,11 @@ function brFull(on) {
   let b = document.getElementById('brfsback');
   if (on && !b) { document.body.insertAdjacentHTML('beforeend', '<button type="button" id="brfsback" class="brfsback" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>'); document.getElementById('brfsback').onclick = () => brFull(false); }
   if (!on && b) b.remove();
+  brxLater();
 }
 // Pinch: the drawing scales itself about the point between the fingers, 35% to 200%; kept through refreshes, reset on another page
 let BRZ = 1;
-function brZoomApply() { document.querySelectorAll('.brsc .brrow').forEach(e => { e.style.zoom = BRZ === 1 ? '' : String(BRZ); }); }
+function brZoomApply() { document.querySelectorAll('.brsc .brrow').forEach(e => { e.style.zoom = BRZ === 1 ? '' : String(BRZ); }); brxLater(); }
 (() => {
   let d0 = 0, z0 = 1, mx = 0, my = 0, C = null;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -1993,13 +1997,79 @@ function brZoomApply() { document.querySelectorAll('.brsc .brrow').forEach(e => 
   document.addEventListener('touchcancel', () => { d0 = 0; C = null; }, { passive: true });
   window.addEventListener('hashchange', () => { brFull(false); if (!/\/wt\//.test(location.hash)) BRZ = 1; });
 })();
+// DC Wrestling bracket extras (audit gaps 38-39, mock board G). Only on a device with DC Wrestling on (ACC.team, html.dcw): everyone else's brackets are drawn exactly as before.
+// 1 · Round names stay in view: they leave the drawing for a bar (.brrn) that sticks under the header (or a pane's title bar) while the bracket scrolls up and down,
+//     follows the columns sideways and through zoom, and in full screen sits at the top of the screen. Below a place bracket's own heading the bar shows that bracket's rounds.
+// 2 · A wrestler's path: a bracket opened from a wrestler's page (…/wt/<bracket>/p/<his key>) draws his lines and name as a followed wrestler's are, and opens on his latest bout;
+//     opened any other way, a weight with exactly one followed wrestler opens on his latest bout.
+const brxOn = () => typeof ACC !== 'undefined' && !!ACC.team && document.documentElement.classList.contains('dcw');
+const brxMineG = (i, s) => mineSide(i, s);
+let BRXP = null, BRXGO = '', brxRaf = 0; const BRXV = {};
+const brxIs = (i, s) => !!BRXP && String(BRXP.id) === String(i) && !!s && !s.tbd && s.key === BRXP.k;
+function brxPick(id, m, rest) { // called by the weight page before it draws: whose path, and his latest bout (the one still to wrestle, else the last one finished)
+  BRXP = null; if (!brxOn()) return;
+  const br = rest[0], inBr = m.bouts.filter(b => b.bracketId === br && !b.bye), has = (b, k) => [b.top, b.bot].some(s => s && !s.tbd && s.key === k);
+  const h = route(), k0 = h[0] === 'e' && String(h[1]) === String(id) && h[2] === 'wt' && h[3] === br && h[4] === 'p' && h[5] ? h[5] : ''; // read from the address: wide screens hand the weight page the bracket alone
+  let k = rest[1] === 'p' && rest[2] ? rest[2] : k0;
+  if (k && inBr.some(b => has(b, k))) BRXP = { id, k };
+  else { const ks = new Set(); for (const b of inBr) for (const s of [b.top, b.bot]) if (s && !s.tbd && s.key && mineSide(id, s)) ks.add(s.key); k = ks.size === 1 ? [...ks][0] : ''; }
+  const bl = k ? inBr.filter(b => has(b, k)).sort((a, b) => (a.done ? 0 : 1) - (b.done ? 0 : 1) || (a.fin || 0) - (b.fin || 0) || (a.num || 0) - (b.num || 0)) : [], last = bl.find(b => !b.done) || bl[bl.length - 1];
+  if (last) BRXV[br] = { id, k, bout: last.id }; else delete BRXV[br];
+}
+function brxLater() { if (brxRaf || !brxOn()) return; brxRaf = requestAnimationFrame(() => { brxRaf = 0; brxPlace(); }); }
+function brxPlace() { // each bar, from its drawing as it sits on screen now: one name per column, centered in the part of the column in view, left out when that part is narrower than the name
+  for (const bar of document.querySelectorAll('.brrn')) {
+    const sc = bar.nextElementSibling, inn = bar.firstElementChild; if (!inn || !sc || !sc.classList.contains('brsc')) continue;
+    const wp = bar.closest('.wp'), vs = wp || SC(), hd = wp && wp.querySelector('.wph');
+    if (vs) { const t = ((hd ? hd.offsetHeight : 0) - (parseFloat(getComputedStyle(vs).paddingTop) || 0)) + 'px'; if (bar.style.getPropertyValue('--brxt') !== t) bar.style.setProperty('--brxt', t); }
+    const br = bar.getBoundingClientRect(); if (!br.width) continue; // another pane's bracket is in full screen
+    const bb = getComputedStyle(bar).position === 'fixed' ? document.getElementById('brfsback') : null, li = bb ? Math.max(0, bb.getBoundingClientRect().right + 8 - br.left) : 0; // full screen: names keep clear of the back button
+    const cells = [], cuts = new Set();
+    for (const sec of sc.querySelectorAll('.brrow>section')) {
+      const svgs = [...sec.querySelectorAll('svg.brd[data-rn]')]; if (!svgs.length) continue;
+      let cur = svgs[0]; for (const s of svgs) if (s.getBoundingClientRect().top <= br.bottom + 1) cur = s; // the drawing under the bar
+      const r = cur.getBoundingClientRect(), k = r.width / (+cur.getAttribute('width') || 1); let rn = []; try { rn = JSON.parse(cur.dataset.rn) || []; } catch (e) {}
+      for (const [a, b, nm] of rn) { const x0 = r.left - br.left + Math.min(a, b) * k, x1 = r.left - br.left + Math.max(a, b) * k; cells.push([x0, x1, nm]); cuts.add(Math.round(x0)); cuts.add(Math.round(x1)); }
+    }
+    const z = Math.max(0.35, Math.min(1, BRZ)); let h = ''; // zoomed out, the names shrink with the drawing, as they did inside it
+    for (const x of cuts) if (x > li && x < br.width) h += `<i style="left:${x}px"></i>`;
+    for (const [x0, x1, nm] of cells) { const v0 = Math.max(x0, li), v1 = Math.min(x1, br.width); if (v1 - v0 >= 12) h += `<b${x0 >= li - 0.5 && x1 <= br.width + 0.5 ? ' data-f="1"' : ''} style="left:${v0.toFixed(1)}px;width:${(v1 - v0).toFixed(1)}px"><u>${E(nm)}</u></b>`; }
+    const key = z + '|' + h; if (bar._h === key) continue; bar._h = key;
+    inn.style.fontSize = z === 1 ? '' : (10.5 * z).toFixed(2) + 'px'; inn.innerHTML = h;
+    const ls = parseFloat(getComputedStyle(inn).fontSize) * 0.12 || 0; // the space after a name's last letter is not part of the name
+    for (const b of inn.querySelectorAll('b')) { const u = b.firstChild, w = u.getBoundingClientRect().width - ls, av = b.getBoundingClientRect().width; if (w <= av + 0.5) continue;
+      if (b.dataset.f && av / w >= 0.6) { u.style.transformOrigin = '0 50%'; u.style.transform = `scaleX(${(av / w * 0.98).toFixed(3)})`; } // a whole column in view always fits its own name inside the drawing: small type that runs a little wide is narrowed to it
+      else b.style.visibility = 'hidden'; }
+  }
+}
+function brxGo() { // the first view of a bracket with a path is on his latest bout; after that the view is the person's own (kept through refreshes as before)
+  const hm = location.hash.match(/^#e\/([^/]+)\/wt\/([^/]+)/); if (!hm) { BRXGO = ''; return; }
+  let br = hm[2]; try { br = decodeURIComponent(br); } catch (e) {}
+  const sc = [...document.querySelectorAll('.brsc')].find(x => x.dataset.k === br), v = BRXV[br];
+  if (!sc) { BRXGO = ''; return; } if (!v || BRXGO === location.hash) return;
+  const as = [...sc.querySelectorAll('svg.brd a')], R = e => e.getBoundingClientRect(), mid = r => [r.left + r.width / 2, r.top + r.height / 2];
+  const lab = as.find(a => a.getAttribute('href') === `#e/${v.id}/bout/${v.bout}`), wh = `#e/${v.id}/w/${encodeURIComponent(v.k)}`, own = as.filter(a => a.getAttribute('href') === wh);
+  let nm = own[own.length - 1];
+  if (lab && own.length) { const [lx, ly] = mid(R(lab)); nm = own.map(a => { const [x, y] = mid(R(a)); return [Math.hypot(x - lx, y - ly), a]; }).sort((p, q) => p[0] - q[0])[0][1]; }
+  const els = [lab, nm].filter(Boolean); if (!els.length) return;
+  const rs = els.map(R), L = Math.min(...rs.map(r => r.left)), Rt = Math.max(...rs.map(r => r.right)), T = Math.min(...rs.map(r => r.top)), B = Math.max(...rs.map(r => r.bottom));
+  const full = document.documentElement.classList.contains('brfull'), vs = full ? sc : sc.closest('.wp') || SC(), sr = R(sc), vr = vs ? R(vs) : sr;
+  sc.scrollLeft += (L + Rt) / 2 - (sr.left + sr.width / 2);
+  if (vs) vs.scrollTop += (T + B) / 2 - (vr.top + vr.height * 0.45);
+  BRXGO = location.hash;
+}
+function brxAfter() { if (!brxOn()) return; brxGo(); brxPlace(); }
+document.addEventListener('scroll', () => brxLater(), true); // the page, a pane or the bracket itself moved (scroll doesn't bubble: capture)
+window.addEventListener('resize', () => brxLater());
+window.addEventListener('hashchange', () => { BRXGO = ''; });
 function bracketDrawn(id, m, brId) {
   const { C, K, other } = brTrees(m, brId), pos = position(m);
   if (!C) return '';
+  const BX = brxOn(); // DC Wrestling: the round-name bar, with the drawing in a box of its own so the bar stays only while the bracket is in view
   const cs = brSvgM(id, m, C, 'Champion', false, pos);
   const ks = K ? brSvgM(id, m, K, '3rd place', true, pos) : '';
   const os = other.map(o => `<div class="brmh">${E(o.b.round || ord(o.b.place) + ' place')}</div>` + brSvgM(id, m, o, (o.b.round || ord(o.b.place) + ' place').replace(/\s*match$/i, ''), true, pos)).join('');
-  return `<button class="brfsb brfl" data-act="brfs" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><div class="brsc" data-k="${E(brId)}"><div class="brrow">${ks || os ? `<section class="brk"><div class="brmh r">‹ Consolation</div>${ks}${os}</section>` : ''}<section class="brc"><div class="brmh">Championship ›</div>${cs}</section></div></div>`;
+  return `<button class="brfsb brfl" data-act="brfs" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>${BX ? '<div class="brxw"><div class="brrn"><div class="in"></div></div>' : ''}<div class="brsc" data-k="${E(brId)}"><div class="brrow">${ks || os ? `<section class="brk"><div class="brmh r">‹ Consolation</div>${ks}${os}</section>` : ''}<section class="brc"><div class="brmh">Championship ›</div>${cs}</section></div></div>${BX ? '</div>' : ''}`;
 }
 function weightPage(id, m, rest) {
   const br = m.br[rest[0]]; if (!br) return bracketsTab(id, m);
@@ -2011,6 +2081,7 @@ function weightPage(id, m, rest) {
   let body = '';
   const pl = plc(m, rest[0]);
   if (pl.length) body += `<h3>Placers</h3>` + pl.map(p => `<a class="hr" href="#e/${id}/w/${encodeURIComponent(key(p.name, p.teamName))}"><span class="wl w" style="width:34px">${E(p.label || ord(p.place))}</span><span class="o">${E(p.name)}${followsW(id, key(p.name, p.teamName)) ? ' ★' : ''} <small>${E(teamCode(m, p.teamName))}</small></span></a>`).join('');
+  brxPick(id, m, rest); // DC Wrestling: whose path this drawing shows
   const view = m.ui.brView || 'draw', drawn = view === 'draw' ? bracketDrawn(id, m, rest[0]) : '';
   const sw = `<div class="seg brsw"><button class="${view === 'draw' ? 'on' : ''}" data-act="brview" data-v="draw">Bracket</button><button class="${view === 'list' ? 'on' : ''}" data-act="brview" data-v="list">Bout list</button></div>`;
   if (drawn) body = sw + drawn + body; else { body = sw + body;
@@ -2227,7 +2298,7 @@ function wrestlerPage(id, m, rest) {
   const bl = wrestlerBouts(m, k), r = record(m, k), nx = bl.find(b => !b.done), pos = position(m), on = followsW(id, k);
   const place = placeOf(m, k);
   const wb = `data-act="wbouts" data-v="${E(k)}"`, brk = bl[0]?.bracketId; // tiles open his bouts and his bracket (Neil, 2026-12-11)
-  let body = `<div class="stat"><a href="#" ${wb}><b>${r.w}–${r.l}</b><span>This Event</span></a>${brk ? `<a href="#e/${id}/wt/${brk}">` : '<div>'}<b>${p.seed || '–'}</b><span>Seed</span>${brk ? '</a>' : '</div>'}<a href="#" ${wb}><b>${r.f}</b><span>Falls</span></a></div>`;
+  let body = `<div class="stat"><a href="#" ${wb}><b>${r.w}–${r.l}</b><span>This Event</span></a>${brk ? `<a href="#e/${id}/wt/${brk}${brxOn() ? '/p/' + encodeURIComponent(k) : ''}">` : '<div>'}<b>${p.seed || '–'}</b><span>Seed</span>${brk ? '</a>' : '</div>'}<a href="#" ${wb}><b>${r.f}</b><span>Falls</span></a></div>`;
   if (nx) { const o = opp(nx, k), ps = pos[nx.id]; const [win, lose] = nextPath(m, nx);
     body += `<a class="nb" style="display:block;color:inherit;font-weight:inherit" href="#e/${id}/bout/${nx.id}"><div class="k">Next</div><div style="font-size:17px;font-weight:800;margin:4px 0;color:var(--hi)">${E(nx.round || 'Bout')}${nx.n != null && nx.n !== '' ? ' #' + E(nx.n) : ''}${ps ? ' · ' + E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? E(liveTxt(ps.act)) : lineLabel(m, ps.mat, ps.i).toLowerCase()) : ''}</div><div class="mut">vs ${o ? E(o.name) + ' (' + E(o.code) + ')' : 'to be decided'} · Matchup ›</div>
       <div class="path" style="margin-top:8px"><b>Win</b><span>${E(win)}</span></div><div class="path"><b>Lose</b><span>${E(lose)}</span></div></a>`; }

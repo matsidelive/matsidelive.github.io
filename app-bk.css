@@ -1337,6 +1337,17 @@ html.wide #app:has(.nrg)>.body{--px:max(18px,calc((100% - 1100px) / 2))!importan
 .rdot{display:inline-block!important;flex:none;box-sizing:border-box;width:.5em!important;height:.5em!important;min-width:6px;min-height:6px;margin:0 .28em 0 0!important;padding:0!important;border-radius:50%;background:var(--live,#facc15);vertical-align:.1em;transform:none!important}
 /* ☰ › Color theme (theme.js; Neil, 2026-12-26): one row per scheme, a check on the one in use */
 .mck{flex:none;width:18px;height:18px;margin-right:4px;color:var(--lblue);visibility:hidden}.mth.on .mck{visibility:visible}.mth+.mth::before{left:10px}
+/* DC Wrestling bracket extras (mock board G, audit gaps 38-39). Every rule starts html.dcw: nothing here applies without the DC Wrestling switch.
+   .brrn = the round names of the drawn bracket, in a bar that stays under the header (a pane's title bar on wide screens) while the bracket scrolls; app.js brxPlace() fills it */
+html.dcw .brxw{position:relative}
+html.dcw .brrn{position:sticky;top:var(--brxt,0px);z-index:3;height:26px;margin:0 -16px 4px;overflow:hidden;background:#121010;border-bottom:1px solid var(--border);box-shadow:0 6px 10px -6px rgba(0,0,0,.7)}
+html.dcw .brrn .in{position:relative;height:25px;font-size:10.5px}
+html.dcw .brrn .in b{position:absolute;top:0;height:25px;line-height:25px;text-align:center;font-weight:800;letter-spacing:.12em;color:var(--t2);white-space:nowrap;overflow:hidden}
+html.dcw .brrn .in u{display:inline-block;text-decoration:none;margin-right:-.12em}
+html.dcw .brrn .in i{position:absolute;top:0;width:1px;height:25px;background:var(--border)}
+html.dcw .brd .bl.me{stroke-linecap:round}
+html.dcw.brfull .brrn{display:none}
+html.dcw.brfull:not(.wide) .brrn,html.dcw.wide.brfull .brrn:has(+.brsc.fsone){display:block;position:fixed;z-index:85;top:0;left:0;right:0;margin:0;height:calc(env(safe-area-inset-top,0px) + 60px);padding-top:calc(env(safe-area-inset-top,0px) + 34px)}
 
 /* ---- Black and orange: rules of its own (tools/theme_build.py EXTRA). Colors only. ---- */
 html:root{--hw1:#f97316;--hw2:#fb923c;--hw3:#fdba74;--hw4:#d6cfc6;--hw5:#57504a}   /* "How he wins" bars (app.js): fall, tech, major, decision, other */

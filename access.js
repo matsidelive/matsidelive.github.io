@@ -86,6 +86,20 @@ const ACC = (() => {
   // st: check | pc | browser | nokey | neterr | ask | waiting | welcome | no | ready
   const S = { st: on ? 'check' : 'ready', acc: null, req: null, owner: false, err: '', fix: false, busy: false };
   let rerender = () => {}, es = null;
+  // DC Wrestling (Neil, 2026-12-26: "a DC Wrestling switch. this will be something i control from the people tab based on the person"): /acc/<uid>/tm === 'davie'
+  // means on, written only by an owner's device from the person's page. While on, html carries `dcw`, and a phone loads team.js (the team section: nobody else
+  // downloads it; iPad, Mac and PC stay as they are). Kept with the last approved check (msl_accok), so it holds with no signal.
+  const tmNow = () => (S.acc?.s === 'approved' && S.acc.tm === 'davie' ? 'davie' : '');
+  const tmLoad = () => { if (!phone || document.getElementById('tmjs')) return; const s = document.createElement('script'); s.id = 'tmjs'; s.src = 'team.js' + ((document.querySelector('script[src*="access.js"]')?.getAttribute('src').match(/\?v=\d+/) || [''])[0]); s.onload = () => rerender(); s.onerror = () => s.remove(); document.head.appendChild(s); };
+  let tmWas = null;
+  function tmApply() { // puts the switch as it stands on this device; true when it changed after the first look
+    const t = tmNow(), first = tmWas === null; document.documentElement.classList.toggle('dcw', !!t); if (t) tmLoad();
+    if (t === tmWas) return false; tmWas = t;
+    const k = ls.get('msl_accok'); if (k && T && k.uid === T.uid && (k.tm || '') !== t) { k.tm = t; ls.set('msl_accok', k); }
+    if (!t && typeof TEAM !== 'undefined') TEAM.sync();
+    return !first;
+  }
+  try { if (on && (ls.get('msl_accok') || {}).tm === 'davie' && T && ls.get('msl_accok').uid === T.uid) tmLoad(); } catch (e) {} // on last time: the team section is fetched alongside the app, before the first screen
   function decide() {
     const a = S.acc, r = S.req;
     if (a?.s === 'approved') { if (a.of && !ls.get('msl_in')) ls.set('msl_in', 1); /* another device of someone already in: straight to their My Events, no "You're in" (Neil, 2026-12-14) */ S.st = ls.get('msl_in') ? 'ready' : 'welcome'; seen(); ownerCheck(); return; }
@@ -97,9 +111,9 @@ const ACC = (() => {
   }
   // No signal at start (Neil, 2026-12-17): a device approved before (msl_accok, saved at each approved check) opens on what it last had, and checks
   // again as soon as the network is back; a device never approved still gets the network error.
-  const offOk = () => { const k = ls.get('msl_accok'); if (!k || !T || k.uid !== T.uid) return false; S.acc = { s: 'approved', of: k.of || undefined }; S.owner = !!k.owner; S.ownerU = k.ownerU || ''; S.ownDev = !!k.ownDev; S.offline = true; S.st = ls.get('msl_in') ? 'ready' : 'welcome'; rerender(); return true; };
+  const offOk = () => { const k = ls.get('msl_accok'); if (!k || !T || k.uid !== T.uid) return false; S.acc = { s: 'approved', of: k.of || undefined, ...(k.tm ? { tm: k.tm } : {}) }; S.owner = !!k.owner; S.ownerU = k.ownerU || ''; S.ownDev = !!k.ownDev; S.offline = true; S.st = ls.get('msl_in') ? 'ready' : 'welcome'; tmApply(); rerender(); return true; };
   let reTry = null; const retryOnline = () => { if (reTry) return; reTry = () => { removeEventListener('online', reTry); clearInterval(reTry.iv); reTry = null; load(); }; addEventListener('online', reTry); reTry.iv = setInterval(() => { if (navigator.onLine !== false && reTry) reTry(); }, 30000); };
-  const a0 = S => S.acc?.s === 'approved' ? { uid: T.uid, of: S.acc.of || '', owner: S.owner, ownerU: S.ownerU, ownDev: S.ownDev } : null;
+  const a0 = S => S.acc?.s === 'approved' ? { uid: T.uid, of: S.acc.of || '', owner: S.owner, ownerU: S.ownerU, ownDev: S.ownDev, tm: S.acc.tm === 'davie' ? 'davie' : '' } : null;
   async function load() {
     const net = e => !/^\d{3} /.test(e && e.message || '') && e.code !== 'nokey';
     try { await fresh(); } catch (e) { if (net(e) && offOk()) return retryOnline(); S.st = e.code === 'nokey' ? 'nokey' : 'neterr'; return rerender(); }
@@ -109,7 +123,7 @@ const ACC = (() => {
       S.ownDev = !!o && (o === T.uid || a?.of === o); // one of Neil's own devices (his phone, or a device linked to him): wide screens turn on by themselves (2026-12-14)
     } catch (e) { if (net(e) && offOk()) return retryOnline(); S.st = /^40[13]/.test(e.message) ? 'nokey' : 'neterr'; return rerender(); } // 401: the database's access rules aren't switched on yet
     const wasOff = S.offline; S.offline = false;
-    ls.set('msl_accok', a0(S));
+    ls.set('msl_accok', a0(S)); tmApply();
     if (wasOff && S.acc?.s === 'approved') { decide(); listen(); return; } // back online after a no-signal start: carry on, no redraw from the top
     if (S.acc?.s === 'approved') await pfPull(); // never reloads at start (2026-12-14: a reload here looped on Neil's phone) // the person's profile is on this device before its first screen
     decide(); listen(); rerender();
@@ -196,7 +210,7 @@ const ACC = (() => {
     es = new EventSource(`${FB}/acc/${T.uid}.json${q()}`);
     const accIn = async wasA => { /* Approve arriving while this device waits: the person's profile (My Events, follows) comes down before the first screen (Neil, 2026-12-14) */
       if (!wasA && S.acc?.s === 'approved') { S.ownDev = !!S.ownerU && (S.ownerU === T.uid || S.acc.of === S.ownerU); await pfPull().catch(() => {}); }
-      const was = S.st; decide(); if (S.st !== was) rerender(); };
+      const was = S.st, tc = tmApply(); decide(); if (S.st !== was || tc) rerender(); }; // the DC Wrestling switch arrives the same way: on or off within a second or two while the app is open
     es.addEventListener('put', ev => { const wasA = S.acc?.s === 'approved'; try { const d = JSON.parse(ev.data); if (d.path === '/') S.acc = d.data; else { S.acc = { ...(S.acc || {}) }; S.acc[d.path.replace(/^\//, '')] = d.data; } } catch (e) { return; } accIn(wasA); });
     es.addEventListener('patch', ev => { const wasA = S.acc?.s === 'approved'; try { const d = JSON.parse(ev.data); S.acc = { ...(S.acc || {}), ...(d.data || {}) }; } catch (e) { return; } accIn(wasA); });
     es.addEventListener('auth_revoked', () => listen());
@@ -208,6 +222,10 @@ const ACC = (() => {
     Promise.all([db('GET', '/owner').catch(() => null), db('GET', `/owners/${T.uid}`).catch(() => null)]).then(([o, ow]) => { if (((o && o === T.uid) || ow === true) && !S.owner) { S.owner = true; rerender(); } });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') ownerCheck(); });
+  // the switch is read again on each return to the app, at most once a minute, so a change made while this phone was away shows on the next return
+  let tmAt = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden || !on || S.st !== 'ready' || !T?.uid || Date.now() - tmAt < 6e4) return; tmAt = Date.now();
+    db('GET', `/acc/${T.uid}`).then(a => { if (S.acc?.s !== 'approved' || !a || a.s !== 'approved' || (a.tm || '') === (S.acc.tm || '')) return; S.acc = { ...S.acc }; if (a.tm) S.acc.tm = a.tm; else delete S.acc.tm; if (tmApply()) rerender(); }).catch(() => {}); });
   let seenAt = 0;
   function seen() { if (Date.now() - seenAt < 55e3 || !T?.uid) return; seenAt = Date.now(); db('PUT', `/people/${T.uid}/seen`, { '.sv': 'timestamp' }).catch(() => {}); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && S.st === 'ready') seen(); });
@@ -338,6 +356,7 @@ const ACC = (() => {
   // a device request's person: the approved person (not itself a second device) with the same mobile number
   const matchOf = u => { const d = digits(P.req[u]?.contact); if (d.length !== 10) return null; const m = Object.entries(P.people).find(([w, p]) => w !== u && !p.of && P.acc[w]?.s === 'approved' && digits(p.contact) === d); return m ? m[0] : null; };
   const devsOf = w => Object.entries(P.people).filter(([u, p]) => p.of === w && P.acc[u]?.s === 'approved');
+  const rootOf = u => (P.people[u]?.of && P.people[P.people[u].of] ? P.people[u].of : u); // the person a device belongs to
   // Devices (Neil, 2026-12-14: "should just be Devices and highlight the one that is active"): the person's own device first, then the
   // devices linked to them; one in use now (checked in within 2.5 min) is highlighted; this device is marked
   const isAct = x => x?.seen && Date.now() - x.seen < 150e3;
@@ -350,7 +369,7 @@ const ACC = (() => {
   const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   async function act(patch) { await db('PATCH', '/', patch); await pull(); swAt = 0; sweepReq(); rerender(); }
   const OWN = {
-    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact), of = r.dev ? matchOf(u) : null; return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' }, ...(of ? { of } : {}) }, [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
+    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact), of = r.dev ? matchOf(u) : null; return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' }, ...(of ? { of } : {}), ...((of && P.acc[of]?.tm === 'davie') || P.acc[u]?.tm === 'davie' ? { tm: 'davie' } : {}) }, /* a new device of someone with DC Wrestling gets it too */ [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
     decline: a => act({ [`acc/${a.dataset.u}/s`]: 'declined', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }),
     off: a => { if (P.confirm !== a.dataset.u) { P.confirm = a.dataset.u; return rerender(); } P.confirm = null; return act({ [`acc/${a.dataset.u}/s`]: 'off', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }); },
     offno: () => { P.confirm = null; rerender(); },
@@ -359,6 +378,11 @@ const ACC = (() => {
     qastart: async () => { await db('PUT', '/qa', { at: { '.sv': 'timestamp' }, by: T.uid }); await pull(); location.hash = 'people/qa'; rerender(); },
     qacancel: async () => { await db('DELETE', '/qa'); await pull(); location.hash = 'people'; rerender(); },
     qadone: async () => { await db('DELETE', '/qa').catch(() => {}); await pull(); location.hash = 'people'; rerender(); },
+    // DC Wrestling for a person: on or off on their own device and every device linked to them (Neil, 2026-12-26); nobody is on until Neil switches them, his own devices included
+    tm: a => { const u = a.dataset.u, w = rootOf(u), v = P.acc[w]?.tm === 'davie' ? null : 'davie', pt = {};
+      for (const x of new Set([w, u, ...Object.keys(P.people).filter(x => P.people[x].of === w)])) if (P.acc[x]) pt[`acc/${x}/tm`] = v;
+      if (typeof LOG === 'function') LOG(v ? 'DC Wrestling on' : 'DC Wrestling off', { detail: nm(P.people[w] || {}) });
+      return act(pt); },
     edit: () => { P.edit = true; rerender(); },
     save: a => { const v = id => (document.getElementById(id)?.value || '').trim().replace(/\s+/g, ' '); const f = v('pf'), l = v('pl'); if (!f || !l) return; P.edit = false; return act({ [`people/${a.dataset.u}/first`]: f, [`people/${a.dataset.u}/last`]: l }); },
   };
@@ -418,10 +442,13 @@ const ACC = (() => {
     const offb = me ? '' : a.s === 'off' ? `<button class="btn" data-acc="onagain" data-u="${E(u)}">Turn access back on</button>`
       : P.confirm === u ? `<div class="card accbox"><b>Turn off ${E(p.first || 'this person')}'s access?</b> Their phone stops working at once.</div><button class="btn red" data-acc="off" data-u="${E(u)}">Turn off</button><button class="btn sec" data-acc="offno">Cancel</button>`
       : `<button class="btn red" data-acc="off" data-u="${E(u)}">Turn off access</button>`;
+    // one switch per person (mock f5), under its heading: it covers every device of theirs
+    const tmOn = P.acc[rootOf(u)]?.tm === 'davie', tmB = a.s === 'approved' ? `<h3 style="text-transform:none">MatSideLIVE FOR THIS PERSON</h3><div class="nslk" style="margin-bottom:18px"><div class="nset"><div class="nit"><span class="nic"><img src="img/tm/dc.png" alt="" style="width:24px;height:24px;object-fit:contain"></span><div class="ntx"><b>DC Wrestling</b></div><button class="ntg${tmOn ? ' on' : ''}" data-acc="tm" data-u="${E(u)}" role="switch" aria-checked="${tmOn}" aria-label="DC Wrestling"><i></i></button></div></div></div>` : '';
     if (P.logFor !== u) { P.logFor = u; P.log = null; db('GET', `/log/${u}`, undefined, '&orderBy="$key"&limitToLast=40').then(d => { if (P.logFor === u) { P.log = d || {}; rerender(); } }).catch(() => { P.log = {}; }); }
     // each row names the screen it was on (Neil, 2026-12-15: "a lot of folks … just open the app and appear not to view any other pages"; the rows said only the event)
     const SCN = { event: 'Event', auto: 'Event', bouts: 'Bouts', now: 'Mats', brackets: 'Brackets', scores: 'Scores', wt: 'Weight', bout: 'Matchup', w: 'Wrestler', t: 'Team', pf: 'Profile', cc: 'Control Center', lb: 'Live bout', dual: 'Dual', addw: 'Add a wrestler', home: 'My Events', add: 'Add an event', alerts: 'Alerts', notif: 'Alert settings', people: 'People', sent: 'Sent event', wl: 'Wrestler lookup' };
     const scr = h => { const p = (h || 'home').split('/'); let d = ''; try { d = decodeURIComponent(p[p.length - 1] || '').split('|')[0]; } catch (e) {}
+      if (p[0] === 'tm') return p[1] === 'sched' ? (p[2] === 'r' ? 'Team · Results' : 'Team · Schedule') : 'Team home'; // DC Wrestling (team.js)
       if (p[0] === 'e') { const k = p[2] || 'event'; return (SCN[k] || k) + (['w', 't', 'pf'].includes(k) && d ? ' ' + d : ''); }
       return SCN[p[0]] || p[0]; };
     const actText = r => r.action === 'viewed' || r.action === 'opened app'
@@ -429,7 +456,7 @@ const ACC = (() => {
       : [r.action, r.title || r.event, r.detail].filter(Boolean).join(' · ');
     const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E(actText(r))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
     return shellP('Person', a.s === 'off' ? 'Turned off' : devList(u).some(([, x]) => isAct(x)) ? 'Active' : 'Approved', `${name}${sms(p.contact)}${devsOf(u).length ? '' : kv('Device', p.phone || '—')}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).length ? `<div class="accdevs pg"><span>Devices</span>${devChips(u, true)}</div>` : ''}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${(() => { if (!P.ana && Date.now() - (P.anaAt || 0) > 60000) { P.anaAt = Date.now(); db('GET', '/ana').then(d => { P.ana = d; rerender(); }).catch(() => {}); } const z = ((P.ana?.people || []).find(x => x.u === (p.of && P.people[p.of] ? p.of : u)) || {}).zip; return z && z.length ? kv('ZIP codes', z.join(', ')) : ''; })()}${p.how ? kv('Referred by', p.how) : ''}
-      ${offb}<h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
+      ${tmB}${offb}<h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home', mid = '') {
     return `<header class="top accph"><a class="hbk hbt" href="#${back}"><svg class="hbc" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg><b>${E(title.toUpperCase())}</b></a>${mid}<span>${E(meta)}</span></header><main class="body acc">${body}</main>`;
@@ -513,5 +540,5 @@ const ACC = (() => {
     await db('PATCH', `/log/${T.uid}`, out);
   }
   const write = (method, path, body) => me() ? db(method, path, body) : Promise.reject(new Error('not in')); // notify.js: this phone's own /push and /fol
-  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, get ownDev() { return !!S.ownDev; }, device: { phone, os, browser, standalone, name: devName, dk } };
+  return { on, init, sweep, screen, peopleRoute, homeButton, menu, quickAdd: () => OWN.qastart(), q, me, log, write, onToken: f => tokenFns.push(f), get state() { return S.st; }, get owner() { return S.owner; }, get ownDev() { return !!S.ownDev; }, get team() { return tmNow(); }, device: { phone, os, browser, standalone, name: devName, dk } };
 })();

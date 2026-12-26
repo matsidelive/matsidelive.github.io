@@ -35,7 +35,8 @@ const FLO = (() => {
   const DC = 'msl-data', dkey = path => `https://msl.data${path}`, hasC = typeof caches !== 'undefined';
   const OFF = { on: false, at: {} }; // at[event id]: when the newest saved copy shown for that event was saved
   const evOf = path => (path.match(/^\/(?:ev|status)\/([^/]+)/) || [])[1];
-  function dPut(path, val) { if (!hasC || !evOf(path)) return; caches.open(DC).then(c => c.put(dkey(path), new Response(JSON.stringify(val), { headers: { 'x-at': String(Date.now()) } }))).catch(() => {}); }
+  const tmOf = path => /^\/tm\//.test(path); // the team section's pieces (team.js): saved like an event's, and kept whatever is in My Events (dDrop only drops events)
+  function dPut(path, val) { if (!hasC || !(evOf(path) || tmOf(path))) return; caches.open(DC).then(c => c.put(dkey(path), new Response(JSON.stringify(val), { headers: { 'x-at': String(Date.now()) } }))).catch(() => {}); }
   async function dGet(path) { if (!hasC) return null; try { const r = await (await caches.open(DC)).match(dkey(path)); if (!r) return null; return { val: await r.json(), at: +r.headers.get('x-at') || 0 }; } catch (e) { return null; } }
   function dDrop(keep) { if (!hasC) return; caches.open(DC).then(async c => { for (const q of await c.keys()) { const id = evOf(new URL(q.url).pathname); if (id && !keep.has(id)) c.delete(q); } }).catch(() => {}); } // events no longer in My Events
   const netFail = e => !/^\d{3} /.test(e && e.message || '');
@@ -349,5 +350,7 @@ const FLO = (() => {
     return k && v['lv_' + k] ? fbGet(id, 'lv_' + k).catch(() => null) : null; };
   const rec = (id, pid) => viaMac && pid ? fbJSON(`/ev/${RP(id) ? RPX.src(id) || '16231589' : id}/rec/${encodeURIComponent(pid)}`).catch(() => null) : Promise.resolve(null); // wrestler records, written by the Mac (matside_records.py)
   const offline = () => OFF.on, offAt = id => OFF.at[id] || GOOD[id] || 0, offAtAny = () => Math.max(0, GOOD._ || 0, ...Object.values(OFF.at));
-  return { offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, dualMeet, potential, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  // DC Wrestling (team.js): one read of /tm/<path> with the same saved copy and no-signal rules as an event's; old = the answer is the phone's saved copy
+  const tm = path => fbJSON('/tm/' + path).then(val => ({ val, old: CACHED.has('/tm/' + path) })), tmSaved = path => dGet('/tm/' + path);
+  return { tm, tmSaved, offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, dualMeet, potential, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

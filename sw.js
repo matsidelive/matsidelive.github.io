@@ -11,6 +11,8 @@ async function keepShell(res) {
   const html = await res.clone().text(), c = await caches.open(SHELL);
   await c.put(HOME, res);
   const want = new Set([...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(m => new URL(m[1], HOME).href));
+  // files of this version that the page doesn't name and a phone fetched later stay too (team.js and team.css: only phones with DC Wrestling load them)
+  const cur = (html.match(/app\.js(\?v=\d+)"/) || [])[1]; if (cur) for (const q of await c.keys()) if (q.url.endsWith(cur)) want.add(q.url);
   for (const u of want) if (!(await c.match(u))) await fetch(u).then(r => r.ok && c.put(u, r)).catch(() => {});
   // the heading font (Barlow Condensed) too: without it the phone falls back to a wider font offline and labels run off the edge (Neil's iPhone, 2026-12-17)
   for (const [, f] of html.matchAll(/href="(https:\/\/fonts\.googleapis\.com\/[^"]+)"/g)) {

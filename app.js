@@ -732,6 +732,7 @@ function render(isSoft) {
   if (needGate()) { gateShown = true; return draw(gateScreen()); } }
   gateShown = false;
   const r = route(); if (r[0] !== 'alerts') ALSEEN = null;
+  if (typeof TEAM !== 'undefined') { const tp = TEAM.route(r, isSoft); if (tp) return draw(tp, TEAM.after); } // DC Wrestling (team.js): a team page for a phone Neil switched on; null for everyone else and every other screen
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
@@ -1001,7 +1002,8 @@ function home() {
   body += `<div class="hbtns"><a class="btn" href="#add">Add an event</a><a class="btn sec" href="#wl" onclick="WL.from='home'">Wrestler lookup</a></div>`; // side by side, half height (Neil, 2026-12-15)
   // Share MatSideLIVE, and People and Quick add for the owner, are in the ☰ menu at the top right (Neil, 2026-12-09)
   const sum = [grp.live.length && `${grp.live.length} live`, grp.soon.length && `${grp.soon.length} coming up`, grp.ended.length && `${grp.ended.length} just ended`].filter(Boolean).join(' · ') || 'none yet';
-  return shell({ logo: 'home', title: 'My Events', meta: sum, body });
+  const pg = shell({ logo: 'home', title: 'My Events', meta: sum, body });
+  return typeof TEAM !== 'undefined' ? TEAM.home(pg) : pg; // DC Wrestling on: the My Events | War Eagles Wrestling bar (team.js); no bar for anyone else
 }
 
 

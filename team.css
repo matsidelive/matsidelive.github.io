@@ -197,9 +197,9 @@ a.src.slk{font-weight:600}
 .tid a.tx{display:block;color:inherit;text-decoration:none}
 .tid .tlg{width:44px;height:44px;flex:none}
 .tid .tfs.ask,.fst.ask{font:700 11.5px/1 Inter,-apple-system,sans-serif;color:#fb923c}
-.dlc,.stl,.vjl{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.dlc,.stl{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
 .dlc .drow:first-child{border-top:0}
-.stl a,.vjl a,.et a,.cmp a{color:inherit;text-decoration:none}
+.stl a,.et a,.cmp a{color:inherit;text-decoration:none}
 .chips{display:flex;gap:18px;margin:8px 4px 0}
 .rseg{display:grid;grid-template-columns:repeat(3,1fr);margin:2px 0 10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;transform:skewX(-12deg)}
 .rseg.n2{grid-template-columns:repeat(2,1fr)}.rseg.n4{grid-template-columns:repeat(4,1fr)}
@@ -209,20 +209,26 @@ a.src.slk{font-weight:600}
 .rseg a.on{color:#fb923c;box-shadow:inset 0 -3px 0 #f97316;background:rgba(249,115,22,.10)}
 .tid+.rseg{margin-top:10px}
 /* Roster by weight */
-.vjh,.vjr{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1fr)}
-.vjh.one,.vjr.one{grid-template-columns:38px minmax(0,1fr)}
-.vjh{padding:0 0 4px;font:italic 800 11.5px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--mut)}
-.vjh span{padding-left:10px}.vjh span:first-child{padding:0;text-align:center}
-.vjr{border-top:1px solid var(--line)}.vjr:first-child{border-top:0}
-.vjr .wtc{display:flex;align-items:center;justify-content:center;font:700 16px 'Barlow Condensed',sans-serif;color:var(--mut);background:#141210;border-right:1px solid var(--line)}
-.vjr .c{min-width:0;border-left:1px solid var(--line)}.vjr .c:nth-child(2){border-left:0}
-.vjr .e{display:flex;align-items:center;min-height:42px;border-top:1px solid var(--line)}.vjr .e:first-child{border-top:0}
-.vjr .e a{flex:1;min-width:0;padding:5px 0 5px 10px}
-.vjr .e b{display:block;font-size:14px;line-height:18px;font-weight:700;color:var(--hi);white-space:nowrap;overflow:hidden}
-.vjr .e span{display:block;font-size:12px;line-height:15px;color:var(--mut);white-space:nowrap;overflow:hidden}
+/* Roster › By weight: the Davie app's row, one per wrestler: weight and level tag, the eagle, name and grade, season record and class rank, ☆ */
+.trl{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.dh2+.trl{margin-bottom:4px}
+.trr{display:flex;align-items:center;min-height:45px;border-top:1px solid var(--line)}.trr:first-child{border-top:0}
+.trr>a{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:5px 0 5px 10px;color:inherit;text-decoration:none}
+.twb{display:inline-flex;flex:none;border:1.5px solid var(--line);border-radius:5px;overflow:hidden;font:800 16px/1 'Barlow Condensed',sans-serif}
+.twb b{width:42px;padding:5px 0;text-align:center;background:#1f1c19;color:var(--hi);font-weight:800}
+.twb i{width:28px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:var(--mut)}
+.twb.vj i{color:var(--hi)}
+.tav{flex:none;width:30px;height:30px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--line);background:#1f1c19 url(img/tm/eagle.png) 45% 50%/86% auto no-repeat}
+.trt{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;line-height:1.15}
+.trn{display:flex;align-items:baseline;gap:5px;min-width:0}
+.trn b{min-width:0;font-size:16px;font-weight:700;color:var(--hi);white-space:nowrap;overflow:hidden}
+.trn small{flex:none;font-size:11px;font-weight:600;color:var(--mut)}
+.trk{margin-top:2px;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.trk b{color:#fb923c;font-weight:800}
+.trr.fol .trn b{color:#fb923c}
 .fst{flex:none;border:0;background:none;padding:9px 9px;font-size:17px;line-height:1;color:#7d756c;cursor:pointer}
 .fst.on{color:#f97316}
-.e.fol b,.str.fol b,.stf.fol b{color:#fb923c}
+.str.fol b,.stf.fol b{color:#fb923c}
 /* Roster › Stats and Seeding */
 .sth,.str{display:grid;grid-template-columns:28px minmax(0,1fr) 38px 36px 42px 34px 38px;gap:4px;align-items:center;padding:0 8px}
 .sth{margin-top:10px;font:italic 800 11px 'Barlow Condensed',sans-serif;letter-spacing:.05em;color:var(--mut)}

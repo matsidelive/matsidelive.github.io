@@ -472,18 +472,16 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   // ---- Roster (#tm/roster By weight, #tm/roster/stats, #tm/roster/seed)
   let RSORT = 'f';
   const rseg = v => '<div class="rseg">' + [['', 'By weight'], ['stats', 'Stats'], ['seed', 'Seeding']].map(([k, t]) => `<a${k === v ? ' class="on"' : ''} data-tm="rv" data-v="${k}"><i>${t}</i></a>`).join('') + '</div>';
-  function rosterWt(L) { // weight, then the varsity and the JV wrestlers side by side; one level picked on the strip is one column
-    const V = {}, J = {}, put = (M, w, it) => (M[w] = M[w] || []).push(it), wl = M => { const w = M.filter(m => m.wl === 'W').length; return [w, M.length - w]; };
-    for (const x of L) { const vm = lvm(x, 'V'), jm = lvm(x, 'JV');
-      if (vm.length || (!jm.length && x.level === 'V')) put(V, vm.length ? lastM(vm).weight : x.latest, [x, wl(vm)]);
-      if (jm.length || (!vm.length && x.level === 'JV')) put(J, jm.length ? lastM(jm).weight : x.latest, [x, wl(jm)]); }
-    const nv = Object.values(V).reduce((a, b) => a + b.length, 0), nj = Object.values(J).reduce((a, b) => a + b.length, 0);
-    const cols = LEV === 'v' ? [['Varsity', V, nv]] : LEV === 'jv' ? [['JV', J, nj]] : nj ? [['Varsity', V, nv], ['JV', J, nj]] : [['Varsity', V, nv]];
-    const ent = ([x, r]) => { const [fc, fs] = folSt(x), sub = [grOf(x), r[0] + r[1] ? `${r[0]}-${r[1]}` : ''].filter(Boolean).join(' · ');
-      return `<div class="e${fc}${ASK === x.slug ? ' ask' : ''}"><a href="#tm/w/${E(x.slug)}"><b${fs}>${E(dname(x.name))}</b><span>${E(sub)}</span></a>${star(x)}</div>`; };
-    const wts = [...new Set(cols.flatMap(c => Object.keys(c[1])))].map(Number).sort((a, b) => a - b), one = cols.length === 1 ? ' one' : '';
-    const rows = wts.map(w => `<div class="vjr${one}"><span class="wtc">${w}</span>${cols.map(c => `<div class="c">${(c[1][w] || []).slice().sort((a, b) => b[1][0] - a[1][0]).map(ent).join('')}</div>`).join('')}</div>`).join('');
-    return `<div class="vjh${one}"><span>WT</span>${cols.map(c => `<span>${c[0].toUpperCase()} · ${c[2]}</span>`).join('')}</div>` + (rows ? `<div class="vjl">${rows}</div>` : '');
+  function rosterWt(L) { // the Davie app's Roster row (its roster() and rosterRow(), read only): one row per wrestler, at his latest weight. All: listed once, under the level of his
+    // latest match, tagged V, JV or V/JV, with his whole-season record. VAR or JV on the strip: the wrestlers with a match at that level, with that level's record.
+    const lv = LEV === 'v' ? 'V' : LEV === 'jv' ? 'JV' : '', cls = CLS(), T = [];
+    for (const x of L) { const A = lvm(x), M = lv ? A.filter(m => lvOf(m) === lv) : A; if (lv && !M.length && !(!A.length && x.level === lv)) continue;
+      const last = M.length ? M[M.length - 1] : null, both = M.some(m => lvOf(m) === 'V') && M.some(m => lvOf(m) === 'JV');
+      T.push({ x, wt: last ? last.weight : x.latest || (x.weights || []).slice(-1)[0] || '', tag: both ? 'V/JV' : M.length ? lvOf(M[0]) : lv || x.level || 'V', col: lv || (last ? lvOf(last) : x.level || 'V'), s: mst(M), r: rkLive(x) }); }
+    T.sort((a, b) => (+a.wt || 0) - (+b.wt || 0) || String(a.x.name).localeCompare(String(b.x.name)));
+    const row = t => { const [fc, fs] = folSt(t.x), g = grOf(t.x), bits = [t.s.w + t.s.l ? `${t.s.w}-${t.s.l}` : '', t.r ? `<b>#${E(t.r.rank)}${cls ? ' ' + E(cls) : ''}</b>` : ''].filter(Boolean).join(' · ');
+      return `<div class="trr${fc}${ASK === t.x.slug ? ' ask' : ''}"><a href="#tm/w/${E(t.x.slug)}"><span class="twb${t.tag === 'V/JV' ? ' vj' : ''}"><b>${E(t.wt)}</b><i>${t.tag}</i></span><span class="tav"></span><span class="trt"><span class="trn"><b${fs}>${E(dname(t.x.name))}</b>${g ? `<small>${E(g)}</small>` : ''}</span>${bits ? `<span class="trk">${bits}</span>` : ''}</span></a>${star(t.x)}</div>`; };
+    return [['V', 'Varsity'], ['JV', 'JV']].map(([k, nm]) => { const R = T.filter(t => t.col === k); return R.length ? h2(`${nm} · ${R.length}`) + `<div class="trl">${R.map(row).join('')}</div>` : ''; }).join('');
   }
   function rosterStats(L) { // RankWrestlers ranks at the top; the table sorts by the column tapped
     const lv = LEV === 'v' ? 'V' : LEV === 'jv' ? 'JV' : '', rw = rkRows(SIDE).filter(r => r.rec !== '0-0'), cls = CLS();

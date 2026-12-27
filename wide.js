@@ -276,7 +276,7 @@ const WIDE = (() => {
       <div class="wkn">${f.join('')}</div>${rp || sug ? '' : `<button class="x" data-act="remove" data-id="${e.id}" aria-label="Remove">✕</button>`}</div>`;
   }
   function wkFit() { // names shrink to fit (22 → 15 px); followed names that don't fit become +N
-    $app.querySelectorAll('.wkt').forEach(t => { const s = t.firstChild; let z = 22; t.classList.remove('two'); t.style.fontSize = ''; const lo = W.on ? 15 : 17; while (s.offsetWidth > t.clientWidth - 3 && z > lo) t.style.fontSize = (z -= .5) + 'px'; if (!W.on && s.offsetWidth > t.clientWidth - 3) { t.classList.add('two'); t.style.fontSize = ''; } }); // phones: a long name takes two lines
+    $app.querySelectorAll('.wkt').forEach(t => { const s = t.firstChild; let z = 22; t.classList.remove('two'); t.style.fontSize = ''; const ph = !W.on || !!t.closest('.whome.wtm'), lo = ph ? 17 : 15; while (s.offsetWidth > t.clientWidth - 3 && z > lo) t.style.fontSize = (z -= .5) + 'px'; if (ph && s.offsetWidth > t.clientWidth - 3) { t.classList.add('two'); t.style.fontSize = ''; } }); // phones: a long name takes two lines
     $app.querySelectorAll('.wkf').forEach(f => { const a = [...f.querySelectorAll('a,span')], m = f.querySelector('em'); a.forEach(x => { x.hidden = false; }); m.textContent = ''; let k = a.length; while (k > 1 && f.scrollWidth > f.clientWidth) { a[--k].hidden = true; m.textContent = '+' + (a.length - k); } });
   }
   document.fonts?.ready.then(() => wkFit());
@@ -312,6 +312,8 @@ const WIDE = (() => {
     if (!mid) mid = '<h3>Coming up</h3><div class="whnone">No events yet</div>';
     let right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
     if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); right += `<h3 id="sec-rpl" class="hpv whrpl${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? `<div class="whgrid">${rl.map(r => whCard({ ...r, title: r.title.replace(/^Replay Event · /, ''), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')).join('')}</div>` : ''); } // its own section (Neil, 2026-12-18) // under Previous Events, collapsed (Neil, 2026-12-15)
+    const tmc = typeof TEAM !== 'undefined' && TEAM.col ? TEAM.col() : ''; // DC Wrestling on: the team's column (team.js)
+    if (tmc) return `<div class="whome wtm"><div class="whc">${left}</div><div class="whc">${mid}${right}</div><div class="whc whtm${typeof THEME !== 'undefined' && THEME.cur && THEME.cur() === 'bk' ? ' tmk' : ''}">${tmc}</div></div>`; // with the team column, Previous Events sits under your events (Neil, 2026-12-27)
     return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;
   }
   // phones draw the same cards, smaller (Neil, 2026-12-24: "Maintain the styling … on the phone like you are on the bigger screens"); the whole card opens the event there
@@ -344,6 +346,7 @@ const WIDE = (() => {
     openSheet(`<div class="sheetbg alpn" data-act="closesheet"><div class="sheet" data-stop="1"><div class="alh"><b>Alerts</b><button data-act="closesheet" aria-label="Close">✕</button></div>${h}</div></div>`); }, true);
   W.home = home;
   W.page = page;
+  W.can = want; // the big-screen layout is available on this device (team.js asks before it shows anything on an iPad, Mac or PC)
   check(); if (W.on && typeof render === 'function') { LASTHTML = ''; render(); }
   return W;
 })();

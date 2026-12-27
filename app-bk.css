@@ -1349,6 +1349,13 @@ html.dcw .brd .bl.me{stroke-linecap:round}
 html.dcw.brfull .brrn{display:none}
 html.dcw.brfull:not(.wide) .brrn,html.dcw.wide.brfull .brrn:has(+.brsc.fsone){display:block;position:fixed;z-index:85;top:0;left:0;right:0;margin:0;height:calc(env(safe-area-inset-top,0px) + 60px);padding-top:calc(env(safe-area-inset-top,0px) + 34px)}
 
+/* wide My Events with DC Wrestling on (draft 2026-12-27): three columns. Add an event and Wrestler lookup | every event, Previous Events under Coming up | the team. Under 1040 px two: events over Add an event | the team */
+html.wide .whome.wtm{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;align-items:stretch}
+html.wide .whome.wtm>.whc:nth-child(n){grid-column:auto;grid-row:auto;order:0}
+@media (max-width:1039px){html.wide .whome.wtm{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;gap:12px}html.wide .whome.wtm>.whc:nth-child(2){grid-column:1;grid-row:1}html.wide .whome.wtm>.whc:nth-child(1){grid-column:1;grid-row:2}html.wide .whome.wtm>.whc:nth-child(3){grid-column:2;grid-row:1 / span 2}html.wide .whome.wtm>.whc{border:1px solid var(--border);border-radius:16px;padding:12px 11px 14px}html.wide #app:has(.whome.wtm)>.body{padding-left:16px;padding-right:16px}}
+html.wide .whome.wtm .wkt.two{height:auto;font-size:17px;line-height:17px;white-space:normal;max-height:34px} /* a long event name takes two lines, as on phones, never cut */
+html.wide .whome.wtm .wkv{height:auto;max-height:34px;line-height:17px;white-space:normal} /* and so does a long place, where the three columns are narrow */
+
 /* ---- Black and orange: rules of its own (tools/theme_build.py EXTRA). Colors only. ---- */
 html:root{--hw1:#f97316;--hw2:#fb923c;--hw3:#fdba74;--hw4:#d6cfc6;--hw5:#57504a}   /* "How he wins" bars (app.js): fall, tech, major, decision, other */
 /* colors the scripts write on the element itself (search boxes' clear button; a dual's side before Flo gives it a color) */

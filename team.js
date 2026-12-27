@@ -12,7 +12,8 @@ const TEAM = (() => {
     names: { 'Emilio Jose Abreu Jaquez': 'Emilio Abreu' } }; // shown names, as the Davie app shows them
   const LOGOS = new Set('albrown apex atkins bunkerhill burns cary chapelhill davie eastburke eastmeck eastside eastsurry foard forbush glenn grimsley hickory hough lakenorman langtree ledford mooresville mountpleasant northdavidson northiredell pinecrest reagan southcaldwell southiredell statesville ststephens unionpines uwharrie watauga westcab westforsyth'.split(' '));
   const V = ((document.querySelector('script[src*="team.js"]') || document.querySelector('script[src*="access.js"]'))?.getAttribute('src').match(/\?v=\d+/) || [''])[0];
-  const on = () => typeof ACC !== 'undefined' && ACC.team === T && !(typeof WIDE !== 'undefined' && WIDE.on) && !H.classList.contains('wide');
+  const on = () => typeof ACC !== 'undefined' && ACC.team === T && (!!(ACC.device && ACC.device.phone) || (typeof WIDE !== 'undefined' && !!WIDE.can && WIDE.can())); // a phone; an iPad, Mac or PC only where the big-screen layout is available (wide.js's own test)
+  const big3 = () => typeof WIDE !== 'undefined' && !!WIDE.on; // the big-screen layout is on right now: the team screen is three panes, My Events carries the team's column
 
   // ---- styles: the bar rules ride here (My Events' two tabs, the team bar, My Events one size on every bar: html.dcw only); the pages' own sheet is
   // team.css, switched on only while a team page is drawn
@@ -33,7 +34,7 @@ html.dcw:not(.wide) .tabs.hm2 .tab.on::after{left:50%;right:auto;width:20px;marg
 html.dcw:not(.wide) .tabs.tmb .tab, html.dcw:not(.wide) .tabs.hm2 .tab{white-space:nowrap}
 @media (max-width:340px){html.dcw:not(.wide) .tabs.tmb .tab{font-size:10px;letter-spacing:-.02em}}
 html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 calc((100% - 1px) / 6 + 1px)}`;
-  let css = null, font = null, cssOk = false, IN = false;
+  let css = null, font = null, cssOk = false, IN = false, COL = false, colSt = null, colBusy = false, colOk = false;
   function sheets() {
     if (!document.getElementById('tmxjs') && Date.now() - (sheets.xt || 0) > 20000) { sheets.xt = Date.now(); const s = document.createElement('script'); s.id = 'tmxjs'; s.src = 'teamx.js' + V; s.onload = () => redraw(); s.onerror = () => s.remove(); document.head.appendChild(s); } // TEAMX (teamx.js: the event pages and About; without it everything opens what it did before)
     if (!document.getElementById('tmbar')) { const st = document.createElement('style'); st.id = 'tmbar'; st.textContent = BARCSS; document.head.appendChild(st); }
@@ -51,7 +52,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     if (!IN) { KEY = 0; CURH = ''; }
   }
   let rdT = 0; // pieces arrive in bursts (a dozen saved copies at once on a second open): one redraw for the burst
-  const redraw = () => { if (rdT) return; rdT = setTimeout(() => { rdT = 0; if (IN && typeof soft === 'function') { try { soft(); } catch (e) {} } }, 40); };
+  const redraw = () => { if (rdT) return; rdT = setTimeout(() => { rdT = 0; if ((IN || COL) && typeof soft === 'function') { try { soft(); } catch (e) {} } }, 40); };
 
   // ---- data
   const D = {}, HAVE = {}, BUSY = {}, FAIL = {};
@@ -89,12 +90,12 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     loadP = (async () => {
       await ver(); if (!VER) return; const todo = expand(NEEDS).filter(([s, p]) => !current(s, p) && !(FAIL[kk(s, p)] && Date.now() - FAIL[kk(s, p)] < 15000)); let i = 0;
       await Promise.all([0, 1, 2, 3].map(async () => { while (i < todo.length) { const [s, p] = todo[i++]; if (await piece(s, p)) redraw(); } }));
-    })().catch(() => {}).then(() => { loadP = null; if (again) { again = false; if (IN) load(); } redraw(); });
+    })().catch(() => {}).then(() => { loadP = null; if (again) { again = false; if (IN || COL) load(); } redraw(); });
     return loadP;
   }
-  function want(n) { NEEDS = n; if (!VER) { if (Date.now() - verFail > 10000) load(); return false; } if (expand(n).some(([s, p]) => !current(s, p) && !(FAIL[kk(s, p)] && Date.now() - FAIL[kk(s, p)] < 15000))) load(); return ready(n); }
+  function want(n) { if (ACC3) { for (const x of n) { const k = x.join('\u0001'); if (!ACC3.k[k]) { ACC3.k[k] = 1; ACC3.l.push(x); } } NEEDS = ACC3.l; } else NEEDS = n; if (!VER) { if (Date.now() - verFail > 10000) load(); return false; } if (expand(n).some(([s, p]) => !current(s, p) && !(FAIL[kk(s, p)] && Date.now() - FAIL[kk(s, p)] < 15000))) load(); return ready(n); }
   const retry = () => { verFail = 0; for (const k in FAIL) delete FAIL[k]; }; // the signal is back, or the app was reopened: ask again now
-  function refresh(force) { if (!IN || document.hidden) return; if (!force && Date.now() - verAt < (liveT().length ? 30e3 : 60e3)) return; ver(true).then(() => load()).then(redraw); }
+  function refresh(force) { if ((!IN && !COL) || document.hidden) return; if (!force && Date.now() - verAt < (liveT().length ? 30e3 : 60e3)) return; ver(true).then(() => load()).then(redraw); }
   setInterval(() => refresh(), 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry(); refresh(true); } });
   addEventListener('msl-online', () => { retry(); refresh(true); });
@@ -211,7 +212,9 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const IROS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2.5h6v3H9z"/><path d="M8.5 10h1M12 10h4M8.5 14h1M12 14h4M8.5 18h1M12 18h4"/></svg>';
   const ISTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>';
   const IMU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.9" cy="9.3" r="2.3"/><path d="M0.5 19.5v-1a3.4 3.4 0 0 1 6.8 0v1"/><circle cx="20.1" cy="9.3" r="2.3"/><path d="M16.7 19.5v-1a3.4 3.4 0 0 1 6.8 0v1"/><path d="M10.6 12.5l1.4 3.8 1.4-3.8"/></svg>';
-  const bar = a => `<nav class="tabs tmb"><div><a class="tab home" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dc${a === 'team' ? ' on' : ''}" href="#tm"><i class="dci"><img class="dctab" src="${IMG}dc${a === 'team' ? '' : '-off'}.png" alt=""></i>Team</a><a class="tab${a === 'sched' ? ' on' : ''}" href="#tm/sched"><i>${ICAL}</i>Schedule</a><a class="tab${a === 'ros' ? ' on' : ''}" href="#tm/roster"><i>${IROS}</i>Roster</a><a class="tab${a === 'stats' ? ' on' : ''}" href="#tm/stats"><i>${ISTA}</i>Stats</a><a class="tab${a === 'mu' ? ' on' : ''}" href="#tm/mu"><i>${IMU}</i>Matchups</a></div></nav>`;
+  // iPad, Mac and PC: the left rail is My Events · Team · Matchups (Schedule, Roster and Stats are the team screen's panes)
+  const bar = a => (big3() ? `<nav class="tabs tmb"><div><a class="tab home" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dc${a === 'mu' ? '' : ' on'}" href="#tm"><i class="dci"><img class="dctab" src="${IMG}dc${a === 'mu' ? '-off' : ''}.png" alt=""></i>Team</a><a class="tab${a === 'mu' ? ' on' : ''}" href="#tm/mu"><i>${IMU}</i>Matchups</a></div></nav>`
+    : `<nav class="tabs tmb"><div><a class="tab home" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dc${a === 'team' ? ' on' : ''}" href="#tm"><i class="dci"><img class="dctab" src="${IMG}dc${a === 'team' ? '' : '-off'}.png" alt=""></i>Team</a><a class="tab${a === 'sched' ? ' on' : ''}" href="#tm/sched"><i>${ICAL}</i>Schedule</a><a class="tab${a === 'ros' ? ' on' : ''}" href="#tm/roster"><i>${IROS}</i>Roster</a><a class="tab${a === 'stats' ? ' on' : ''}" href="#tm/stats"><i>${ISTA}</i>Stats</a><a class="tab${a === 'mu' ? ' on' : ''}" href="#tm/mu"><i>${IMU}</i>Matchups</a></div></nav>`);
   const homeBar = () => `<nav class="tabs hm2"><div><a class="tab home on" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dcl" href="#tm" aria-label="${E(C.bar)}"><img class="dctab" src="${IMG}dc.png" alt=""><b class="dcn">${E(C.bar)}</b></a></div></nav>`;
   function status() { // UPCOMING · day, date · time, or LIVE: the same line on every team screen; it opens the event
     const lv = liveT();
@@ -221,10 +224,14 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const t = todayET(), d = n.date < t ? t : n.date, tm = d === n.date ? stime(n) : '', end = tm ? ' · ' + E(tm) : '';
     return `<a${rowA(n)} data-sh="· ${md(d)}${end}"><b class="tks">UPCOMING</b><span>· ${dlab(d)}${end}</span></a>`;
   }
-  function shellT(tag, active, body, strip, back) {
+  function headT(tag, strip, back) {
     const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     const sea = typeof all('season') === 'string' ? all('season') : '';
-    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? '<a class="hbk" href="#back" aria-label="Back">‹</a>' : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header><main class="body">${cssOk ? body : ''}</main>${bar(active)}`;
+    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? '<a class="hbk" href="#back" aria-label="Back">‹</a>' : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header>`;
+  }
+  function shellT(tag, active, body, strip, back) {
+    if (CAP) { CAP.strip = strip || ''; CAP.body = cssOk ? body : ''; return '\u0002' + E(tag) + '\u0003'; } // a pane on a big screen: its title bar, strip and content, not a whole screen
+    return headT(tag, strip, back) + `<main class="body">${cssOk ? body : ''}</main>${bar(active)}`;
   }
   const waitB = () => ERR || !navigator.onLine && !VER ? `<div class="tmno">${ERR === 'none' ? 'No team data' : 'Can’t reach MatSideLIVE'}</div>` : '<div class="tml"><i></i><i class="s"></i><i></i><i></i></div>';
   const h2 = (a, b) => `<div class="dh2"><span>${a}</span>${b || ''}</div>`;
@@ -293,18 +300,64 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
       return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${hr != null ? hr : xA('tb', t.id, (t.davie || []).indexOf(d), (d.bouts || []).indexOf(b))}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))}${b.opp ? ` · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}` : ''}</span></div><i></i></a>`; }).join(''); // TEAMX
     return h2('Live now', `<span>${dlab(today)}</span>`) + cards + following() + (res.length ? h2('Latest results', `<span>${res.length} today</span>`) + `<div class="sl">${rows}</div>` : '');
   }
-  function homePage() {
+  function homeBody(mid, bare) {
     const n = [['season'], ['schedule'], ['events', '*'], ['rankings'], ['tournaments', '_order']]; let ok = want(n);
     if (ok) { const n2 = n.concat(tneeds(newestT())); ok = want(n2); if (ok && folMaybe()) ok = want(n2.concat([['wrestlers']])); }
-    if (!ok) return shellT('Team', 'team', waitB());
+    if (!ok) return null;
     const rk = RK(), fl = folTeam(), today = todayET(), up = upcoming().filter(s => s.team !== 'Team'), lv = liveT();
     const ident = `<div class="tid"><img src="${IMG}dc.png" alt=""><a class="tx" href="#tm/stats"><b>${E(C.full)}</b><span>${[rk.team && rk.team.class, rk.conference && rk.conference.name].filter(Boolean).map(E).join(' · ')}</span></a><button class="tfs${fl ? ' on' : ''}" data-tm="fol" aria-label="${fl ? 'Following' : 'Follow'} ${E(C.team)}">${fl ? '★' : '☆'}</button></div>`;
-    if (lv.length) return shellT('Team', 'team', ident + liveBlock(lv) + xF()); // TEAMX
+    if (lv.length) return ident + (mid || '') + liveBlock(lv) + (bare ? '' : xF()); // TEAMX
     let next = '';
     if (up[0]) { const s = up[0], tm = stime(s), ms = tm ? etMs(s.date, tm) : 0, tw = town(s.address), dr = s.drive && s.drive !== '–' ? s.drive : '', gm = s.address && venue(s) !== 'Site TBD' ? gmap(s) : '', ml = x => (gm ? `<a class="src" href="${E(gm)}" target="_blank" rel="noopener">${x}</a>` : x), map = gm ? ' · ' + ml('Map') : '';
       next = h2('Up next', `<a${rowA(s)}>${E(s.name)}</a>`) + `<div class="card evf evd tcd"${rowA(s)}><div class="evdl">${ms > Date.now() ? `<i>Starts in</i><b class="evcd dd" data-t="${ms}">${cdText(ms)}</b>` : ms ? `<i>Started</i><b class="tcdt">${E(tm)}</b>` : `<i>Starts</i><b class="tcdt">${E(s.label)}</b>`}<span>${ms ? E(s.label) : ''}${ms ? map : map.replace(/^ · /, '')}</span></div><div class="evdr">${tm ? `<span>Wrestling</span><b>${E(tm)}</b>` : ''}${dr ? `<span>Drive</span><b>${ml(E(dr))}</b>` : ''}${tw ? `<span>Where</span><b>${ml(E(tw))}</b>` : ''}</div></div>`; }
     const coming = up.length > 1 ? h2('Coming up', '<a class="go" href="#tm/sched">Schedule ›</a>') + '<div class="sl sea">' + up.slice(1, 4).map(s => crow(s, today, null, { attr: rowA(s) })).join('') + '</div>' : '';
-    return shellT('Team', 'team', ident + next + h2('Season', '<a class="go" href="#tm/stats">Stats ›</a>') + tiles('boys') + tiles('girls') + lastRows() + coming + following() + xF()); // TEAMX
+    return ident + (mid || '') + next + h2('Season', '<a class="go" href="#tm/stats">Stats ›</a>') + tiles('boys') + tiles('girls') + lastRows() + coming + following() + (bare ? '' : xF()); // TEAMX
+  }
+  function homePage() { const b = homeBody(); return shellT('Team', 'team', b == null ? waitB() : b); }
+  // My Events on iPad, Mac and PC: the team's column (wide.js). Team home's own blocks, and the way into every team screen.
+  // Its styles are team.css itself, read once with this version's ?v and held inside the column here (every rule under html.wide .whtm; the 340 px rules follow
+  // the column's own width; the black, orange and white only where the person's theme is black), so there is no second file to fall out of step.
+  // On an iPad, Mac or PC nothing is cut: where a phone fades a line that is too long, a pane or the team column gives it a second line.
+  const noCut = p => `
+${p} .srow .tx b,${p} .srow .tx span,${p} .snrv .tx b,${p} .snrv .tx span,${p} .ltr b,${p} .ltr span,${p} .l5 .o b,${p} .l5 .o span,${p} .c4b .o,${p} .str b,${p} .lc b,${p} .lc span,${p} .jr .jnm b,${p} .trn b,${p} .stf span,${p} .plr span,${p} .wevh b,${p} .wevh span,${p} .et b,${p} .lfx span,${p} .snrd span.so,${p} .tid b,${p} .tid span,${p} .cr>i,${p} .cr>a,${p} .cr>span,${p} .cr .cn b,${p} .xid .tx b,${p} .xid .tx span,${p} a.xctx,${p} .stt.xt a span,${p} .xlsr .t,${p} .xdqf span.ow,${p} .xwr .tx span,${p} .xbr span,${p} .xlvh,${p} .xbar .sd .sd1,${p} .xbar .sd .sd2,${p} .xmv .a,${p} .xmv .b{white-space:normal;overflow-wrap:break-word;-webkit-mask-image:none;mask-image:none}
+${p} .str b{line-height:16px}
+${p} .xlsr{height:auto;min-height:19px}
+${p} .xlsr.h{min-height:16px}
+${p} .xdqf{height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;white-space:normal}
+${p} .xdqf span.ow{line-height:1.2}`;
+  const COLP = 'html.wide .whtm', COLX = `
+html.wide .whtm>.tid{margin-top:0}
+html.wide .whtm .tnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 0}
+html.wide .whtm .tnav a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--mut);font:700 11px Inter,-apple-system,sans-serif;text-decoration:none}
+html.wide .whtm .tnav a i{display:block;width:22px;height:22px;color:#f97316}html.wide .whtm .tnav a svg{width:22px;height:22px;display:block}
+html.wide .whtm .dh2>span:first-child{font:800 11px Inter,-apple-system,sans-serif;letter-spacing:.08em;color:var(--t2)}
+html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700 12.5px Inter,-apple-system,sans-serif;color:#fb923c;text-decoration:none}` + noCut(COLP);
+  const selList = t => { const out = []; let d = 0, cur = ''; for (const c of t) { if (c === '(') d++; if (c === ')') d--; if (c === ',' && !d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
+  function scopeCss(t) {
+    let out = '', i = 0;
+    for (;;) { const j = t.indexOf('{', i); if (j < 0) break; const sel = t.slice(i, j).trim(); let d = 1, k = j + 1; while (d && k < t.length) { if (t[k] === '{') d++; else if (t[k] === '}') d--; k++; }
+      const body = t.slice(j + 1, k - 1); i = k;
+      if (/^@media\s*\(max-width:340px\)/.test(sel)) out += '@container (max-width:340px){' + scopeCss(body) + '}\n';
+      else if (/^@(media|container|supports)/.test(sel)) out += sel + '{' + scopeCss(body) + '}\n';
+      else if (sel[0] === '@') out += sel + '{' + body + '}\n';
+      else { const l = selList(sel).map(x => x.trim()).filter(x => x && !(x.indexOf('#app') === 0 || x.includes('.tabs') || x.includes('.top.evh') || x.includes('.evh.bnd') || x.indexOf('html.dcw') === 0))
+          .map(x => (x === 'html.teamsec' ? COLP + '.tmk' : x.indexOf('html.teamsec ') === 0 ? COLP + '.tmk ' + x.slice(13) : COLP + ' ' + x));
+        if (l.length) out += l.join(',') + '{' + body + '}\n'; } }
+    return out;
+  }
+  function colSheet() {
+    if (font) font.media = 'all';
+    if (colSt || colBusy) return; colBusy = true;
+    fetch('team.css' + V).then(r => (r.ok ? r.text() : Promise.reject(new Error('team.css ' + r.status)))).then(t => {
+      colSt = document.createElement('style'); colSt.id = 'tmcol'; colSt.textContent = scopeCss(t.replace(/\/\*[\s\S]*?\*\//g, '')) + COLX; document.head.appendChild(colSt); colOk = true; colBusy = false; redraw();
+    }).catch(() => { setTimeout(() => { colBusy = false; if (COL) redraw(); }, 5000); });
+  }
+  function col() {
+    if (!on()) return '';
+    COL = true; colSheet();
+    const nav = `<div class="tnav">${[['tm/sched', ICAL, 'Schedule'], ['tm/roster', IROS, 'Roster'], ['tm/stats', ISTA, 'Stats'], ['tm/mu', IMU, 'Matchups']].map(([h, i, t]) => `<a href="#${h}"><i>${i}</i>${t}</a>`).join('')}</div>`;
+    const b = colOk ? homeBody(nav, true) : null;
+    return b == null ? waitB() : b + (typeof TEAMX !== 'undefined' ? '<a class="tabt" href="#tm/about">About ›</a>' : '');
   }
 
   // ---- Schedule (#tm/sched Coming up, #tm/sched/r Results): BOYS | GIRLS and ALL | VAR | JV; a row opens in place to the one details listing
@@ -420,6 +473,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const b = typeof SC === 'function' && SC(); if (!b) return;
     const sa = document.querySelector('#app .evb .tmid a[data-sh]'), sb = sa && (sa.closest('.evt') || sa.parentElement);
     if (sb && sb.scrollWidth > sb.clientWidth + 1) { sa.lastChild.textContent = sa.dataset.sh; sb.classList.remove('ov'); }
+    if (b.classList.contains('tm3')) return after3(b); // iPad, Mac, PC: each pane goes back to its own place
     if (GOTO) { const el = b.querySelector('.srow.open'); if (el) { b.scrollTop = Math.max(0, el.offsetTop - b.offsetTop - 6); GOTO = ''; PEND = null; } return; }
     if (PEND) { b.scrollTop = PEND.y; if (Math.abs(b.scrollTop - PEND.y) < 2 || ++PEND.n > 6) PEND = null; }
   }
@@ -818,11 +872,11 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     }
     return null;
   }
-  function clickC(k, a, v) { // true when the tap was one of these screens' own
+  function clickC(k, a, v, p) { // true when the tap was one of these screens' own (p: the pane it was in, on a big screen)
     if (k === 'star') { starTap(a.dataset.s); render(true); return true; }
     ASK = '';
-    if (k === 'rv') { location.replace('#tm/roster' + (v ? '/' + v : '')); return true; }
-    if (k === 'lu') { location.replace('#' + v); return true; }
+    if (k === 'rv') { goT(p, 'tm/roster' + (v ? '/' + v : ''), true); return true; }
+    if (k === 'lu') { goT(p, v, true); return true; }
     if (k === 'sort') { RSORT = v; render(true); return true; }
     if (k === 'evo') { EVO[a.dataset.k] = a.dataset.o !== '1'; render(true); return true; }
     if (k === 'fav') { try { localStorage.setItem('msl_tmfav', favOn() ? '0' : '1'); } catch (e) {} render(true); return true; }
@@ -834,23 +888,134 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   // a row opened from a link (#tm/sched/o/<row key>) is brought back to the top while its details load and the page grows under it (a data redraw
   // also puts the page back where it was, and a first open waits for the data). Stops once it has held still, at a touch or a key, or on leaving Schedule.
   let SEEK = 0;
-  function seek(k) {
+  function seek(k, pi) { // pi: the pane, on a big screen
     const id = ++SEEK, quit = () => { if (id === SEEK) SEEK++; }; let n = 0, same = 0, last = -1;
     ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(t => addEventListener(t, quit, { once: true, capture: true, passive: true }));
     const f = () => {
-      if (id !== SEEK || !on() || location.hash !== '#tm/sched') return;
-      const b = typeof SC === 'function' && SC(), el = b && [...b.querySelectorAll('.srow.open')].find(x => x.dataset.k === k);
-      if (el) { const y = Math.max(0, el.offsetTop - b.offsetTop - 6); if (Math.abs(b.scrollTop - y) > 1) b.scrollTop = y; same = b.scrollTop === last ? same + 1 : 0; last = b.scrollTop; }
+      if (id !== SEEK || !on() || (pi == null ? location.hash !== '#tm/sched' : location.hash !== '#tm' || !P3 || top3(P3[pi]).r !== 'tm/sched')) return;
+      const b = pi == null ? typeof SC === 'function' && SC() : document.querySelector(`#app>.body.tm3>.tp>.tpb[data-p="${pi}"]`), el = b && [...b.querySelectorAll('.srow.open')].find(x => x.dataset.k === k);
+      if (el) { const y = Math.max(0, pi == null ? el.offsetTop - b.offsetTop - 6 : Math.round(b.scrollTop + el.getBoundingClientRect().top - b.getBoundingClientRect().top - 6)); if (pi != null) top3(P3[pi]).y = y; if (Math.abs(b.scrollTop - y) > 1) b.scrollTop = y; same = b.scrollTop === last ? same + 1 : 0; last = b.scrollTop; }
       if (++n < 24 && same < 4) setTimeout(f, 250);
     };
     setTimeout(f, 60);
   }
+  // ======================================================================== iPad, Mac and PC (Neil, 2026-12-27: "publish this")
+  // The team screen (#tm) is three panes, Schedule | Roster | Stats, inside the big-screen frame (header, status line, ☰, the left rail). Each pane has its own
+  // stack of team screens, its own ‹ in its title bar, its own place, and its own Boys | Girls and All | Var | JV. A team link inside a pane opens in that pane.
+  // A team screen asked for by its own address (My Events' team column, an alert, a reload) opens in its family's pane, on that pane's first screen, and the
+  // address becomes #tm. Matchups (#tm/mu…) stays a page of its own. Every rule below starts html.wide: a phone never matches one.
+  const WCSS = `html.wide .tabs.tmb .tab.dc i.dci{width:34px;display:flex;align-items:center;justify-content:center}
+html.wide .tabs.tmb .tab.dc img.dctab{height:22px;display:block}
+html.wide #app>.body.wsplit.tm3{overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
+html.wide .tm3>.tp{flex:1 0 400px;max-width:640px;min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+html.wide .tm3>.tp:first-child{margin-left:auto}
+html.wide .tm3>.tp:last-child{margin-right:auto}
+html.wide .tp>.tph{flex:none;display:flex;align-items:stretch;height:36px;background:linear-gradient(180deg,#1f1c19,#171513);border-bottom:1px solid var(--line)}
+html.wide .tp>.tph>b{display:flex;align-items:center;gap:7px;padding:0 24px 0 14px;background:linear-gradient(90deg,#a9461a 0%,#d55d1d 60%,#e4691f 100%);clip-path:polygon(0 0,100% 0,calc(100% - 11px) 100%,0 100%);font:italic 800 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.07em;color:#fff;text-transform:uppercase;white-space:nowrap}
+html.wide .tp>.tph>b[data-tm]{cursor:pointer}
+html.wide .tp>.tph>b>i{font-style:normal;font-size:17px;line-height:1;margin-top:-2px}
+html.wide .tp>.fchips.one.fstrip{flex:none;display:flex;flex-wrap:nowrap;gap:0;height:28px;margin:0 -10px;padding:0;overflow:hidden;border-bottom:1px solid var(--line);background:transparent;transform:skewX(-12deg)}
+html.wide .tp>.fchips.one.fstrip .fc{height:28px}
+html.wide .tp>.tpb{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;overflow-anchor:none;padding:10px 12px 18px;container-type:inline-size}
+html.wide .tp>.fstrip+.tpb{padding-top:8px}
+@container (max-width:470px){html.wide .tm3 .tpb .cmp.n4 .cr{grid-template-columns:68px repeat(4,minmax(0,1fr));font-size:12px}html.wide .tm3 .tpb .cmp.n4 .cr .cn b{font-size:11.5px;line-height:14px}html.wide .tm3 .tpb .cmp.n4 .cr>span{font-size:10.5px;padding-left:6px}}` + noCut('html.wide .tm3 .tpb');
+  function wideSheet() { if (document.getElementById('tmwide')) return; const st = document.createElement('style'); st.id = 'tmwide'; st.textContent = WCSS; document.head.appendChild(st); }
+  const FAM = { sched: 0, ev: 0, roster: 1, w: 1, o: 1, stats: 2, about: 2 }, ROOT3 = ['tm/sched', 'tm/roster', 'tm/stats'], FLAT3 = /^tm\/(sched(\/r)?|roster(\/(stats|seed))?|stats)$/;
+  const OUT3 = { side: 'boys', lev: 'all', open: '', gt: '' }; // the picks outside the panes: the Matchups page, a tap on My Events' team column
+  let P3 = null, CUR3 = null, CAP = null, ACC3 = null, HAND = false, X3 = 0, SHOW3 = -1, CL3 = -1, svT = 0;
+  const top3 = p => p.st[p.st.length - 1];
+  function p3Get() { // kept for the visit (sessionStorage): the app's quiet reload for a new version brings the panes back as they were
+    if (P3) return P3;
+    try { const v = JSON.parse(sessionStorage.getItem('msl_tm3') || 'null');
+      if (Array.isArray(v) && v.length === 3 && v.every(p => p && Array.isArray(p.st) && p.st.length && p.st.every(e => e && /^tm\//.test(e.r || ''))))
+        P3 = v.map(p => ({ st: p.st.map(e => ({ r: String(e.r), y: +e.y || 0 })), side: p.side === 'girls' ? 'girls' : 'boys', lev: ['v', 'jv'].includes(p.lev) ? p.lev : 'all', open: String(p.open || ''), gt: '' }));
+    } catch (e) {}
+    return P3 || (P3 = ROOT3.map(r => ({ st: [{ r, y: 0 }], side: 'boys', lev: 'all', open: '', gt: '' })));
+  }
+  function p3Save(now) { clearTimeout(svT); const f = () => { try { if (P3) sessionStorage.setItem('msl_tm3', JSON.stringify(P3.map(p => ({ st: p.st.map(e => ({ r: e.r, y: Math.round(e.y) || 0 })), side: p.side, lev: p.lev, open: p.open })))); } catch (e) {} }; if (now) f(); else svT = setTimeout(f, 200); }
+  addEventListener('pagehide', () => { if (P3) p3Save(true); });
+  const ctxIn = p => { SIDE = p.side; LEV = p.lev; OPEN = p.open; GOTO = p.gt; }, ctxOut = p => { p.side = SIDE; p.lev = LEV; p.open = OPEN; p.gt = GOTO; };
+  function pageOf(r) { // the page of a team address, as route() picks it
+    if (typeof TEAMX !== 'undefined') { const p = TEAMX.route(r); if (p) return p; } // TEAMX
+    const c = routeC(r); if (c != null) return c;
+    return r[1] === 'sched' ? schedPage(r[2] === 'r') : homePage();
+  }
+  function panes() {
+    const P = p3Get(), own = CUR3 || OUT3; ctxOut(own); ACC3 = { l: [], k: {} }; let h = '';
+    try {
+      P.forEach((p, i) => { const t = top3(p); let r; try { r = t.r.split('/').map(decodeURIComponent); } catch (e) { r = ['tm', 'x']; }
+        ctxIn(p); CAP = { strip: '', body: '' }; let o = '';
+        try { o = String(pageOf(r) || ''); } catch (e) { CAP.strip = ''; CAP.body = '<div class="tmno">Can’t show this screen</div>'; try { console.error('team pane ' + t.r, e); } catch (x) {} }
+        const c = CAP; CAP = null; ctxOut(p);
+        const m = /\u0002([\s\S]*?)\u0003/.exec(o), tag = (m ? m[1] : 'Team').replace(/<[^>]*>/g, '').replace(/‹/g, '').trim(), deep = p.st.length > 1;
+        h += `<section class="tp" data-p="${i}"><div class="tph"><b${deep ? ' data-tm="pback" role="button" aria-label="Back"' : ''}>${deep ? '<i>‹</i>' : ''}${tag}</b></div>${c.strip}<div class="tpb" data-p="${i}">${c.body}</div></section>`; });
+    } finally { CAP = null; ACC3 = null; ctxIn(own); }
+    return headT('Team', '', false) + `<main class="body wsplit tm3">${cssOk ? h : ''}</main>` + bar('team');
+  }
+  function nav3(p, h, rp) { // open a team screen in a pane: on top of what it shows, or in its place (Coming up | Results, a Roster view, a lineup pick)
+    h = String(h || '').replace(/^#/, ''); const t = top3(p); if (!/^tm\/./.test(h) || t.r === h) return;
+    if (rp) { t.r = h; t.y = 0; t.pd = 0; } else { p.st.push({ r: h, y: 0 }); if (p.st.length > 40) p.st.splice(1, 1); }
+    p3Save(true);
+  }
+  function back3(p) { if (p.st.length > 1) p.st.pop(); p3Save(true); }
+  function route3(r) {
+    if (r[1] === 'mu') { HAND = false; return null; }
+    const P = p3Get();
+    if (r[1]) {
+      const i = FAM[r[1]];
+      if (i != null) { const p = P[i], h = location.hash.slice(1);
+        if (r[1] === 'sched' && r[2] === 'o' && r[3]) { // a tapped schedule-change alert: Schedule's pane with that row opened and scrolled to
+          if (!ready([['season'], ['schedule'], ['tournaments', '_order']])) { p.st = [top3(p).r === 'tm/sched' ? top3(p) : { r: 'tm/sched', y: 0 }]; HAND = false; return panes(); } // asked again once the schedule is in
+          const s = SCH().find(x => skey(x) === r[3]), x = (s && s.genders) || []; p.st = [{ r: 'tm/sched', y: 0 }];
+          if (s && s.team !== 'Team' && (s.endDate || s.date) >= todayET()) { if (!x.includes(p.side) && !(p.side === 'boys' && x.includes('jv'))) p.side = x.includes('girls') && !x.includes('boys') && !x.includes('jv') ? 'girls' : 'boys'; p.lev = 'all'; p.open = r[3]; p.gt = r[3]; seek(r[3], i); }
+          else { p.open = ''; p.gt = ''; } // the event is over or off the schedule: Schedule, with no row opened
+        } else {
+          if (HAND) { p.side = SIDE; p.lev = LEV; p.open = OPEN; p.gt = GOTO; OPEN = ''; GOTO = ''; } // the tap that led here picked Boys or Girls, or a row to open
+          p.st = FLAT3.test(h) ? [p.st[0].r === h ? p.st[0] : { r: h, y: 0 }] : [p.st[0], { r: h, y: 0 }];
+        }
+        SHOW3 = i;
+      }
+      HAND = false; p3Save(true);
+      try { history.replaceState(history.state, '', location.pathname + location.search + '#tm'); } catch (e) {} // the address is the team screen's own from here
+    }
+    HAND = false; CURH = location.hash;
+    return panes();
+  }
+  function after3(row) {
+    const P = p3Get();
+    row.querySelectorAll(':scope>.tp>.tpb').forEach(b => { const p = P[+b.dataset.p]; if (!p) return; const t = top3(p);
+      if (p.gt) { const el = [...b.querySelectorAll('.srow.open')].find(x => x.dataset.k === p.gt); if (el) { t.y = Math.max(0, Math.round(b.scrollTop + el.getBoundingClientRect().top - b.getBoundingClientRect().top - 6)); p.gt = ''; } }
+      const max = b.scrollHeight - b.clientHeight; if (t.y > max + 1 && CL3 !== +b.dataset.p) { t.pd = (t.pd || 0) + 1; if (t.pd > 8) { t.pd = 0; t.y = Math.max(0, max); } } else { t.pd = 0; if (t.y > max + 1) t.y = Math.max(0, max); } // a place the page can't reach yet (its data is still arriving) is kept, not lost; after a tap in the pane itself (a pick that makes the list shorter) it is the nearest place there is
+      if (Math.abs(b.scrollTop - t.y) > 1) b.scrollTop = t.y; });
+    CL3 = -1;
+    if (SHOW3 >= 0) { const el = row.children[SHOW3]; SHOW3 = -1; // a pane asked for from outside is brought into view when the row is wider than the window
+      if (el) { const a = el.getBoundingClientRect(), q = row.getBoundingClientRect(); X3 = a.right > q.right - 8 ? row.scrollLeft + a.right - q.right + 14 : a.left < q.left + 8 ? Math.max(0, row.scrollLeft + a.left - q.left - 14) : row.scrollLeft; } }
+    if (Math.abs(row.scrollLeft - X3) > 1) row.scrollLeft = X3;
+  }
+  document.addEventListener('scroll', e => { const b = e.target; if (!P3 || !b.classList) return;
+    if (b.classList.contains('tm3')) { X3 = b.scrollLeft; return; }
+    if (!b.classList.contains('tpb')) return; const p = P3[+b.dataset.p]; if (!p) return; const t = top3(p); if (t.pd) return; t.y = b.scrollTop; p3Save(); }, { passive: true, capture: true });
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(n => addEventListener(n, () => { if (P3) for (const p of P3) top3(p).pd = 0; }, { capture: true, passive: true })); // a hand on the page: where it is now is its place
+  // a team link inside a pane opens in that pane; its ‹ goes back inside it. Links that leave the team section (an event, a lookup, a map, FloWrestling) go on as ever
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !e.target.closest) return;
+    const pe = e.target.closest('.tm3>.tp'); if (!pe || !big3() || !on()) return;
+    const a = e.target.closest('a[href]'); if (!a || !pe.contains(a) || a.target === '_blank') return;
+    const dt = e.target.closest('[data-tm]'); if (dt && a.contains(dt)) return; // a tap of its own (a star inside a row, a Boys or Girls link): handled with the taps below
+    const h = a.getAttribute('href'), p = p3Get()[+pe.dataset.p]; if (!p) return;
+    if (h === '#back') { e.preventDefault(); e.stopPropagation(); back3(p); return render(true); }
+    if (/^#tm(\/|$)/.test(h)) { e.preventDefault(); nav3(p, h.slice(1)); render(true); }
+  }, true);
+
   function route(r) {
     const tm = r[0] === 'tm';
+    if (COL) { COL = false; if (font && !IN) font.media = 'not all'; } // the team column on My Events (col) is redrawn, or left
     if (tm || r[0] === 'home') { try { sessionStorage.removeItem('msl_tmev'); } catch (e) {} } // back in the team section or on My Events: the event's ‹ to here is over
     if (!on()) { sync(false); if (tm) { try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} } return null; }
     if (!tm) { sync(false); return null; }
-    sync(true); if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
+    sync(true);
+    if (big3()) { wideSheet(); const w = route3(r); if (w != null) return w; } // iPad, Mac, PC: the three panes; Matchups goes on as a page of its own
+    if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
     if (typeof TEAMX !== 'undefined') { const p = TEAMX.route(r); if (p) return p; } // TEAMX
     const c = routeC(r); if (c != null) return c; // Roster, wrestler, opponent, Stats, Matchups
     if (r[1] === 'sched' && r[2] === 'o' && r[3]) { // a tapped schedule-change alert (tools/matside_team.py): Schedule with that row opened and scrolled to, as a rowgo tap does
@@ -866,24 +1031,33 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   // My Events with the switch on: My Events | War Eagles Wrestling under the page (no bar for anyone else, as published)
   const home = pg => (on() ? pg + homeBar() : pg);
 
-  document.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('[data-tm]'); if (!a || !on() || e.target.closest('a[target="_blank"]')) return;
+  // p: the pane the tap was in, on a big screen (its own picks are in SIDE, LEV, OPEN and GOTO while it is handled); null everywhere else
+  const goT = (p, h, rp) => { if (p) { nav3(p, h, rp); return render(true); } return rp ? location.replace('#' + h) : go(h); };
+  function tap(a, e, p) {
     const k = a.dataset.tm, v = a.dataset.v;
+    if (k === 'pback') { e.preventDefault(); if (p) { back3(p); render(true); } return; } // a pane's own ‹
     if (typeof TEAMX !== 'undefined' && TEAMX.click && TEAMX.click(a, e)) return; // TEAMX
-    if (k === 'side') { SIDE = a.dataset.g === 'girls' ? 'girls' : 'boys'; LEV = 'all'; OPEN = ''; return; } // the link itself goes on to Schedule
+    if (k === 'side') { SIDE = a.dataset.g === 'girls' ? 'girls' : 'boys'; LEV = 'all'; OPEN = ''; if (p) { e.preventDefault(); goT(p, String(a.getAttribute('href') || '').slice(1)); } else if (big3()) HAND = true; return; } // the link itself goes on to Schedule (in a pane: inside that pane)
     e.preventDefault();
-    if (clickC(k, a, v)) return; // Roster, Stats and Matchups taps
+    if (clickC(k, a, v, p)) return; // Roster, Stats and Matchups taps
     if (k === 'ev') return openEv(a);
-    if (k === 'seg') { OPEN = ''; return location.replace('#tm/sched' + (v === 'r' ? '/r' : '')); }
+    if (k === 'seg') { OPEN = ''; return goT(p, 'tm/sched' + (v === 'r' ? '/r' : ''), true); }
     if (k === 'g') { if (SIDE !== v) { SIDE = v; OPEN = ''; } }
     else if (k === 'lv') { if (a.classList.contains('na')) return; LEV = v; OPEN = ''; }
     else if (k === 'row') OPEN = OPEN === a.dataset.k ? '' : a.dataset.k;
-    else if (k === 'rowgo') { const s = SCH().find(x => skey(x) === a.dataset.k), x = (s && s.genders) || []; if (!x.includes(SIDE) && !(SIDE === 'boys' && x.includes('jv'))) SIDE = x.includes('girls') && !x.includes('boys') && !x.includes('jv') ? 'girls' : 'boys'; LEV = 'all'; OPEN = a.dataset.k; GOTO = OPEN; return go('tm/sched'); }
+    else if (k === 'rowgo') { const s = SCH().find(x => skey(x) === a.dataset.k), x = (s && s.genders) || []; if (!x.includes(SIDE) && !(SIDE === 'boys' && x.includes('jv'))) SIDE = x.includes('girls') && !x.includes('boys') && !x.includes('jv') ? 'girls' : 'boys'; LEV = 'all'; OPEN = a.dataset.k; GOTO = OPEN; if (!p && big3()) HAND = true; return goT(p, 'tm/sched'); }
     else if (k === 'fol') { const st = Store.get(), f = (st.ft || []).some(x => ftKey(x) === ftKey(C.team)); st.ft = f ? st.ft.filter(x => ftKey(x) !== ftKey(C.team)) : [...(st.ft || []), C.team]; Store.set(st); LOG(f ? 'unfollowed team' : 'followed team', { detail: C.team + ' (DC Wrestling)' }); }
     if (typeof render === 'function') render(true);
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('[data-tm]'); if (!a || !on() || e.target.closest('a[target="_blank"]')) return;
+    const pe = big3() && a.closest('.tm3>.tp'), p = pe ? p3Get()[+pe.dataset.p] : null;
+    if (!p) return tap(a, e, null);
+    ctxOut(OUT3); ctxIn(p); CUR3 = p; if (a.dataset.tm !== 'ev') CL3 = +pe.dataset.p;
+    try { tap(a, e, p); } finally { ctxOut(p); CUR3 = null; ctxIn(OUT3); p3Save(true); }
   });
   // a link to the Wrestler lookup page tapped on a team page: its ‹ Back is the page it was opened from, at the same place
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#wl/"]'); if (a && IN && typeof WL !== 'undefined') WL.ret = 'back'; }, true);
-  return { route, home, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, from: id => { try { return sessionStorage.getItem('msl_tmev') === String(id); } catch (e) { return false; } }, // TEAMX
+  return { route, home, col, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, from: id => { try { return sessionStorage.getItem('msl_tmev') === String(id); } catch (e) { return false; } }, // TEAMX
     x: { T, C, D, IMG, want, ready, all, items, shellT, waitB, h2, lg, redraw, evA, SCH, EVS, EI, RK, tours, tneeds, newestT, liveT, dualsOf, tscore, tb, fid, srow, skey, status, dname, oname, md, dlab, clock, todayET, dayET, multi, venue, stime } }; // TEAMX (x: what teamx.js draws with)
 })();

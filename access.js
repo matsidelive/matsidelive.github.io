@@ -88,9 +88,11 @@ const ACC = (() => {
   let rerender = () => {}, es = null;
   // DC Wrestling (Neil, 2026-12-26: "a DC Wrestling switch. this will be something i control from the people tab based on the person"): /acc/<uid>/tm === 'davie'
   // means on, written only by an owner's device from the person's page. While on, html carries `dcw`, and a phone loads team.js (the team section: nobody else
-  // downloads it; iPad, Mac and PC stay as they are). Kept with the last approved check (msl_accok), so it holds with no signal.
+  // downloads it). An iPad, Mac or PC loads it only where the big-screen layout is available (wide.js's own test: one of Neil's devices, or ?wide=1 opened
+  // there); every other big screen stays as it is (Neil, 2026-12-27). Kept with the last approved check (msl_accok), so it holds with no signal.
   const tmNow = () => (S.acc?.s === 'approved' && S.acc.tm === 'davie' ? 'davie' : '');
-  const tmLoad = () => { if (!phone || document.getElementById('tmjs')) return; const s = document.createElement('script'); s.id = 'tmjs'; s.src = 'team.js' + ((document.querySelector('script[src*="access.js"]')?.getAttribute('src').match(/\?v=\d+/) || [''])[0]); s.onload = () => rerender(); s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const tmBig = () => { try { const w = localStorage.getItem('msl_wide'); if (w === '0') return false; if (w === '1' || S.ownDev) return true; const k = ls.get('msl_accok'); return !!(k && T && k.uid === T.uid && k.ownDev); } catch (e) { return false; } };
+  const tmLoad = () => { if ((!phone && !tmBig()) || document.getElementById('tmjs')) return; const s = document.createElement('script'); s.id = 'tmjs'; s.src = 'team.js' + ((document.querySelector('script[src*="access.js"]')?.getAttribute('src').match(/\?v=\d+/) || [''])[0]); s.onload = () => rerender(); s.onerror = () => s.remove(); document.head.appendChild(s); };
   let tmWas = null;
   function tmApply() { // puts the switch as it stands on this device; true when it changed after the first look
     const t = tmNow(), first = tmWas === null; document.documentElement.classList.toggle('dcw', !!t); if (t) tmLoad();

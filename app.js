@@ -664,7 +664,10 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, tabs, id, ac
     // Our logo sits top-left on every event screen and goes back to My events (Neil, 2026-12-08: "we need our logo incorporated across the top
     // left of the screen. clicking it takes you back to the home screen"); a sub-page's back arrow sits beside its screen name instead
     const lgI = `<a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a>`;
-    const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : '';
+    // an event opened from the team section (team.js, phones with DC Wrestling only): its screens with no ‹ of their own carry one, back to the team screen it was
+    // opened from, at the same place (Neil, 2026-12-27: "I shouldn't have to go all the way back around through the app to get to the previous screen I was on")
+    const tmb = (!back || back[0] === 'home') && !!id && typeof TEAM !== 'undefined' && !!TEAM.from && TEAM.from(id) && !PV.on(id);
+    const bkI = back && back[0] !== 'home' ? `<a class="hbk" href="#${E(back[0])}" aria-label="${E(back[1])}">‹</a>` : tmb ? '<a class="hbk" role="button" aria-label="Back">‹</a>' : '';
     // the ☰ menu from My Events replaces the share button on every event screen; Share this event is in the menu (Neil, 2026-12-09: "the add people button should be changed to the menu button we added")
     const mnI = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     // Broadcast band (Neil, 2026-12-09: "Make this the main header. Affords more space not to wrap tournament name"): logo, orange slash, the name in
@@ -674,7 +677,7 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, tabs, id, ac
     if (!hf?.use) fstrip = undefined;
     // funnel left of ☰ (Neil, 2026-12-11): white, blue while filters are set or the strip is open, dimmed where filters do nothing
     const flI = !hf?.use ? '' : `<button class="hflt${!hf || !hf.use ? ' na' : ''}${hf?.set ? ' act' : ''}" data-act="fopen" aria-label="Filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4L10.2 20v-7.6z"/></svg></button>`;
-    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.use ? hf.row : ''}${PV.bar(id)}</header><main class="body">${body}</main>${rp}${tb}`;
+    return `<header class="top evh bnd"><div class="ebd">${lgI}<i class="eslash"></i><div class="ett"><div class="evn"><span>${E(inf.title || ev)}</span></div><div class="evs">${E(when)}${when && whereI ? '  |  ' : ''}${whereI}</div></div></div><div class="evb"><b${tmb ? ` data-act="pvback" data-id="${E(id)}"` : ''}>${bkI}${E(title)}</b>${meta ? `<span>${meta}</span>` : '<span></span>'}${flI}${mnI}</div>${typeof fstrip === 'string' ? fstrip : ''}${hf?.use ? hf.row : ''}${PV.bar(id)}</header><main class="body">${body}</main>${rp}${tb}`;
   }
   // My Events: centered logo, then the screen label in blue capitals with a short summary on the right, like the event screens (Neil, 2026-12-08: picked option B)
   // My Events in the same band as the event screens (Neil, 2026-12-09: "how does the my events page header look in comparison to these revisions?" → "Yes, render it"; draft)
@@ -2524,7 +2527,7 @@ function ixBody(v, k, o = {}) {
     for (const [s0, L0] of groups) { const w0 = L0.reduce((t, x) => t + x[1].r.filter(r => r[7] === 'W').length, 0), l0 = L0.reduce((t, x) => t + x[1].r.filter(r => r[7] === 'L').length, 0);
       b += `<div class="pfsea pfa" id="wl-s-${E(s0)}">${E(s0)}<span>${L0.length} event${L0.length > 1 ? 's' : ''} · ${w0}–${l0}</span></div>`;
       for (const [ek, e] of L0) { const op1 = !!op[ek], dt = e.d ? new Date(e.d + 'T12:00:00') : null, w = e.r.filter(r => r[7] === 'W').length, l = e.r.filter(r => r[7] === 'L').length, wt = e.r[0][2];
-        b += `<div class="pfe"><button data-act="wlev" data-k="${E(k)}" data-v="${E(ek)}" class="eh"><span class="d">${dt ? dt.toLocaleDateString('en-US', { month: 'short' }) : ''}<b>${dt ? dt.getDate() : ''}</b></span><span class="n">${E(e.n)}${wt ? `<small>${E(wt)}${e.r[0][10] ? ' · ' + E(e.r[0][10]) : ''}</small>` : ''}</span><span class="x"><span class="prc">${w}–${l}</span></span><span class="ch">${op1 ? '▾' : '›'}</span></button>`;
+        b += `<div class="pfe"><button data-act="wlev" data-k="${E(k)}" data-v="${E(ek)}" class="eh"><span class="d">${dt ? dt.toLocaleDateString('en-US', { month: 'short' }) : ''}<b>${dt ? dt.getDate() : ''}</b></span><span class="n">${E(e.n)}${wt ? `<small>${E(wt)}${e.r[0][10] && !/^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{14,}$/.test(e.r[0][10]) ? ' · ' + E(e.r[0][10]) : ''}</small>` : ''}</span><span class="x"><span class="prc">${w}–${l}</span></span><span class="ch">${op1 ? '▾' : '›'}</span></button>`;
         if (op1) b += e.r.map(row).join('');
         b += '</div>'; } }
   }

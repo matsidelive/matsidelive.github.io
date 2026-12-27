@@ -196,10 +196,11 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   function rowA(s) { const ids = ['boys', 'girls'].map(g => listing(s, g)).filter(Boolean), id = ids.find(inMine) || ids[0]; return id && !multi(s.name) ? evA(id, s.name, skey(s)) : ` data-tm="rowgo" data-k="${E(skey(s))}"`; }
   function openEv(a) {
     const id = a.dataset.id, s = SCH().find(x => skey(x) === a.dataset.k);
+    try { sessionStorage.setItem('msl_tmev', String(id)); } catch (e) {} PV.from(id, [location.hash.slice(1) || 'home', scY()]); // the event's screens carry ‹ back to here (app.js shell, TEAM.from)
     if (inMine(id)) return go(`e/${id}/auto`);
     const mm = model(id), tm = s && stime(s), ms = s && tm ? etMs(s.date, tm) : 0;
     if (!mm.info) mm.info = { id, title: a.dataset.t || 'Event ' + id, start: ms ? new Date(ms).toISOString() : undefined, end: undefined, venue: s ? venue(s) : '', city: s ? town(s.address) : '', state: '', tz: undefined };
-    PV.add(id); PV.from(id, [location.hash.slice(1) || 'home', scY()]); LOG('previewed event', { event: id, title: mm.info.title, detail: 'from DC Wrestling' }); go(`e/${id}/event`);
+    PV.add(id); LOG('previewed event', { event: id, title: mm.info.title, detail: 'from DC Wrestling' }); go(`e/${id}/event`);
   }
 
   // ---- the page: the app's header band, the one team status line, the team bar
@@ -571,6 +572,14 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const flip = s => String(s).replace(/(\d+)-(\d+)/, '$2-$1');
   const oppOf = n => { const id = (EI().opponents || {})[n], o = id && (RK().opponents || {})[id]; return o || null; };
   const oppGr = (name, team) => { const G = all('oppGrades') || {}, k = Object.keys(G).find(t => nkey(t) === nkey(team)) || Object.keys(G).find(t => nkey(t).slice(0, 5) === nkey(team).slice(0, 5)); return (k && G[k][rkKey(name)]) || ''; };
+  // his full profile from the wrestler index: the Mac's answer to "e:~~<name>~<team>" (the same full name on the same team, never a guess); asked once a visit.
+  // undefined while asking, 0 not in the index, null no answer
+  const IXO = {}, ixSpecO = (name, team) => ['e:', '', name, team].join('~').slice(0, 80);
+  function ixOpp(name, team) { const s = ixSpecO(name, team);
+    if (!(s in IXO)) { IXO[s] = undefined; if (typeof wlAsk !== 'function') IXO[s] = null; else wlAsk({ id: s }).then(r => { IXO[s] = r ? (r.w || 0) : null; if (r && r.w && typeof WL !== 'undefined') WL.pg[r.w.k] = r.w; if (IN) redraw(); }); }
+    return IXO[s]; }
+  // a name on an opponent's page: a Davie wrestler opens his season page, anyone else his profile
+  const whoA = (n, tm) => { if (!n) return ''; const x = nkey(tm).slice(0, 5) === nkey(C.team).slice(0, 5) && WR().find(w => rkKey(w.name) === rkKey(n)); return x ? ` href="#tm/w/${E(x.slug)}"` : tm ? ` href="#wl/${encodeURIComponent(ixSpecO(tcase(n), tm))}"` : ''; };
   function oppPage(id) {
     const [ts, ns] = String(id).split('--'), base = [['wrestlers'], ['rankings'], ['eventInfo'], ['oppGrades'], ['oppNights'], ['oppBouts', '_order']];
     if (!needs(base)) return shellT('Wrestler', 'mu', waitB(), '', true);
@@ -586,19 +595,21 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const gr = (r && r.gr) || oppGr(name, team), cls = (o && o.cls) || '', ranked = r && r.rec !== '0-0';
     const sub = [oname(team), gr, r && r.wt, ranked ? `#${r.rank} ${cls}` : ''].filter(Boolean).map(E).join(' · ');
     const links = r && r.id ? `<a class="src slk" href="https://www.rankwrestlers.com/wrestler/${E(r.id)}" target="_blank" rel="noopener">RankWrestlers ›</a>` : '';
-    const row = (won, a, b, res, date) => `<div class="l5${won ? '' : ' lo'}"><span class="wl">${won ? 'W' : 'L'}</span><span class="o"><b>${a}</b><span>${b}</span></span><span class="sc">${E(res)}<small>${date}</small></span></div>`;
-    const l5 = SB.slice(0, 5).map(b => row(b.won, E(dname(tcase(b.opp)) || 'Forfeit'), [b.team, evNm(b.ev)].filter(Boolean).map(E).join(' · '), ores(b), md(b.d))).join('');
+    const row = (won, a, b, res, date, hr) => `<${hr ? 'a' + hr : 'div'} class="l5${won ? '' : ' lo'}"><span class="wl">${won ? 'W' : 'L'}</span><span class="o"><b>${a}</b><span>${b}</span></span><span class="sc">${E(res)}<small>${date}</small></span></${hr ? 'a' : 'div'}>`;
+    const l5 = SB.slice(0, 5).map(b => row(b.won, E(dname(tcase(b.opp)) || 'Forfeit'), [b.team, evNm(b.ev)].filter(Boolean).map(E).join(' · '), ores(b), md(b.d), whoA(b.opp, b.team))).join('');
+    const pf = ixOpp(name, team); // his full profile, under the scouting sections
     const nl = SB.filter(b => !b.won).length, rl = r ? +String(r.rec || '').split('-')[1] || 0 : 0, lt = [['FALL', 'F'], ['TECH', 'TF'], ['MAJOR', 'MD'], ['DEC', 'DEC']].map(([a, k]) => `<a><small>${a}</small><b>${lost[k] || 0}</b></a>`).join('');
     const rwt = r ? [['WIN %', f1(r.win)], ['ADJ WIN %', f1(r.adj)], ['BEST 3', f1(r.top3)], ['H2H', r.h2h ? (r.h2h > 0 ? '+' : '') + f1(r.h2h) : '0.0'], ['SCORE', f1(r.score)], ['RANK', ranked ? `#${r.rank} ${cls}` : '–']].map(([a, b]) => `<a><small>${a}</small><b>${E(b)}</b></a>`).join('') : '';
     const ON = all('oppNights') || {}, ntk = Object.keys(ON).find(t => nkey(t) === nkey(team)), NN = ((ntk && ON[ntk]) || []).map(q => { const k = Object.keys(q[1] || {}).find(z => rkKey(z) === rkKey(name)); return k ? [q[0], q[1][k]] : null; }).filter(Boolean);
     const nts = ok && !l5 && NN.length ? h2('Dual nights', `<span>${NN.reduce((a, q) => a + (+q[1][2] || 0), 0)}-${NN.reduce((a, q) => a + (+q[1][3] || 0), 0)}</span>`) + `<div class="stl">${NN.map(([d, b]) => `<div class="plr"><b>${E(b[0])}</b><span>${E(b[2])}-${E(b[3])}</span><i>${md(d)}</i></div>`).join('')}</div>` : '';
     vd.reverse().sort((a, b) => (a[1].date < b[1].date ? 1 : a[1].date > b[1].date ? -1 : 0)); const vw = vd.filter(v => v[1].wl === 'L').length;
     const vdh = vd.map(([x, m]) => `<a class="l5${m.wl === 'L' ? '' : ' lo'}" href="#tm/w/${E(x.slug)}"><span class="wl">${m.wl === 'L' ? 'W' : 'L'}</span><span class="o"><b>${E(dname(x.name))} · ${E(m.weight)}</b><span>${[m.evName, m.round].filter(Boolean).map(E).join(' · ')}</span></span><span class="sc">${E(flip(shortR(m)))}<small>${md(m.date)}</small></span></a>`).join('');
-    const body = `<div class="tid">${lg((EI().logos || {})[team], oname(team))}<div class="tx"><b>${E(dname(name))}</b><span>${sub}</span></div></div>${links ? `<div class="chips">${links}</div>` : ''}`
+    const body = `<div class="tid">${lg((EI().logos || {})[team], oname(team))}<div class="tx"><b>${E(dname(name))}</b><span>${sub}</span></div></div>${links && !pf ? `<div class="chips">${links}</div>` : ''}`
       + (l5 ? h2('Last 5') + `<div class="stl">${l5}</div>` : ok ? nts : '<div class="tml" style="margin-top:12px"><i></i></div>')
       + (SB.length ? h2('Lost by', `<span>${rl > nl ? `${nl} of ${rl} losses` : `${nl} ${nl === 1 ? 'loss' : 'losses'}`}</span>`) + `<div class="stt four">${lt}</div>` : '')
       + (rwt ? h2('RankWrestlers', `<span>${E(String(r.rec))}${o && o.readAt ? ' · ' + md(String(o.readAt).slice(0, 10)) : ''}</span>`) + `<div class="stt three">${rwt}</div>` : '')
-      + (vdh ? h2(`vs ${E(C.team)}`, `<span>${vw}-${vd.length - vw}</span>`) + `<div class="stl">${vdh}</div>` : '');
+      + (vdh ? h2(`vs ${E(C.team)}`, `<span>${vw}-${vd.length - vw}</span>`) + `<div class="stl">${vdh}</div>` : '')
+      + (pf && typeof ixBody === 'function' ? h2('Profile') + ixBody(pf, pf.k) : '');
     return shellT('Wrestler', 'mu', body, '', true);
   }
 
@@ -836,6 +847,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   }
   function route(r) {
     const tm = r[0] === 'tm';
+    if (tm || r[0] === 'home') { try { sessionStorage.removeItem('msl_tmev'); } catch (e) {} } // back in the team section or on My Events: the event's ‹ to here is over
     if (!on()) { sync(false); if (tm) { try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} } return null; }
     if (!tm) { sync(false); return null; }
     sync(true); if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
@@ -870,6 +882,8 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     else if (k === 'fol') { const st = Store.get(), f = (st.ft || []).some(x => ftKey(x) === ftKey(C.team)); st.ft = f ? st.ft.filter(x => ftKey(x) !== ftKey(C.team)) : [...(st.ft || []), C.team]; Store.set(st); LOG(f ? 'unfollowed team' : 'followed team', { detail: C.team + ' (DC Wrestling)' }); }
     if (typeof render === 'function') render(true);
   });
-  return { route, home, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, // TEAMX
+  // a link to the Wrestler lookup page tapped on a team page: its ‹ Back is the page it was opened from, at the same place
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#wl/"]'); if (a && IN && typeof WL !== 'undefined') WL.ret = 'back'; }, true);
+  return { route, home, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, from: id => { try { return sessionStorage.getItem('msl_tmev') === String(id); } catch (e) { return false; } }, // TEAMX
     x: { T, C, D, IMG, want, ready, all, items, shellT, waitB, h2, lg, redraw, evA, SCH, EVS, EI, RK, tours, tneeds, newestT, liveT, dualsOf, tscore, tb, fid, srow, skey, status, dname, oname, md, dlab, clock, todayET, dayET, multi, venue, stime } }; // TEAMX (x: what teamx.js draws with)
 })();

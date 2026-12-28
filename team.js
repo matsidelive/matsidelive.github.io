@@ -909,7 +909,13 @@ html.wide .tabs.tmb .tab.dc img.dctab{height:22px;display:block}
 html.wide #app>.body.wsplit.tm3{overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
 html.wide .tm3>.tp{flex:1 0 400px;max-width:640px;min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 html.wide .tm3>.tp:first-child{margin-left:auto}
-html.wide .tm3>.tp:last-child{margin-right:auto}
+html.wide .tm3>.tprz{flex:none;position:relative;align-self:stretch;width:14px;margin:0 -14px;cursor:col-resize;z-index:5;touch-action:none}
+html.wide .tm3>.tprz:last-child{margin:0 auto 0 -28px;left:14px}
+html.wide .tm3>.tprz::after{content:'';position:absolute;top:50%;left:5px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#4a433c;transition:background .15s}
+html.wide .tm3>.tprz:hover::after,html.wide .tm3>.tprz.on::after{background:#f97316}
+html.tprzing,html.tprzing *{cursor:col-resize!important;user-select:none;-webkit-user-select:none}
+@media (pointer:coarse){html.wide .tm3>.tprz{width:26px;margin:0 -20px}html.wide .tm3>.tprz:last-child{margin:0 auto 0 -40px;left:20px}html.wide .tm3>.tprz::after{left:11px}}
+@container (max-width:336px){html.wide .tm3 .tpb .xlsr{font-size:11.5px}html.wide .tm3 .tpb .xlsr.h{font-size:8.5px;letter-spacing:-.04em}html.wide .tm3 .tpb .xlsr .t{font-size:10px;letter-spacing:0}html.wide .tm3 .tpb .xdqf{gap:8px;font-size:12.5px}html.wide .tm3 .tpb .xbr{grid-template-columns:92px 76px minmax(0,1fr) 10px;font-size:12px}html.wide .tm3 .tpb .xsb{grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr)}html.wide .tm3 .tpb .xsb .tx b{font-size:15px}html.wide .tm3 .tpb .xsb .n{font-size:28px}html.wide .tm3 .tpb .xsb .s{padding:6px 8px;gap:6px}html.wide .tm3 .tpb .xerh,html.wide .tm3 .tpb .xer{padding-left:8px;padding-right:8px;grid-template-columns:26px minmax(0,1fr) 66px minmax(0,1fr)}html.wide .tm3 .tpb .xer .p .n{font-size:12px}html.wide .tm3 .tpb .xer.ff .r{font-size:12px}}
 html.wide .tp>.tph{flex:none;display:flex;align-items:stretch;height:36px;background:linear-gradient(180deg,#1f1c19,#171513);border-bottom:1px solid var(--line)}
 html.wide .tp>.tph>b{display:flex;align-items:center;gap:7px;padding:0 24px 0 14px;background:linear-gradient(90deg,#a9461a 0%,#d55d1d 60%,#e4691f 100%);clip-path:polygon(0 0,100% 0,calc(100% - 11px) 100%,0 100%);font:italic 800 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.07em;color:#fff;text-transform:uppercase;white-space:nowrap}
 html.wide .tp>.tph>b[data-tm]{cursor:pointer}
@@ -940,6 +946,48 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
     const c = routeC(r); if (c != null) return c;
     return r[1] === 'sched' ? schedPage(r[2] === 'r') : homePage();
   }
+  // ---- pane widths (Neil, 2026-12-28: "make these columns resizeable left and right"). A bar between two panes moves the line between them: one grows, the other gives up
+  // the same width, and nothing else moves. The bar on the right edge of the last pane sets that pane's width, and with it how wide the row is. The first drag holds all
+  // three at the widths they have; pressing a bar twice gives all three their own widths back (400 to 640 px). Kept on this device, as Control Center's widths are.
+  const W3K = 'msl_tmw', W3MIN = 350, W3MAX = 1200; let W3 = null, RZ3 = null, RZT = [0, -1];
+  function w3Get() { if (W3) return W3; W3 = {}; try { const o = JSON.parse(localStorage.getItem(W3K) || '{}') || {}; for (const i of [0, 1, 2]) { const w = Math.round(+o[i]); if (w >= W3MIN && w <= W3MAX) W3[i] = w; } } catch (e) {} return W3; }
+  const w3Save = () => { try { if (Object.keys(W3 || {}).length) localStorage.setItem(W3K, JSON.stringify(W3)); else localStorage.removeItem(W3K); } catch (e) {} };
+  const w3Css = i => { const w = w3Get()[i], m = i === 0 && RZ3 && RZ3.ml != null ? `margin-left:${RZ3.ml}px;` : ''; return w || m ? ` style="${w ? `flex:0 0 ${w}px;max-width:none;` : ''}${m}"` : ''; }; // in the page itself, so a redraw in the middle of a drag changes nothing
+  const w3Put = (p, w) => { p.style.flex = w ? `0 0 ${w}px` : ''; p.style.maxWidth = w ? 'none' : ''; };
+  const tp3 = row => [0, 1, 2].map(i => row.querySelector(`:scope>.tp[data-p="${i}"]`));
+  function rz3End() {
+    const z = RZ3; if (!z) return; RZ3 = null; document.documentElement.classList.remove('tprzing'); z.h.classList.remove('on'); try { z.h.releasePointerCapture(z.id); } catch (e) {}
+    if (!z.mv) return;
+    w3Save();
+    const f = z.ps[0]; if (z.ml == null || !f.isConnected) return;
+    const x0 = f.getBoundingClientRect().left; f.style.marginLeft = ''; const dx = x0 - f.getBoundingClientRect().left; // the row goes back to the middle of the window: it slides there
+    if (Math.abs(dx) > 1) { const els = [...z.row.children]; els.forEach(el => { el.style.transition = 'none'; el.style.transform = `translateX(${dx}px)`; }); void z.row.offsetWidth;
+      els.forEach(el => { el.style.transition = 'transform .18s ease-out'; el.style.transform = ''; }); setTimeout(() => els.forEach(el => { el.style.transition = ''; }), 260); }
+  }
+  document.addEventListener('pointerdown', e => {
+    const h = e.target.closest && e.target.closest('.tm3>.tprz'); if (!h || e.button || RZ3 || !big3() || !on()) return;
+    const row = h.parentElement, ps = tp3(row), i = +h.dataset.p; if (ps.some(p => !p) || !(i >= 0 && i <= 2)) return;
+    e.preventDefault(); const t = Date.now();
+    if (RZT[1] === i && t - RZT[0] < 450) { RZT = [0, -1]; W3 = {}; w3Save(); ps.forEach(p => w3Put(p, 0)); return; } // pressed twice: every pane has its own width again
+    RZT = [t, i]; RZ3 = { i, h, row, ps, id: e.pointerId, x: e.clientX, mv: false, ml: null, w: null };
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  document.addEventListener('pointermove', e => {
+    const z = RZ3; if (!z || e.pointerId !== z.id) return;
+    if (!z.ps.every(p => p.isConnected)) return rz3End();
+    const d0 = Math.round(e.clientX - z.x);
+    if (!z.mv) { if (Math.abs(d0) < 3) return; // a press is not a drag
+      z.mv = true; z.h.classList.add('on'); document.documentElement.classList.add('tprzing');
+      z.w = z.ps.map(p => Math.max(W3MIN, Math.min(W3MAX, Math.floor(p.getBoundingClientRect().width)))); // every pane is held at the width it has now
+      if (z.i === 2) { const f = z.ps[0], q = z.row.getBoundingClientRect(); // the row stays where it is while its right edge is dragged
+        z.ml = Math.max(0, Math.round(f.getBoundingClientRect().left - q.left - z.row.clientLeft - (parseFloat(getComputedStyle(z.row).paddingLeft) || 0) + z.row.scrollLeft)); f.style.marginLeft = z.ml + 'px'; }
+      W3 = {}; z.w.forEach((w, k) => { W3[k] = w; w3Put(z.ps[k], w); });
+    }
+    const i = z.i, a = z.w[i];
+    if (i < 2) { const b = z.w[i + 1], d = Math.max(W3MIN - a, b - W3MAX, Math.min(W3MAX - a, b - W3MIN, d0)); W3[i] = a + d; W3[i + 1] = b - d; w3Put(z.ps[i], a + d); w3Put(z.ps[i + 1], b - d); }
+    else { const w = Math.max(W3MIN, Math.min(W3MAX, a + d0)); W3[2] = w; w3Put(z.ps[2], w); }
+  });
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (RZ3 && e.pointerId === RZ3.id) rz3End(); }));
   function panes() {
     const P = p3Get(), own = CUR3 || OUT3; ctxOut(own); ACC3 = { l: [], k: {} }; let h = '';
     try {
@@ -948,7 +996,7 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
         try { o = String(pageOf(r) || ''); } catch (e) { CAP.strip = ''; CAP.body = '<div class="tmno">Can’t show this screen</div>'; try { console.error('team pane ' + t.r, e); } catch (x) {} }
         const c = CAP; CAP = null; ctxOut(p);
         const m = /\u0002([\s\S]*?)\u0003/.exec(o), tag = (m ? m[1] : 'Team').replace(/<[^>]*>/g, '').replace(/‹/g, '').trim(), deep = p.st.length > 1;
-        h += `<section class="tp" data-p="${i}"><div class="tph"><b${deep ? ' data-tm="pback" role="button" aria-label="Back"' : ''}>${deep ? '<i>‹</i>' : ''}${tag}</b></div>${c.strip}<div class="tpb" data-p="${i}">${c.body}</div></section>`; });
+        h += `<section class="tp" data-p="${i}"${w3Css(i)}><div class="tph"><b${deep ? ' data-tm="pback" role="button" aria-label="Back"' : ''}>${deep ? '<i>‹</i>' : ''}${tag}</b></div>${c.strip}<div class="tpb" data-p="${i}">${c.body}</div></section><i class="tprz${RZ3 && RZ3.mv && RZ3.i === i ? ' on' : ''}" data-p="${i}" title="Drag to resize · double-click to reset"></i>`; });
     } finally { CAP = null; ACC3 = null; ctxIn(own); }
     return headT('Team', '', false) + `<main class="body wsplit tm3">${cssOk ? h : ''}</main>` + bar('team');
   }
@@ -988,7 +1036,7 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
       const max = b.scrollHeight - b.clientHeight; if (t.y > max + 1 && CL3 !== +b.dataset.p) { t.pd = (t.pd || 0) + 1; if (t.pd > 8) { t.pd = 0; t.y = Math.max(0, max); } } else { t.pd = 0; if (t.y > max + 1) t.y = Math.max(0, max); } // a place the page can't reach yet (its data is still arriving) is kept, not lost; after a tap in the pane itself (a pick that makes the list shorter) it is the nearest place there is
       if (Math.abs(b.scrollTop - t.y) > 1) b.scrollTop = t.y; });
     CL3 = -1;
-    if (SHOW3 >= 0) { const el = row.children[SHOW3]; SHOW3 = -1; // a pane asked for from outside is brought into view when the row is wider than the window
+    if (SHOW3 >= 0) { const el = row.querySelector(`:scope>.tp[data-p="${SHOW3}"]`); SHOW3 = -1; // a pane asked for from outside is brought into view when the row is wider than the window
       if (el) { const a = el.getBoundingClientRect(), q = row.getBoundingClientRect(); X3 = a.right > q.right - 8 ? row.scrollLeft + a.right - q.right + 14 : a.left < q.left + 8 ? Math.max(0, row.scrollLeft + a.left - q.left - 14) : row.scrollLeft; } }
     if (Math.abs(row.scrollLeft - X3) > 1) row.scrollLeft = X3;
   }

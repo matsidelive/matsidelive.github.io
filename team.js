@@ -908,6 +908,7 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
 html.wide .tabs.tmb .tab.dc img.dctab{height:22px;display:block}
 html.wide #app>.body.wsplit.tm3{overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
 html.wide .tm3>.tp{flex:1 1 0;min-width:350px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+html.wide .tm3>.tp.ov{-webkit-mask-image:none;mask-image:none}
 html.wide .tm3>.tprz{flex:none;position:relative;align-self:stretch;width:14px;margin:0 -14px;cursor:col-resize;z-index:5;touch-action:none}
 html.wide .tm3>.tprz::after{content:'';position:absolute;top:50%;left:5px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#4a433c;transition:background .15s}
 html.wide .tm3>.tprz:hover::after,html.wide .tm3>.tprz.on::after{background:#f97316}

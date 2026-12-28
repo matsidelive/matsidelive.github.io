@@ -1091,6 +1091,13 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
     ctxOut(OUT3); ctxIn(p); CUR3 = p; if (a.dataset.tm !== 'ev') CL3 = +pe.dataset.p;
     try { tap(a, e, p); } finally { ctxOut(p); CUR3 = null; ctxIn(OUT3); p3Save(true); }
   });
+  // big-screen My Events: the team column is one way into the team screen, so a tap anywhere in it opens the three panes as they were left (Neil, 2026-12-28: "the entire
+  // pane should highlight on hover to indicate individual selections can't be made from here"). The star still follows or unfollows the team.
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !e.target.closest) return;
+    if (!e.target.closest('.whome>.whc.whtm') || !on() || e.target.closest('[data-tm="fol"]')) return;
+    e.preventDefault(); e.stopPropagation(); location.hash = '#tm';
+  }, true);
   // a link to the Wrestler lookup page tapped on a team page: its ‹ Back is the page it was opened from, at the same place
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#wl/"]'); if (a && IN && typeof WL !== 'undefined') WL.ret = 'back'; }, true);
   return { route, home, col, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, from: id => { try { return sessionStorage.getItem('msl_tmev') === String(id); } catch (e) { return false; } }, // TEAMX

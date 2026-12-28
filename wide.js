@@ -283,6 +283,37 @@ const WIDE = (() => {
   document.addEventListener('click', e => { const a = W.on && e.target.closest?.('[data-wtm][href]'); if (!a) return; const m = model(a.dataset.wtm); m.ui.wsort = 'team'; m.ui.folW = true; m.ui.ewq = ''; }, true); // Teams: the event's wrestler list, grouped by team
   function sugCard(e) { return `<div class="whsug">${whCard(e, 'sug')}${SUG.btns(e.id)}</div>`; } // a suggested event: the same card, with Add / Maybe later / Not now under it
   const RPXis = id => typeof RPX !== 'undefined' && RPX.is(id);
+  // ---- My Events column widths (Neil, 2026-12-28: "needs to go out to the edges and allow resize"). Where the three columns sit side by side they fill the window, and a
+  // bar between two columns moves the line between them: one grows, the other gives up the same width (never under 350 px; 408 px without the team column, where event names stay on one line). Kept as shares of the row on this device, so a
+  // wider or narrower window keeps the same split; pressing a bar twice with no drag between gives equal thirds back. The same model as the team screen's panes (team.js).
+  const HWK = 'msl_hmw', hwMin = row => (row.classList.contains('wtm') ? 350 : 408); let HW = null, HZ = null, HZT = [0, -1], hwRaf = 0;
+  function hwGet() { if (HW) return HW; HW = {}; try { const o = JSON.parse(localStorage.getItem(HWK) || '{}') || {}, w = [0, 1, 2].map(i => Math.round(+o[i])); if (w.every(x => x >= 200 && x <= 6000)) w.forEach((x, i) => { HW[i] = x; }); } catch (e) {} return HW; }
+  const hwSave = () => { try { if (Object.keys(HW || {}).length) localStorage.setItem(HWK, JSON.stringify(HW)); else localStorage.removeItem(HWK); } catch (e) {} };
+  const hwCss = i => { const w = hwGet()[i]; return w ? ` style="flex:${w} 1 0px"` : ''; }; // in the page itself, so a redraw in the middle of a drag changes nothing
+  const hwPut = (c, w) => { c.style.flex = w ? `${w} 1 0px` : ''; };
+  const HWBARS = '<i class="whrz" data-p="0"></i><i class="whrz" data-p="1"></i>';
+  const hwFit = () => { cancelAnimationFrame(hwRaf); hwRaf = requestAnimationFrame(() => { wkFit(); if (typeof fadeCut === 'function') fadeCut(); }); }; // card names fit their new width
+  function hwEnd() { const z = HZ; if (!z) return; HZ = null; document.documentElement.classList.remove('whrzing'); z.h.classList.remove('on'); try { z.h.releasePointerCapture(z.id); } catch (e) {} HZT = z.mv ? [0, -1] : [z.t, z.i]; if (z.mv) { hwSave(); hwFit(); } }
+  document.addEventListener('pointerdown', e => {
+    const h = e.target.closest && e.target.closest('.whome>.whrz'); if (!h || e.button || HZ || !W.on) return;
+    const cs = [...h.parentElement.querySelectorAll(':scope>.whc')], i = +h.dataset.p; if (cs.length !== 3 || !(i === 0 || i === 1)) return;
+    e.preventDefault(); const t = Date.now();
+    if (HZT[1] === i && t - HZT[0] < 450) { HZT = [0, -1]; HW = {}; hwSave(); cs.forEach(c => hwPut(c, 0)); hwFit(); return; } // pressed twice with no drag between: equal thirds again
+    HZ = { i, h, cs, id: e.pointerId, x: e.clientX, mv: false, w: null, ex: null, t, min: hwMin(h.parentElement) };
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  document.addEventListener('pointermove', e => {
+    const z = HZ; if (!z || e.pointerId !== z.id) return;
+    if (!z.cs.every(c => c.isConnected)) return hwEnd();
+    const d0 = Math.round(e.clientX - z.x);
+    if (!z.mv) { if (Math.abs(d0) < 3) return; // a press is not a drag
+      z.mv = true; z.h.classList.add('on'); document.documentElement.classList.add('whrzing');
+      z.ex = z.cs.map(c => { const s = getComputedStyle(c); return parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth); }); // a column's padding and border are not shared out
+      z.w = z.cs.map((c, k) => Math.round(c.getBoundingClientRect().width - z.ex[k])); } // the shares start as the widths the columns have now, inside their padding
+    const i = z.i, a = z.w[i], b = z.w[i + 1], d = Math.max(Math.min(0, z.min - z.ex[i] - a), Math.min(Math.max(0, b - (z.min - z.ex[i + 1])), d0)), w = z.w.slice(); w[i] = a + d; w[i + 1] = b - d;
+    HW = {}; w.forEach((x, k) => { HW[k] = x; hwPut(z.cs[k], x); }); hwFit();
+  });
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (HZ && e.pointerId === HZ.id) hwEnd(); }));
   function home(grp, extra) {
     check(); if (!W.on) return null; whLoad();
     const zp = zipNow(), now = Date.now();
@@ -313,8 +344,8 @@ const WIDE = (() => {
     let right = grp.prev.length ? `<h3 id="sec-prev">Previous Events</h3><div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>` : '';
     if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); right += `<h3 id="sec-rpl" class="hpv whrpl${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? `<div class="whgrid">${rl.map(r => whCard({ ...r, title: r.title.replace(/^Replay Event · /, ''), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')).join('')}</div>` : ''); } // its own section (Neil, 2026-12-18) // under Previous Events, collapsed (Neil, 2026-12-15)
     const tmc = typeof TEAM !== 'undefined' && TEAM.col ? TEAM.col() : ''; // DC Wrestling on: the team's column (team.js)
-    if (tmc) return `<div class="whome wtm"><div class="whc">${left}</div><div class="whc">${mid}${right}</div><div class="whc whtm${typeof THEME !== 'undefined' && THEME.cur && THEME.cur() === 'bk' ? ' tmk' : ''}">${tmc}</div></div>`; // with the team column, Previous Events sits under your events (Neil, 2026-12-27)
-    return `<div class="whome"><div class="whc">${left}</div><div class="whc">${mid}</div><div class="whc">${right}</div></div>`;
+    if (tmc) return `<div class="whome wtm"><div class="whc"${hwCss(0)}>${left}</div><div class="whc"${hwCss(1)}>${mid}${right}</div><div class="whc whtm${typeof THEME !== 'undefined' && THEME.cur && THEME.cur() === 'bk' ? ' tmk' : ''}"${hwCss(2)}>${tmc}</div>${HWBARS}</div>`; // with the team column, Previous Events sits under your events (Neil, 2026-12-27)
+    return `<div class="whome"><div class="whc"${hwCss(0)}>${left}</div><div class="whc"${hwCss(1)}>${mid}</div><div class="whc"${hwCss(2)}>${right}</div>${HWBARS}</div>`;
   }
   // phones draw the same cards, smaller (Neil, 2026-12-24: "Maintain the styling … on the phone like you are on the bigger screens"); the whole card opens the event there
   W.card = whCard; W.sug = sugCard;

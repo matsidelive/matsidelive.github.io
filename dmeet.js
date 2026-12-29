@@ -43,7 +43,7 @@ const DMEET = (() => {
   function metCards(m) {
     const P = m.dmp, yr = +(P.d || '').slice(0, 4); if (!P.met.length) return '';
     const one = (x, lbl) => { const [d, , a, b] = x, w = a > b ? P.t[0].s : b > a ? P.t[1].s : 'Tied'; return `<div><small>${lbl}</small><b>${E(w)} ${Math.max(a, b)}-${Math.min(a, b)} · ${E(md(d, yr))}</b></div>`; };
-    return `<div class="dmf">${one(P.met[0], 'LAST MET')}${P.met[1] ? one(P.met[1], 'BEFORE THAT') : ''}</div>`;
+    return `<div class="dmf${v2(P) ? ' v2' : ''}">${one(P.met[0], 'LAST MET')}${P.met[1] ? one(P.met[1], 'BEFORE THAT') : ''}</div>`;
   }
   function side(p, cls) {
     if (!p) return `<div class="p ${cls}"><span class="n lo">No one</span></div>`;
@@ -66,6 +66,7 @@ const DMEET = (() => {
     let h = scoreCard(m);
     if (!R) {
       h += metCards(m);
+      if (v2(P)) { again(); return head(id, m, 'Dual', 'dm', h + lineup2(m)); } // stage 1: the Favored layout
       h += P.w.length ? `<div class="dh2"><span>Projected lineup${P.g === 'g' ? ' · girls' : ''}</span></div>${lineup(m, P.w)}` : '<div class="dmmut">No results this season for either team yet.</div>';
       return head(id, m, 'Dual', 'dm', h);
     }
@@ -92,11 +93,12 @@ const DMEET = (() => {
     const yr = +(m.dmp.d || '').slice(0, 4), s0 = `${+(m.dmp.d || '').slice(5, 7) >= 8 ? yr : yr - 1}-08`, k = 'c-' + m.id + '-' + x.wt, on = OPEN.has(k);
     const day = d => d >= s0 ? md(d) : `${md(d)} ’${d.slice(2, 4)}`;
     const cell = L => `<div>${L.map(r => `<p${r[1] === 'L' ? ' class="l"' : ''}><b>${E(r[1])} · ${E(res(r[2], r[3]))}</b><small>${E(day(r[0]))}</small></p>`).join('')}</div>`;
-    const row = o => `<div class="cr">${cell(o[3])}<div class="o">${wlA(o[0], o[1])}<small>${E(o[2])}</small></div>${cell(o[4])}</div>`;
+    const row = o => `<div class="cr">${cell(o[3])}<div class="o">${m.lk ? wl2(m.lk, o[0], o[1], 'n') : wlA(o[0], o[1])}<small>${E(o[2])}</small></div>${cell(o[4])}</div>`;
     return `<div class="dh2"><span>Common opponents</span><span>${n}</span></div><div class="co"><div class="ch"><span>${E(last(x.a[1]))}</span><span>${E(last(x.b[1]))}</span></div>${now.map(row).join('')}${old.length ? `<div class="ce" role="button" aria-expanded="${on}" onclick="DMEET.more(event,'${E(k)}')">Earlier seasons <span>${old.length}</span><i class="${on ? 'up' : ''}"></i></div>${on ? old.map(row).join('') : ''}` : ''}</div>`;
   }
   // two wrestlers side by side: a dual's weight, or a potential matchup at a tournament (PM below)
   function matchBody(m, x, wt, lbl) {
+    if (x && x.x) return match2(m, x, wt, lbl); // stage 1: the comparison table
     const P = m.dmp;
     const yr = +(P.d || '').slice(0, 4);
     const card = (p, i) => !p ? `<div><b class="nm">${E(P.t[i].s)}</b><span class="dtm">No one at ${E(wt)} this season</span></div>`
@@ -111,8 +113,108 @@ const DMEET = (() => {
       h += `<div class="lsub">${E(last(p[1]))} · last ${p[6].length}</div><div class="hh">${p[6].map(r => `<div><small>${E(md(r[0], yr))}</small><span><b>${E(r[5] || 'Forfeit')}</b>${r[6] ? ` · ${E(r[6])}` : ''}</span><span class="wl${r[2] === 'L' ? ' l' : ''}">${E(r[2])} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
     return h;
   }
+
+  // ======== Stage 1 of ONE-APP-PLAN.md (2026-12-28; Neil: "The one with the favored option seems to be the better version", "Two data sources need to become one").
+  // A preview with v 2 (fv, and each weight's f and x; tools/matside_dualmeet.py) is drawn in the Favored layout: the switch, the tally, the projected score, each
+  // wrestler's record, grade and class rank, +N; at a weight, the comparison table, then head to head, common opponents and each column's latest results.
+  // The same functions draw the team section's lineups from the Mac's m_lineups pieces (team.js; its own links ride in m.lk). A preview without the new fields
+  // is drawn by the code above, unchanged, so the app and the Mac can go live in either order.
+  const v2 = P => !!(P && P.v >= 2 && P.fv);
+  const favOn = () => { try { return localStorage.getItem('msl_tmfav') !== '0'; } catch (e) { return true; } }; // one switch for every lineup, kept on the device
+  function fav(ev) { if (ev) { ev.preventDefault(); ev.stopPropagation(); } try { localStorage.setItem('msl_tmfav', favOn() ? '0' : '1'); } catch (e) {} render(true); }
+  const toggle = k => { OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); render(true); };
+  // back to the same place: where a v 2 page of an event was when a row or a name on it was tapped; put back when the way back arrives at that address
+  const AT = {};
+  const leave = () => { AT[location.hash] = scY(); };
+  addEventListener('hashchange', () => { const h = location.hash, q = h.split('/'); for (const k in AT) if (k !== h && !h.startsWith('#wl/') && !(q[0] === '#e' && q[2] === 'dmw' && k.split('/')[1] === q[1])) delete AT[k]; });
+  const again = () => { const h = location.hash; if (h in AT) { const y = AT[h]; delete AT[h]; setTimeout(() => scTo(y), 0); } };
+  // the event's own links; the team section passes its own (m.lk): wt a weight's row, pick the weight picker, more the +N, fav the switch, wa a wrestler's name
+  // (key, name, side), oa an opponent in a results list (name, team), nm a shown name
+  const ixSpec = (n, t) => ['e:', '', n, t].join('~').slice(0, 80); // the Mac's lookup by the same full name on the same team, never a guess (team.js asks the same)
+  const lkEv = id => ({ wt: w => ` href="#e/${E(id)}/dmw/${E(w)}" onclick="DMEET.leave()"`, pick: w => ` href="#e/${E(id)}/dmw/${E(w)}" onclick="location.replace(this.href);return false"`,
+    more: k => ` onclick="DMEET.more(event,'${E(k)}')"`, fav: ' onclick="DMEET.fav(event)"',
+    wa: k => (k ? ` href="#wl/${encodeURIComponent(k)}" onclick="DMEET.leave();WL.ret=location.hash.slice(1)"` : ''),
+    oa: (n, t) => (n && t ? ` href="#wl/${encodeURIComponent(ixSpec(n, t))}" onclick="DMEET.leave();WL.ret=location.hash.slice(1)"` : '') });
+  const nm2 = (L, n) => (L.nm ? L.nm(n) : n);
+  const wl2 = (L, k, n, cls, i) => { const a = L.wa(k, n, i); return a ? `<a class="${cls}"${a}>${E(nm2(L, n))}</a>` : `<span class="${cls}">${E(nm2(L, n))}</span>`; };
+  // a followed wrestler's name carries his color, as on every list (the app-wide follow: his Flo id, else the same name and team)
+  const folA = (p, t) => { let g = null; try { g = (Store.get().fw || []).find(wlIs([p[0]], p[1], t)); } catch (e) {} if (!g) return ''; const c = g.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(w => w[1] === g.color) ? g.color : ''; return ` class="fol"${c ? ` style="color:${E(c)}"` : ''}`; };
+  const sub2 = (P, p, i) => [p[2], p[4], p[3] ? `#${p[3]}${P.t[i].c ? ' ' + P.t[i].c : ''}` : ''].filter(Boolean).map(E).join(' · '); // record · grade · rank in his class
+  function lineup2(m) {
+    const P = m.dmp, F = P.fv, on = favOn(), L = m.lk || lkEv(m.id), [A, B] = P.t, [fa, fb, fe] = F.t || [0, 0, 0], [pa, pb] = F.pj || [0, 0];
+    const wts = F.wts && F.wts.length ? F.wts : P.w.map(x => x.wt);
+    const one = (t, v, hi) => (hi ? `<b>${E(t.s)} ${E(v)}</b>` : `${E(t.s)} ${E(v)}`);
+    const facts = (on ? `<div><small>FAVORED</small><span>${one(A, fa, fa > fb)} · ${one(B, fb, fb > fa)} · Even ${E(fe)}</span></div><div><small>PROJECTED</small><span>${one(A, pa, pa > pb)} · ${one(B, pb, pb > pa)}</span></div>` : '')
+      + (F.open ? `<div><small>OPEN WEIGHTS</small><span>${E(F.open)} of ${wts.length}</span></div>` : '');
+    const cell = (p, i, x) => { if (!p) return '<div class="flc no"><b>No one</b></div>';
+      const f = on && x.f && x.f[0] === 'ab'[i] ? ' f' + (x.f[1] === 's' ? ' slt' : '') : '';
+      return `<div class="flc${f}"><b${folA(p, P.t[i].n)}>${E(nm2(L, p[1]))}</b><span>${sub2(P, p, i)}</span></div>`; };
+    const col = (R, i) => `<div>${R.map(p => `<div class="p">${wl2(L, p[0], p[1], 'n', i)}<div class="k">${sub2(P, p, i)}</div></div>`).join('')}</div>`;
+    const rows = wts.map(w => { const x = P.w.find(r => String(r.wt) === String(w)); if (!x) return `<div class="flr"><div class="flw">${E(w)}</div>${cell(null)}${cell(null)}</div>`;
+      const RA = rest(x.a), RB = rest(x.b), n = RA.length + RB.length, k = m.id + '-' + x.wt, op = n && OPEN.has(k);
+      const wc = n ? `<div class="flw mo" role="button" aria-expanded="${!!op}" aria-label="${n} more at ${E(x.wt)}"${L.more(k)}>${E(x.wt)}<small>+${n}<i class="${op ? 'up' : ''}"></i></small></div>` : `<div class="flw">${E(x.wt)}</div>`;
+      return `<a class="flr"${L.wt(x.wt)}>${wc}${cell(x.a, 0, x)}${cell(x.b, 1, x)}</a>${op ? `<div class="flx"><span></span>${col(RA, 0)}${col(RB, 1)}</div>` : ''}`; }).join('');
+    return `<div class="dh2"><span>Projected lineup${P.g === 'g' ? ' · girls' : ''}</span><button class="flsw${on ? ' on' : ''}" role="switch" aria-checked="${on}"${L.fav}><i></i>Favored</button></div>${facts ? `<div class="flfx">${facts}</div>` : ''}`
+      + `<div class="flh"><span>WT</span><span>${E(A.s)}</span><span>${E(B.s)}</span></div><div class="fll">${rows}</div>`;
+  }
+  // the team section's lineup page: the same card, last meetings and lineup (the card's sides open what the team section says; its time is the team schedule's)
+  function lineupBody(m) {
+    const P = m.dmp, [t, d] = m.when || when(m), L = m.lk || {}, s = (i, r) => { const a = L.team ? L.team(i) : ` href="#e/${E(m.id)}/${i ? 'tb' : 'ta'}"`, tag = a ? 'a' : 'div'; return `<${tag} class="s${r}"${a}><b>${E(P.t[i].s)}</b><span>${E(P.t[i].rec)} duals</span></${tag}>`; };
+    return `<div class="dmh">${s(0, '')}<div class="m"><b>${E(t)}</b><span>${E(d)}</span></div>${s(1, ' r')}</div>` + metCards(m) + lineup2(m);
+  }
+  const f1 = v => Number(v).toFixed(1), sg = v => (v > 0 ? '+' : '') + Number(v).toFixed(1);
+  const CROWS = [['School', 'school'], ['Grade', 'gr'], ['Record', 'rec'], ['Pin · TF · MD', 'ptm'], ['Bonus', 'bon'], ['Win %', 'win'], ['Adj. win %', 'adj'], ['Best 3 wins', 'top3'], ['Head-to-head', 'h2h'], ['RW score', 'sc'], ['Rank', 'rank'], ['All-Am.', 'aa']];
+  // a word's width in em in the page's own font, measured once per word (a canvas, at 10px: the system font is set wider at small sizes); .64 em a letter where it can't be measured
+  const EMW = {};
+  const emw = (w, wt) => {
+    const k = wt + w;
+    if (EMW[k] == null || EMW._f !== fontIn()) {
+      if (EMW._f !== fontIn()) { for (const q in EMW) delete EMW[q]; EMW._f = fontIn(); }
+      try { const c = emw.c || (emw.c = document.createElement('canvas').getContext('2d')); c.font = `${wt} 10px ${getComputedStyle(document.body).fontFamily}`; EMW[k] = c.measureText(w).width / 10 || w.length * .64; } catch (e) { EMW[k] = w.length * .64; }
+    }
+    return EMW[k];
+  };
+  const fontIn = () => { try { return document.fonts && document.fonts.check('700 13px Inter') ? 1 : 0; } catch (e) { return 0; } };
+  function match2(m, x, wt, lbl) {
+    const P = m.dmp, yr = +(P.d || '').slice(0, 4), on = favOn(), L = m.lk || lkEv(m.id), VA = (x.x && x.x.a) || [], VB = (x.x && x.x.b) || [];
+    const s0 = `${+(P.d || '').slice(5, 7) >= 8 ? yr : yr - 1}-08`, day = d => (d >= s0 ? md(d) : `${md(d)} ’${String(d).slice(2, 4)}`);
+    const PA = x.a ? [x.a].concat(rest(x.a)) : [], PB = x.b ? [x.b].concat(rest(x.b)) : []; // each side: the likely starter, then everyone else at the weight, as the columns list them
+    const M = (document.documentElement.clientWidth || 400) < 350 ? 3 : 4; // columns: four, three on the narrowest phones (a name must fit its column)
+    const nb0 = Math.min(VB.length, PB.length, M - 2 || 1), na = Math.min(VA.length, PA.length, M - nb0), nb = Math.min(VB.length, PB.length, M - na);
+    // up to four columns; the two likely starters sit side by side in the middle
+    const cols = [].concat(PA.slice(0, na).map((p, j) => ({ p, v: VA[j] || [], i: 0, st: !j })), PB.slice(0, nb).map((p, j) => ({ p, v: VB[j] || [], i: 1, st: !j })));
+    const val = (c, k) => { const p = c.p, v = c.v, t = P.t[c.i] || {}, whole = v[10] === 1, w = parseInt(p[2], 10) || 0;
+      return { gr: p[4], rec: p[2], ptm: whole ? `${v[6] || 0} · ${v[7] || 0} · ${v[8] || 0}` : '', bon: whole && w && v[9] != null ? v[9] + '%' : '', win: v[1] != null ? f1(v[1]) : '', adj: v[2] != null ? f1(v[2]) : '', top3: v[3] != null ? f1(v[3]) : '',
+        h2h: v[4] != null ? sg(v[4]) : '', sc: v[0] != null ? Number(v[0]).toFixed(3) : '', rank: p[3] ? `#${p[3]}${t.c ? ' ' + t.c : ''}` : '', aa: v[5] === true ? 'Yes' : v[5] || '' }[k]; };
+    const fcl = c => (on && c.st && x.f && x.f[0] === 'ab'[c.i] ? ' f' + (x.f[1] === 's' ? ' slt' : '') : ''), sep = (c, j) => (j && c.i !== cols[j - 1].i ? ' sp' : '');
+    const ww = (t, wt) => (Math.max(2.2, ...String(t || '').replace(/-/g, '- ').split(/\s+/).filter(Boolean).map(w => emw(w, wt))) * 1.05).toFixed(2); // the longest word, in em: a name is sized so that it fits its column (app.css .cpn b, .fit)
+    const hdr = `<div class="cpr ch"><span></span>${cols.map((c, j) => { const a = L.wa(c.p[0], c.p[1], c.i), tag = a ? 'a' : 'i', n = nm2(L, c.p[1]); return `<${tag} class="cpn${fcl(c)}${sep(c, j)}" style="--ww:${ww(n, 700)}"${a}><b${folA(c.p, (P.t[c.i] || {}).n)}>${E(n)}</b><small>${c.st ? 'likely' : 'or'}</small></${tag}>`; }).join('')}</div>`;
+    // School: one cell across each team's columns
+    const school = [0, 1].map(i => { const n = cols.filter(c => c.i === i).length, v = (P.t[i] || {}).s || '–'; return n ? `<i class="fit${i && cols[0].i === 0 ? ' sp' : ''}" style="grid-column:span ${n};--sp:${n};--ww:${ww(v, 400)}">${E(v)}</i>` : ''; }).join('');
+    const tr = CROWS.map(([t, k]) => `<div class="cpr"><span>${t}</span>${k === 'school' ? school : cols.map((c, j) => `<i${sep(c, j) ? ' class="sp"' : ''}>${E(val(c, k) || '–')}</i>`).join('')}</div>`).join('');
+    const wts = P.fv && P.fv.wts;
+    let h = (wts && L.pick ? `<div class="wpk">${wts.map(w => `<a${String(w) === String(wt) ? ' class="on"' : ''}${L.pick(w)}>${E(w)}</a>`).join('')}</div>` : `<div class="dh2"><span>${E(wt)} · ${lbl}</span><span></span></div>`)
+      + (cols.length ? `<div class="cpt n${cols.length}">${hdr}${tr}</div>` : `<div class="dmmut">No one at ${E(wt)}</div>`);
+    if (x.h && x.h.length && x.a && x.b) {
+      const aw = x.h.filter(r => r[2] === 0).length, bw = x.h.length - aw;
+      h += `<div class="dh2"><span>Head to head</span><span>${aw === bw ? 'Tied' : E(last(aw > bw ? x.a[1] : x.b[1]))} ${Math.max(aw, bw)}-${Math.min(aw, bw)}</span></div><div class="hh">${x.h.map(r => `<div><small>${E(day(r[0]))}</small><span>${E(r[1])}</span><span class="wl">${E(last(r[2] === 0 ? x.a[1] : x.b[1]))} · ${E(res(r[3], r[4]))}</span></div>`).join('')}</div>`;
+    }
+    h += commonOpp(m, x);
+    // each column's latest results: the first team's starter, then the other team's most likely wrestler, then the remaining columns in column order (Neil, 2026-12-28:
+    // "sorted with the most likely opponent first"); each one's bouts in the order wrestled. The event's name loses a year at its start or end: the date is on the row.
+    const evn = s => { const t = String(s || '').replace(/^\s*(?:19|20)\d\d\s+/, '').replace(/\s+(?:19|20)\d\d\s*$/, ''); return t || s; };
+    for (const c of cols.filter(c => c.st).concat(cols.filter(c => !c.st))) { const R = c.v[11] || []; if (!R.length) continue;
+      h += `<div class="dh2 rch"><span>${wl2(L, c.p[0], c.p[1], 'rcn', c.i)}</span><span>last ${R.length}</span></div><div class="rcl">${R.map(r => { const a = r[5] && L.oa ? L.oa(r[5], r[6]) : '', tag = a ? 'a' : 'div';
+        return `<${tag} class="rcr${r[2] === 'L' ? ' lo' : ''}"${a}><span class="rcw">${E(r[2])}</span><span class="rco"><b>${E(r[5] ? nm2(L, r[5]) : 'Forfeit')}</b><span>${[r[6], evn(r[1])].filter(Boolean).map(E).join(' · ')}</span></span><span class="rcs">${E(res(r[3], r[4]))}<small>${E(day(r[0]))}</small></span></${tag}>`; }).join('')}</div>`; }
+    const also = [].concat(PA.slice(na).map(p => [p, 0]), PB.slice(nb).map(p => [p, 1]));
+    if (also.length) h += `<div class="dh2"><span>Also at ${E(wt)}</span><span></span></div><div class="rcl">${also.map(([p, i]) => { const a = L.wa(p[0], p[1], i), tag = a ? 'a' : 'div';
+      return `<${tag} class="rcr"${a}><span class="rcw"></span><span class="rco"><b>${E(nm2(L, p[1]))}</b><span>${[(P.t[i] || {}).s, p[4]].filter(Boolean).map(E).join(' · ')}</span></span><span class="rcs">${E(p[2] || '')}</span></${tag}>`; }).join('')}</div>`;
+    return h;
+  }
   function weightPage(id, m, wt) {
-    const P = m.dmp, x = P.w.find(r => r.wt === wt); if (!x) return dualPage(id, m);
+    const P = m.dmp; let x = P.w.find(r => r.wt === wt); if (!x && v2(P) && (P.fv.wts || []).includes(wt)) x = { wt, a: null, b: null, h: [], c: [[], []], x: { a: [], b: [] } };
+    if (!x) return dualPage(id, m);
+    if (x.x) again();
     return head(id, m, wt, 'dm', matchBody(m, x, wt, 'projected'), [`e/${id}/dm`, 'Dual']);
   }
 
@@ -132,7 +234,7 @@ const DMEET = (() => {
     if (pg !== 'dm') history.replaceState(null, '', `#e/${id}/dm`);
     return dualPage(id, m);
   }
-  return { matchBody, more, is, load, tabs, state, page };
+  return { matchBody, more, is, load, tabs, state, page, lineupBody, fav, toggle, leave, v2 };
 })();
 
 // Potential matchups at a tournament before its brackets post (Neil, 2026-12-24: "Potential matchups in this screen?", "Pick a weight class then show the
@@ -197,7 +299,7 @@ const PM = (() => {
     if (!m.pm) { if (Object.keys(m.br || {}).length || m.pmTry > 2) return out('<div class="dmmut">This matchup is no longer listed.</div>'); m.ui.pmO = true; need(m); return out('<div class="dmmut">Loading…</div>'); }
     const P = m.pm, L = P.w[w] || [], i = L.findIndex(r => id(r) === ka), j = L.findIndex(r => id(r) === kb);
     if (i < 0 || j < 0) return out('<div class="dmmut">This matchup is no longer listed.</div>');
-    const k = `m:${ev}~${P.k}~${w}~${i}~${j}`, x = got[k], t = r => ({ s: P.t[r[0]][1] });
+    const k = `m:${ev}~${P.k}~${w}~${i}~${j}`, x = got[k], t = r => ({ s: P.t[r[0]][1], n: P.t[r[0]][0], c: P.t[r[0]][2] || '' });
     if (!x) {
       got[k] = { busy: 1 };
       wlAsk({ id: k }).then(async r => { // 0 = the Mac has a newer list than this phone

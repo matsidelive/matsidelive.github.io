@@ -637,6 +637,7 @@ const TICON = { // 24-unit line icons, currentColor (design review, Neil, 2026-1
   now: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
   bouts: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
   brackets: '<path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/>',
+  dn: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', dnt: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>', // a night of several duals (dmeet.js): its list of duals, its teams
   dm: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', ta: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>', tb: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>',
   scores: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8.5 20h7M10 17h4v3h-4z"/>' };
 let HOMECNT = [];
@@ -693,7 +694,7 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, tabs, id, ac
   return `<header class="top">${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
 function evState(m) {
-  if (typeof DMEET !== 'undefined' && DMEET.is(m)) { if (DMEET.state(m) || HSTART[m.id]?.over) return 'final'; if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); return m.dmr ? 'live' : 'pre'; } // dual meets: Flo's results, no bouts
+  if (typeof DMEET !== 'undefined' && (DMEET.any || DMEET.is)(m)) { if (DMEET.state(m) || HSTART[m.id]?.over) return 'final'; if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); return (DMEET.live ? DMEET.live(m) : m.dmr) ? 'live' : 'pre'; } // dual meets and nights of duals: Flo's results, no bouts
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
   if (!REPLAY && FLO.SRC === 'mac') homeStarted(m.id); // the Mac's over/started, every 30 s
   if (!REPLAY && (HSTART[m.id]?.over || (m.info.status === 'completed' && !schedOpen(m)) || (total && done === total && !m.sched.length) || evOver(m))) return 'final';
@@ -741,6 +742,7 @@ function render(isSoft) {
   if (r[0] === 'home') return draw(home());
   if (r[0] === 'add') return r[1] ? confirmScreen(r[1]) : draw(addScreen());
   if (r[0] === 'people') { const p = ACC.peopleRoute(r); if (p) return draw(p); } // Neil only (access.js)
+  if (r[0] === 'wl' && r[1] === 'v' && r[2] && typeof DMEET !== 'undefined' && DMEET.boutOut) return draw(DMEET.boutOut(r.slice(2).join('/'))); // one bout from the Mac's records (dmeet.js)
   if (r[0] === 'wl') return draw(r[1] === 't' && r[2] ? wlTeam(decodeURIComponent(r[2])) : r[1] ? wlPage(r[1]) : wlScreen());
   if (r[0] === 'notif') return draw(NOTIFY.screen());
   if (r[0] === 'sent' && r[1]) { INBOX.done(r[1]); location.replace('#' + (Store.get().events[r[1]] ? `e/${r[1]}/auto` : `add/${r[1]}`)); return; } // a sent event (Neil, 2026-12-09)
@@ -1549,6 +1551,9 @@ function wrList(id, m, ents, eq) {
     return `<div class="wgh${tOn ? ' on' : ''}${opened(g) ? ' op' : ''}" data-act="wgrp" data-v="${E(g)}" data-g="${E(g)}"${vis ? '' : ' hidden'}><i class="wgc"></i><b>${head}</b><span>(${l.length})</span>${v === 'team' ? `<button class="wgs" data-act="followteam" data-v="${E(g)}">${tOn ? '★' : '☆'}</button>` : ''}</div>` + l.map(e => row(e, g)).join(''); }).join('');
 }
 function eventTab(id, m) {
+  // a night of several duals still to come: big-screen My Events draws an event with no brackets inside its events column as this page (wide.js hpBody);
+  // for a night that page is the night's own (dmeet.js), the same one a phone opens. Every other route reaches a night through DMEET.page first.
+  if (typeof DMEET !== 'undefined' && DMEET.night && DMEET.night(m)) return DMEET.page(id, m, 'dn', []);
   const i = m.info, real = m.bouts.filter(b => !b.bye && b.top && b.bot || (!b.bye && !b.done));
   const done = m.bouts.filter(b => b.done && !b.bye).length, total = m.bouts.filter(b => !b.bye).length;
   // the same test as the header and My Events (evState: the Mac's over, Flo's final, end + 3 h); CVYWA 2026-12-13 showed FINAL in the header
@@ -2153,10 +2158,10 @@ function lvBlock(id, m, b, r) {
   const ctlI = r.ctl === 'top' ? I.indexOf(0) : r.ctl === 'bottom' ? I.indexOf(1) : -1;
   const lose = b.done ? (b.top?.winner ? 1 : b.bot?.winner ? 0 : -1) : -1;
   const side = (s, i) => { const sc = r.s?.[I[i]] ?? 0, right = i === 1, dim = lose === i;
-    const n = `<div class="sbn">${s?.seed ? `<span class="sd">${E(s.seed)}</span>` : ''}<b>${s ? `<a href="#e/${id}/w/${encodeURIComponent(s.key)}">${E(last(s.name))}</a>` : 'TBD'}</b>${live && ctlI === i ? '<span class="ct">TOP</span>' : ''}</div>`;
+    const n = `<div class="sbn">${s?.seed ? `<span class="sd">${E(s.seed)}</span>` : ''}<b>${s ? `<a href="${s.href ? E(s.href) : `#e/${id}/w/${encodeURIComponent(s.key)}`}"${s.oc ? ` onclick="${E(s.oc)}"` : ''}>${E(last(s.name))}</a>` : 'TBD'}</b>${live && ctlI === i ? '<span class="ct">TOP</span>' : ''}</div>`;
     const sub = `<div class="sbs">${E(s ? s.name.split(' ')[0] : '')}${s?.code ? ' · ' + E(s.code) : ''}</div>`;
     const t = `<div class="sbt">${n}${sub}</div>`, x = `<div class="sbx" style="color:${col(i)}">${E(sc)}</div>`;
-    return `<div class="sbw ${right ? 'r' : 'l'}${dim ? ' dim' : ''}" style="--c:${col(i)}">${right ? x + t : t + x}</div>`; };
+    return `<div class="sbw ${right ? 'r' : 'l'}${dim ? ' dim' : ''}${s?.fit ? ' fit' : ''}" style="--c:${col(i)}${s?.fit ? `;--nw:${s.fit[0]};--sw:${s.fit[1]};--sdw:${s.fit[2]}px${s.fit[3] ? `;--nd:${s.fit[3]}px` : ''}` : ''}">${right ? x + t : t + x}</div>`; };
   const run = live && /^counting-(down|up)$/.test(r.cs || '');
   const pd = b.done ? E(r.per || 'Final') : live ? (run ? `<span class="rdot"></span>${E(r.per || '')}` : `P${E(r.pn || 1)} · STOPPED`) : E(r.per || '');
   let h = `<div class="sbar${live ? ' live' : ''}">${side(b.top, 0)}<div class="lmid"><div class="ck${run ? '' : ' stop'}"${live ? ` data-lck='${E(JSON.stringify({ ck: r.ck, cs: r.cs, at: r.at }))}'` : ''}>${E(live ? lvClock(r) : r.ck || '')}</div><div class="pd">${pd}</div></div>${side(b.bot, 1)}</div>`;
@@ -2165,7 +2170,7 @@ function lvBlock(id, m, b, r) {
   h = `<div class="lvtop">${h}</div>`; // score, clock and avatar stay put while the moves scroll under them (Neil, 2026-12-22)
   if (b.done) { const w = b.top?.winner ? b.top : b.bot?.winner ? b.bot : null; const HOW = { F: 'by fall', FALL: 'by fall', DEC: 'by decision', D: 'by decision', MD: 'by major decision', TF: 'by tech fall', SV: 'in sudden victory', TB: 'in tiebreaker', UTB: 'in tiebreaker', FOR: 'by forfeit', FF: 'by forfeit', 'M FOR': 'by medical forfeit', DQ: 'by disqualification', INJ: 'by injury default', DFF: 'by default', DEF: 'by default' };
     const wt = String(b.winType || '').toUpperCase().trim(), sc = (r.s || []).map(Number);
-    let rt = resultText(b).replace(/^(tech fall|major|dec|fall|sv|tb|utb|forfeit|default|dq)\s*/i, ''); // "Tech fall 2:22" read "by tech fall · fall 2:22" (CVYWA #1028, 2026-12-13)
+    let rt = resultText(b).replace(/^(tech fall|major|dec|fall|sv|tb|utb|med\. forfeit|forfeit|default|dq)\s*/i, ''); // "Tech fall 2:22" read "by tech fall · fall 2:22" (CVYWA #1028, 2026-12-13)
     if (wt === 'TF' && sc.length === 2 && sc.some(x => x > 0) && !/\d+-\d+/.test(rt)) rt = `${Math.max(...sc)}-${Math.min(...sc)}${rt ? ' · ' + rt : ''}`;
     h += `<div class="lvfin">${w ? `${E(last(w.name))} won${HOW[wt] ? ' ' + HOW[wt] : ''}${rt && HOW[wt] ? ' · ' + E(rt) : ''}` : E(resultText(b))}</div>`; }
   // moves by period, in Flo's order; a +1 paired with the other side's notice (Penalty) shows as one move
@@ -2222,7 +2227,14 @@ function lvAvatar(r, b, live, run, ctlI, lose, girl, cname, I) {
 setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-lck]').forEach(el => { try { el.textContent = lvClock(JSON.parse(el.dataset.lck)); } catch (e) {} }); }, 250);
 function boutPage(id, m, rest) {
   const b0 = m.byId[rest[0]]; if (!b0) return nowTab(id, m);
-  const pos = position(m)[b0.id], lv = lvNow(id, m, b0, pos), b = lvDone(m, b0, lv);
+  const pos = position(m)[b0.id]; let lv = lvNow(id, m, b0, pos);
+  // a finished bout the Mac kept no live record of: its moves from the Mac's own records when they are on file (one-app plan stage 2, the "v:" answer),
+  // asked once a visit and only after the live-record check came back empty; never while a bout is live or unfinished, never for a forfeit or a bye
+  if (!lv && b0.done && !b0.bye && b0.top && b0.bot && !REPLAY && !(typeof RPX !== 'undefined' && RPX.is(id)) && FLO.SRC === 'mac' && FLO.book && LVC[id + '|' + b0.id]?.j === 'null' && !/FOR|FF|BYE/.test(String(b0.winType || '').toUpperCase())) {
+    const v = FLO.book(id, b0.id, () => { if (route()[2] === 'bout') soft(); }).v;
+    if (v && v.mvs === 1 && (v.mv || []).length) lv = { n: v.n, s: v.s, mv: v.mv, pn: v.pn, c: v.c, st: 100 };
+  }
+  const b = lvDone(m, b0, lv);
   const side = s => { if (!s) return { h: '<div class="nm">TBD</div>', today: '' }; const r = record(m, s.key);
     const today = wrestlerBouts(m, s.key).filter(x => x.done && x.id !== b.id).map(x => { const me = x.top?.key === s.key ? x.top : x.bot, o = opp(x, s.key); return `<div class="hr" style="display:block"><b style="font-size:12.5px;color:${me.winner ? 'var(--hi)' : 'var(--dim)'}">${me.winner ? 'W' : 'L'} ${E(resultText(x))}</b><small style="display:block;color:var(--mut);font-size:11px">${E(o?.name || '')} (${E(o?.code || '')}) · ${E(x.round || '')}</small></div>`; }).join('') || '<div class="mut">No other bouts at this event</div>';
     return { r, today, s }; };

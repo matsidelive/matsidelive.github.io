@@ -448,7 +448,7 @@ const ACC = (() => {
     const tmOn = P.acc[rootOf(u)]?.tm === 'davie', tmB = a.s === 'approved' ? `<h3 style="text-transform:none">MatSideLIVE FOR THIS PERSON</h3><div class="nslk" style="margin-bottom:18px"><div class="nset"><div class="nit"><span class="nic"><img src="img/tm/dc.png" alt="" style="width:24px;height:24px;object-fit:contain"></span><div class="ntx"><b>DC Wrestling</b></div><button class="ntg${tmOn ? ' on' : ''}" data-acc="tm" data-u="${E(u)}" role="switch" aria-checked="${tmOn}" aria-label="DC Wrestling"><i></i></button></div></div></div>` : '';
     if (P.logFor !== u) { P.logFor = u; P.log = null; db('GET', `/log/${u}`, undefined, '&orderBy="$key"&limitToLast=40').then(d => { if (P.logFor === u) { P.log = d || {}; rerender(); } }).catch(() => { P.log = {}; }); }
     // each row names the screen it was on (Neil, 2026-12-15: "a lot of folks … just open the app and appear not to view any other pages"; the rows said only the event)
-    const SCN = { event: 'Event', auto: 'Event', bouts: 'Bouts', now: 'Mats', brackets: 'Brackets', scores: 'Scores', wt: 'Weight', bout: 'Matchup', w: 'Wrestler', t: 'Team', pf: 'Profile', cc: 'Control Center', lb: 'Live bout', dual: 'Dual', addw: 'Add a wrestler', home: 'My Events', add: 'Add an event', alerts: 'Alerts', notif: 'Alert settings', people: 'People', sent: 'Sent event', wl: 'Wrestler lookup' };
+    const SCN = { event: 'Event', auto: 'Event', bouts: 'Bouts', now: 'Mats', brackets: 'Brackets', scores: 'Scores', wt: 'Weight', bout: 'Matchup', w: 'Wrestler', t: 'Team', pf: 'Profile', cc: 'Control Center', lb: 'Live bout', dual: 'Dual', dm: 'Dual', dmw: 'Matchup', pm: 'Matchup', ta: 'Team', tb: 'Team', dn: 'Duals', dn1: 'Dual', dnt: 'Teams', dnt1: 'Team', db: 'Bout', addw: 'Add a wrestler', home: 'My Events', add: 'Add an event', alerts: 'Alerts', notif: 'Alert settings', people: 'People', sent: 'Sent event', wl: 'Wrestler lookup' };
     const scr = h => { const p = (h || 'home').split('/'); let d = ''; try { d = decodeURIComponent(p[p.length - 1] || '').split('|')[0]; } catch (e) {}
       if (p[0] === 'tm') { // DC Wrestling (team.js, teamx.js): named from the route alone
         const k = p[1] || '', dec = x => { try { return decodeURIComponent(x || ''); } catch (e) { return String(x || ''); } }, cap = x => dec(x).replace(/-+/g, ' ').trim().replace(/(^|\s)[a-z]/g, c => c.toUpperCase());
@@ -460,10 +460,11 @@ const ACC = (() => {
         if (k === 'o') return ('Team · Opponent ' + cap(dec(p[2]).split('--').pop())).trim();
         if (k === 'stats') return 'Team · Stats';
         if (k === 'mu') return !p[2] ? 'Team · Matchups' : p[4] ? 'Team · Matchup ' + dec(p[4]) : 'Team · Lineup ' + day(p[2]);
-        if (k === 'ev') return p[3] === 'd' ? 'Team · Dual' : p[3] === 'b' ? 'Team · Bout' : ('Team · Event ' + evn(p[2])).trim();
+        if (k === 'ev') return ('Team · Event ' + evn(p[2])).trim();
         if (k === 'about') return 'Team · About';
         return 'Team home'; }
-      if (p[0] === 'e') { const k = p[2] || 'event'; return (SCN[k] || k) + (['w', 't', 'pf'].includes(k) && d ? ' ' + d : ''); }
+      if (p[0] === 'wl' && p[1] === 'v') return 'Bout'; // a bout's own page (#wl/v/<event>~<bout>)
+      if (p[0] === 'e') { const k = (p[2] === 'dn' || p[2] === 'dnt') && p[3] ? p[2] + '1' : p[2] || 'event'; return (SCN[k] || k) + (['w', 't', 'pf'].includes(k) && d ? ' ' + d : ''); }
       return SCN[p[0]] || p[0]; };
     const actText = r => r.action === 'viewed' || r.action === 'opened app'
       ? [r.action === 'opened app' ? 'Opened · ' + scr(r.screen) : scr(r.screen), r.title].filter(Boolean).join(' · ')

@@ -104,9 +104,9 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { retry(); refresh(true); } });
   addEventListener('msl-online', () => { retry(); refresh(true); });
   const all = s => D[s]?._all;
-  // a section kept as one piece per item (events, tournaments): [[id, item or undefined], …] in the feed's order
+  // a section kept as one piece per item (tournaments): [[id, item or undefined], …] in the feed's order
   const items = s => { const a = all(s); if (Array.isArray(a)) return a.map(x => [x.id, x]); const o = D[s]?._order; return Array.isArray(o) ? o.filter(Array.isArray).map(([id, p]) => [id, D[s][p]]) : []; };
-  const SCH = () => (Array.isArray(all('schedule')) ? all('schedule') : []), EVS = () => items('events').map(x => x[1]).filter(Boolean), RK = () => all('rankings') || {};
+  const SCH = () => (Array.isArray(all('schedule')) ? all('schedule') : []), RK = () => all('rankings') || {};
   const EI = () => all('eventInfo') || {}, WR = () => (Array.isArray(all('wrestlers')) ? all('wrestlers') : []);
 
   // ---- small helpers (dates are the team's: Eastern)
@@ -172,23 +172,49 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const tneeds = ids => all('tournaments') !== undefined ? [] : ids.map(id => ['tournaments', tpiece(id)]);
   const tours = () => tord().map(x => x[1]).filter(Boolean);
   function liveT() { const t = todayET(); return tours().filter(x => x.status === 'live' && x.iso <= t).concat(liveD()).sort((a, b) => (a.gender === 'boys' ? 0 : 1) - (b.gender === 'boys' ? 0 : 1)); } // live tournaments, and duals under way ({ dual: true, … })
-  // Today's duals under way, told as teamx.js's dual pages tell it (dstate): today's date, no W or L yet, before the schedule row's "over" time, and started (the feed's own mark, or a bout in).
-  // Every team screen's status line asks, so on a day the schedule has an event this brings today's events pieces when the screen on show didn't ask for them.
+  // ---- the team's dual results: MatSideLIVE's own (stage 2 of ONE-APP-PLAN.md, 2026-12-29; Neil: "Two data sources need to become one"). The Mac writes them from
+  // the wrestler index and its own reads of FloWrestling, one piece per side: /tm/<team>/d/m_results/<b|g> = { w, l, ev: [{ d, ev, n, kind, nd, dn: [{ opp, us,
+  // them, wl, st, k, bw, f, n, rows }] }] }, newest first (ev: the Flo event; k: the dual's key in it; rows: the day's bouts, on an event day). The feed's `events`
+  // section is not read. A row's name, logo, venue and date label are still its schedule row's.
+  const gk = g => (g === 'girls' ? 'g' : 'b'), MRN = [['m_results', 'b'], ['m_results', 'g']];
+  const MRE = g => { const p = D.m_results && D.m_results[gk(g)]; return p && Array.isArray(p.ev) ? p.ev.filter(e => e && e.d && Array.isArray(e.dn) && e.dn.length) : []; };
+  const dfin = d => d.st !== 'live' && (d.wl === 'W' || d.wl === 'L' || d.wl === 'T'), dualsOf = e => e.dn.filter(dfin);
+  const drec = g => { let w = 0, l = 0; for (const e of MRE(g)) for (const d of dualsOf(e)) { w += d.wl === 'W'; l += d.wl === 'L'; } return [w, l]; };
+  const mrIn = g => !!(D.m_results && D.m_results[gk(g)]), dtx = (g, w, l) => (mrIn(g) ? w + '-' + l : '—'); // the side's dual results in hand? if not (a saved copy from before they were written, no signal) the dual record is a dash, never 0-0
+  const wlOf = d => [d.filter(x => x.wl === 'W').length, d.filter(x => x.wl === 'L').length];
+  const okey = n => nkey(oname(n));
+  function mrDual(date, g, n) { // the team's dual on a day against a school, however the schedule, a lineup or the roster's own rows spell it: [event, dual] or null
+    const ev = MRE(g).filter(e => e.d === date), k = okey(n); let hit = null;
+    for (const e of ev) for (const d of e.dn) if (!hit && okey(d.opp) === k) hit = [e, d];
+    if (!hit) for (const e of ev) for (const d of e.dn) { const a = ' ' + String(d.opp).toLowerCase(), b = ' ' + String(n).toLowerCase(); if (!hit && (a.slice(-b.length) === b || b.slice(-a.length) === a)) hit = [e, d]; }
+    return hit;
+  }
+  // where a result opens: the event's own pages (dmeet.js). A two-team dual: its Dual page. A night of several duals: the night; one dual of it: that dual.
+  const mrSub = (e, d) => { if (e.kind === 'dual') return 'dm'; const x = d || (e.dn.length === 1 ? e.dn[0] : null); return x && x.k ? 'dn/' + encodeURIComponent(x.k) : 'dn'; };
+  function mrA(e, d, g) { const s = srow(e.d, g); return e.ev ? evA(e.ev, s ? s.name : e.n, s ? skey(s) : '') + ` data-sub="${E(mrSub(e, d))}"` : s ? ` data-tm="rowgo" data-k="${E(skey(s))}"` : sideA('tm/sched/r', g); } // a result with no Flo event: its Schedule row
+  // a bout's page (#wl/v/…, the one bout page): a dual bout by its dual and weight, a tournament bout by FloWrestling's bout id (the feed's rows carry it)
+  const dbA = (e, d, wt) => (e.ev && d.k && wt != null && wt !== '' ? ` href="#wl/v/${E(e.ev)}~${E(encodeURIComponent(d.k))}~${E(encodeURIComponent(wt))}"` : '');
+  const tbH = (t, b) => { const i = b.fid || (String(b.url || '').match(/[?&]boutId=([A-Za-z0-9]+)/) || [])[1], ev = fid(b.url) || fid(t && t.flo); return i && ev ? `wl/v/${ev}~${i}` : ''; };
+  const tbA = (t, b) => { const h = tbH(t, b); return h ? ` href="#${E(h)}"` : ''; };
+  // FloWrestling's spelling of one of the team's own, shown as the roster has him when the roster is in hand ("daniel conenna", "Isaac O`Toole")
+  const fnm = n => { const x = WR().find(w => rkKey(w.name) === rkKey(n)); return x ? x.name : tcase(String(n || '').replace(/`/g, "'")); };
+  const rowsIn = d => (Array.isArray(d.rows) ? d.rows.filter(r => Array.isArray(r) && (r[3] === 'W' || r[3] === 'L')) : []); // an event day's bouts with a result
+  // Today's duals under way: a dual of today the Mac marks live, once a bout is in or the schedule row's start has passed, and before the row's "over" time.
+  // Every team screen's status line asks, so on a day the schedule has an event this brings the results pieces when the screen on show didn't ask for them.
   function liveD() {
     const t = todayET(), out = [];
-    if (VER && VER.events && SCH().some(s => s.team !== 'Team' && s.date <= t && t <= (s.endDate || s.date)))
-      for (const p of Object.keys(VER.events)) if ((p === '_order' || p === '_all' || p.startsWith(t) || !/^\d{4}-\d\d-\d\d/.test(p)) && !current('events', p) && !BUSY[kk('events', p)] && !(FAIL[kk('events', p)] && Date.now() - FAIL[kk('events', p)] < 15000)) piece('events', p).then(x => { if (x) redraw(); });
-    for (const e of EVS()) if (e.date === t) { const one = (e.duals || []).length === 1, s = srow(e.date, e.gender); if (s && s.over && Date.now() >= Date.parse(s.over)) continue;
-      (e.duals || []).forEach((d, i) => { if (d.wl === 'W' || d.wl === 'L') return; const n = (e.bouts || []).filter(b => (b.dual || (one ? d.opp : '')) === d.opp).length; if (d.started || n) out.push({ dual: true, e, d, i, n, gender: e.gender }); }); }
+    if (!SCH().some(s => s.team !== 'Team' && s.date <= t && t <= (s.endDate || s.date))) return out;
+    if (VER && VER.m_results) for (const [, p] of MRN) if (p in VER.m_results && !current('m_results', p) && !BUSY[kk('m_results', p)] && !(FAIL[kk('m_results', p)] && Date.now() - FAIL[kk('m_results', p)] < 15000)) piece('m_results', p).then(x => { if (x) redraw(); });
+    for (const g of ['boys', 'girls']) for (const e of MRE(g)) if (e.d === t) { const s = srow(e.d, g), tm = s && stime(s), ms = tm ? etMs(s.date, tm) : 0; if (s && s.over && Date.now() >= Date.parse(s.over)) continue;
+      for (const d of e.dn) if (d.st === 'live' && (rowsIn(d).length || (ms && Date.now() >= ms))) out.push({ dual: true, e, d, gender: g }); }
     return out;
   }
   const tb = (t, lv) => { let w = 0, l = 0; for (const d of t.davie || []) if (!lv || (d.level || 'V') === lv) for (const b of d.bouts || []) { w += b.wl === 'W'; l += b.wl === 'L'; } return [w, l]; };
   const tscore = t => { const [pl, pts] = String(t.davieScore || '').split(' · '); return [pl || '', pts || '']; };
-  const dualsOf = e => (e.duals || []).filter(d => d.wl === 'W' || d.wl === 'L');
   function lastEv(g) { // the side's most recent event with a result: a finished tournament or a dual night
     let best = null;
     for (const t of tours()) if (t.gender === g && t.status === 'final') { const end = t.isoEnd || t.iso; if (!best || end > best.end) best = { tour: t, date: t.iso, end }; }
-    for (const e of EVS()) if (e.gender === g && dualsOf(e).length && (!best || e.date > best.end)) best = { ev: e, date: e.date, end: e.date };
+    for (const e of MRE(g)) if (dualsOf(e).length && (!best || e.d > best.end)) best = { ev: e, date: e.d, end: e.d };
     return best;
   }
   const srow = (date, g) => SCH().find(s => s.date <= date && date <= (s.endDate || s.date) && s.team !== 'Team' && ((s.genders || []).includes(g) || (g === 'boys' && (s.genders || []).includes('jv'))));
@@ -223,7 +249,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   const homeBar = () => `<nav class="tabs hm2"><div><a class="tab home on" href="#home" aria-label="My Events"><i>${HOUSE}</i>My Events</a><a class="tab dcl" href="#tm" aria-label="${E(C.bar)}"><img class="dctab" src="${IMG}dc.png" alt=""><b class="dcn">${E(C.bar)}</b></a></div></nav>`;
   function status() { // UPCOMING · day, date · time, or LIVE: the same line on every team screen; it opens the event
     const lv = liveT();
-    if (lv.length) return `<a${lv[0].dual ? xA('ev', lv[0].e.id) || evA(fid(lv[0].e.flo), lv[0].e.name) : evA(fid(lv[0].flo), lv[0].name)}><b class="tks" style="color:var(--live,#facc15)!important"><span class="rdot"></span>LIVE</b></a>`; // a dual under way opens its own page
+    if (lv.length) return `<a${lv[0].dual ? mrA(lv[0].e, null, lv[0].gender) : evA(fid(lv[0].flo), lv[0].name)}><b class="tks" style="color:var(--live,#facc15)!important"><span class="rdot"></span>LIVE</b></a>`; // a dual under way opens its own page
     const n = upcoming().find(s => s.team !== 'Team'); if (!n) return '';
     // one day and its time; a later day of an event under way says that day. When the line is too long for the row it drops the weekday (after()).
     const t = todayET(), d = n.date < t ? t : n.date, tm = d === n.date ? stime(n) : '', end = tm ? ' · ' + E(tm) : '';
@@ -264,13 +290,12 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   }
   const sideA = (h, g) => ` href="#${h}" data-tm="side" data-g="${g}"`;
   function tiles(g) {
-    let w = 0, l = 0; for (const e of EVS()) if (e.gender === g) for (const d of dualsOf(e)) { w += d.wl === 'W'; l += d.wl === 'L'; }
-    const le = lastEv(g), rk = ((RK().wrestlers || {})[g] || []).filter(x => !x.gone && x.rank != null && x.rank <= 10).length;
+    const [w, l] = drec(g), le = lastEv(g), rk = ((RK().wrestlers || {})[g] || []).filter(x => !x.gone && x.rank != null && x.rank <= 10).length;
     let lt = '<a><small>LAST EVENT</small><b>–</b></a>';
     if (le && le.tour) { const [pl] = tscore(le.tour); lt = `<a${xA('tour', le.tour.id) || evA(fid(le.tour.flo), le.tour.name)}><small>LAST EVENT</small><b>${E(pl || '–')}</b>${le.tour.teamCount ? `<span>of ${E(le.tour.teamCount)}</span>` : ''}</a>`; } // TEAMX
-    else if (le) { const d = dualsOf(le.ev), s = srow(le.date, g), nm = s ? s.name : le.ev.name, one = d.length === 1 && !multi(nm), wn = d.filter(x => x.wl === 'W').length;
-      lt = `<a${xA('ev', le.ev.id) || (one ? evA(fid(le.ev.flo), nm) : sideA('tm/sched/r', g))}><small>LAST EVENT</small><b>${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn}`}</b><span>${d.length === 1 ? E(oname(d[0].opp)) : 'duals'}</span></a>`; } // TEAMX
-    return `<div class="slab">${g === 'boys' ? 'Boys' : 'Girls'}</div><div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${w}-${l}</b></a>${lt}<a${sideA('tm/roster/stats', g)}><small>RANKED</small><b>${rk}</b><span>top 10</span></a><a${sideA('tm/sched', g)}><small>LEFT</small><b>${mine(g).length}</b><span>events</span></a></div>`;
+    else if (le) { const d = dualsOf(le.ev), [wn, ln] = wlOf(d);
+      lt = `<a${mrA(le.ev, null, g)}><small>LAST EVENT</small><b>${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${ln}`}</b><span>${d.length === 1 ? E(oname(d[0].opp)) : 'duals'}</span></a>`; }
+    return `<div class="slab">${g === 'boys' ? 'Boys' : 'Girls'}</div><div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${dtx(g, w, l)}</b></a>${lt}<a${sideA('tm/roster/stats', g)}><small>RANKED</small><b>${rk}</b><span>top 10</span></a><a${sideA('tm/sched', g)}><small>LEFT</small><b>${mine(g).length}</b><span>events</span></a></div>`;
   }
   function lastRows() { // the last event: both rows when boys and girls wrestled on the same schedule row
     const L = ['boys', 'girls'].map(g => [g, lastEv(g)]).filter(x => x[1]); if (!L.length) return '';
@@ -280,34 +305,39 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const rows = show.map(([g, e]) => { const s = srow(e.date, g);
       if (e.tour) { const t = e.tour, [pl, pts] = tscore(t), [w, l] = tb(t), n = (t.davie || []).filter(d => d.place).length;
         return `<a class="srow"${xA('tour', t.id) || evA(fid(t.flo), t.name)}>${lg(t.logo)}<div class="tx"><b>${E(t.name + (same && g === 'girls' ? " Women's" : ''))}</b><span>${[pl && `${E(pl)}${t.teamCount ? ' of ' + E(t.teamCount) : ''}`, pts && E(pts), `bouts ${w}-${l}`, `${n} placed`].filter(Boolean).join(' · ')}</span></div><i class="chev">›</i></a>`; } // TEAMX
-      const d = dualsOf(e.ev), nm = s ? s.name : e.ev.name, one = d.length === 1 && !multi(nm), wn = d.filter(x => x.wl === 'W').length, id = one ? fid(e.ev.flo) : '';
-      return `<a class="srow"${xA('ev', e.ev.id) || (id ? evA(id, nm) : sideA('tm/sched/r', g))}>${lg(e.ev.logo, oname(d[0].opp))}<div class="tx"><b>${E(nm)}</b><span>${show.length > 1 ? (g === 'boys' ? 'Boys' : 'Girls') + ' · ' : ''}${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${d.length - wn} duals`}</span></div><i class="chev">›</i></a>`; }); // TEAMX
+      const d = dualsOf(e.ev), nm = s ? s.name : e.ev.n, [wn, ln] = wlOf(d);
+      return `<a class="srow"${mrA(e.ev, null, g)}>${lg(s && s.logo, oname(d[0].opp))}<div class="tx"><b>${E(nm)}</b><span>${show.length > 1 ? (g === 'boys' ? 'Boys' : 'Girls') + ' · ' : ''}${d.length === 1 ? `${d[0].wl} ${E(d[0].us)}-${E(d[0].them)}` : `${wn}-${ln} duals`}</span></div><i class="chev">›</i></a>`; });
     const e = top[1], lab = e.tour ? dlab(e.tour.iso, e.tour.isoEnd).replace(/^\w+, /, '') : md(e.date);
     return h2('Last event', `<span>${lab}</span>`) + `<div class="sl">${rows.join('')}</div>`;
   }
   const short = r => String(r || '').replace('Major decision', 'MD').replace('Decision', 'Dec').replace('Tech fall', 'TF').replace('Medical forfeit', 'Med. forfeit').replace('Fall · ', 'Fall ').replace(/ · /g, ' ');
-  function liveDual(x, res, today) { // the live card of a dual under way: the score so far and bouts done, counted as teamx.js's dual page counts them; its finished bouts join the day's results, the last wrestled first
-    const { e, d, i, n } = x, one = (e.duals || []).length === 1, B = (e.bouts || []).filter(b => (b.dual || (one ? d.opp : '')) === d.opp), s = srow(e.date, e.gender);
-    const sum = b => (Array.isArray(b.after) ? b.after[0] + b.after[1] : -1), fin = B.filter(b => b.wl === 'W' || b.wl === 'L').sort((a, b) => sum(b) - sum(a) || b.weight - a.weight);
-    const w = fin.filter(b => b.wl === 'W').length, tot = Math.max((d.lineup || []).filter(Array.isArray).length, n), sc = v => (typeof v === 'number' ? v : '–');
-    for (const b of fin) res.push([b.doneAt && dayET(b.doneAt) === today ? Date.parse(b.doneAt) : 0, { weight: b.weight, name: b.name }, b, e.gender === 'girls' ? 'G' : 'B', {}, null, hasX() ? ` href="#tm/ev/${E(e.id)}/b/${(e.bouts || []).indexOf(b)}"` : '']);
-    return `<div class="slab">${e.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(s ? s.name : e.name)}</div><a class="card evf evd tcd livec"${xA('dual', e.id, i) || evA(fid(e.flo), e.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i><b class="big">${sc(d.us)}-${sc(d.them)}</b><span>${E(C.team)} · ${E(oname(d.opp))} ›</span></div><div class="evdr"><span>Bouts</span><b>${fin.length}${tot > fin.length ? ' of ' + tot : ''}</b><span>Won</span><b>${w}</b><span>Lost</span><b>${fin.length - w}</b></div></a>`;
+  // an event day's row as a result: "Fall 1:58", "TF 15-0 3:32", "MD 12-2", "Dec 6-4", "Forfeit" (the team's score first)
+  const RTY = { F: 'Fall', TF: 'TF', MD: 'MD', DEC: 'Dec', FOR: 'Forfeit', FF: 'Forfeit', 'M FOR': 'Med. forfeit', MFF: 'Med. forfeit', DEF: 'Default', INJ: 'Injury default', DQ: 'DQ', NC: 'NC' };
+  const rres = r => { const t = String(r[4] || '').toUpperCase(), num = typeof r[6] === 'number' && typeof r[7] === 'number'; return [RTY[t] || t, num && !/^(F|FOR|FF|M FOR|MFF|DEF|INJ|DQ|NC)$/.test(t) ? `${r[6]}-${r[7]}` : '', /^(FOR|FF)$/.test(t) ? '' : r[5]].filter(Boolean).join(' '); };
+  function liveDual(x) { // the live card of a dual under way: the Mac's score so far and the bouts in
+    const { e, d, gender: g } = x, s = srow(e.d, g), fin = rowsIn(d), bw = Array.isArray(d.bw) ? d.bw : [0, 0], n = fin.length || bw[0] + bw[1], w = fin.length ? fin.filter(r => r[3] === 'W').length : bw[0], tot = Math.max(+d.n || 0, n), sc = v => (typeof v === 'number' ? v : '–');
+    return `<div class="slab">${g === 'girls' ? 'Girls' : 'Boys'} · ${E(s ? s.name : e.n)}</div><a class="card evf evd tcd livec"${mrA(e, d, g)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i><b class="big">${sc(d.us)}-${sc(d.them)}</b><span>${E(C.team)} · ${E(oname(d.opp))} ›</span></div><div class="evdr"><span>Bouts</span><b>${n}${tot > n ? ' of ' + tot : ''}</b><span>Won</span><b>${w}</b><span>Lost</span><b>${n - w}</b></div></a>`;
+  }
+  function dayRows(res, today) { // the day's dual bouts with a result, from every dual of today (under way first, then the finished ones), each dual's last bout in first
+    const sum = r => (Array.isArray(r[10]) ? r[10][0] + r[10][1] : -1), at = r => (typeof r[13] === 'number' ? r[13] : 0);
+    for (const g of ['boys', 'girls']) for (const e of MRE(g)) if (e.d === today) for (const d of e.dn.slice().sort((a, b) => (a.st === 'live' ? 0 : 1) - (b.st === 'live' ? 0 : 1)))
+      for (const r of rowsIn(d).sort((a, b) => at(b) - at(a) || sum(b) - sum(a) || b[0] - a[0])) res.push([at(r) && dayET(at(r)) === today ? at(r) : 0, { weight: r[0], name: fnm(r[1]) }, { wl: r[3], result: rres(r), opp: tcase(String(r[2] || '').replace(/`/g, "'")) }, g === 'girls' ? 'G' : 'B', {}, null, dbA(e, d, r[0])]);
   }
   function liveBlock(lv) { // an event day: one live card per event, then who you follow, then the day's results from every live event, newest first
     const today = todayET(), res = [];
-    const cards = lv.map(t => { if (t.dual) return liveDual(t, res, today); const [pl, pts] = tscore(t), [w, l] = tb(t), day = t.isoEnd && t.isoEnd !== t.iso ? Math.round((dt(today) - dt(t.iso)) / 864e5) + 1 : 0, code = {}; for (const x of t.teams || []) code[x[1]] = x[0];
+    const cards = lv.map(t => { if (t.dual) return liveDual(t); const [pl, pts] = tscore(t), [w, l] = tb(t), day = t.isoEnd && t.isoEnd !== t.iso ? Math.round((dt(today) - dt(t.iso)) / 864e5) + 1 : 0, code = {}; for (const x of t.teams || []) code[x[1]] = x[0];
       // the feed stamps a bout when its reader first sees the result. One stamp on four or more bouts of an event is a catch-up read, not when they ended:
       // those rows carry no time and list after the timed ones (Tiger Holiday Classic Women's, Dec 22: all 23 bouts stamped 9:32:02 PM)
       const cnt = {}; for (const d of t.davie || []) for (const b of d.bouts || []) if (b.doneAt) cnt[b.doneAt] = (cnt[b.doneAt] || 0) + 1;
       for (const d of t.davie || []) for (const b of d.bouts || []) if ((b.wl === 'W' || b.wl === 'L') && b.doneAt && dayET(b.doneAt) === today) res.push([cnt[b.doneAt] < 4 ? Date.parse(b.doneAt) : 0, d, b, t.gender === 'girls' ? 'G' : 'B', code, t]); // TEAMX (t: the row opens its bout)
       return `<div class="slab">${t.gender === 'girls' ? 'Girls' : 'Boys'} · ${E(t.name)}${day > 1 ? ' · day ' + day : ''}</div><a class="card evf evd tcd livec"${xA('tour', t.id) || evA(fid(t.flo), t.name)}><div class="evdl"><i class="lv"><span class="rdot"></span>LIVE</i>${pl ? `<b class="big">${E(pl)}${pts ? ' · ' + E(pts.replace(/ pts$/, '')) : ''}</b>` : ''}<span>${t.teamCount ? `of ${E(t.teamCount)} teams ` : ''}›</span></div><div class="evdr"><span>Bouts</span><b>${w}-${l}</b><span>Placed</span><b>${(t.davie || []).filter(d => d.place).length}</b><span>Wrestlers</span><b>${(t.davie || []).length}</b></div></a>`; }).join(''); // TEAMX
-    res.sort((a, b) => b[0] - a[0]);
+    dayRows(res, today); res.sort((a, b) => b[0] - a[0]);
     const rows = res.slice(0, 12).map(([ms, d, b, g, code, t, hr]) => { const f = folFw().find(x => sameName(x.name, d.name)), col = f && f.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(c => c[1] === f.color) ? f.color : ''; // TEAMX (t)
-      return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${hr != null ? hr : xA('tb', t.id, (t.davie || []).indexOf(d), (d.bouts || []).indexOf(b))}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))}${b.opp ? ` · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}` : ''}</span></div><i></i></a>`; }).join(''); // TEAMX
+      return `<a class="ltr${b.wl === 'W' ? '' : ' lo'}"${hr != null ? hr : tbA(t, b)}><span class="w">${E(d.weight)}<small>${g}</small></span><div class="ltwt"><b>${f ? `<em${col ? ` style="color:${E(col)}"` : ''}>★</em>` : ''}${E(dname(d.name))}</b>${ms ? `<u>${clock(ms)}</u>` : ''}<span>${b.wl === 'W' ? 'Won' : 'Lost'} · ${E(short(b.result))}${b.opp ? ` · ${E(dname(b.opp))} ${E(String(code[b.oppTeam] || '').toUpperCase())}` : ''}</span></div><i></i></a>`; }).join(''); // TEAMX
     return h2('Live now', `<span>${dlab(today)}</span>`) + cards + following() + (res.length ? h2('Latest results', `<span>${res.length} today</span>`) + `<div class="sl">${rows}</div>` : '');
   }
   function homeBody(mid, bare) {
-    const n = [['season'], ['schedule'], ['events', '*'], ['rankings'], ['tournaments', '_order']]; let ok = want(n);
+    const n = [['season'], ['schedule'], ...MRN, ['rankings'], ['tournaments', '_order']]; let ok = want(n);
     if (ok) { const n2 = n.concat(tneeds(newestT())); ok = want(n2); if (ok && folMaybe()) ok = want(n2.concat([['wrestlers']])); }
     if (!ok) return null;
     const rk = RK(), fl = folTeam(), today = todayET(), up = upcoming().filter(s => s.team !== 'Team'), lv = liveT();
@@ -325,12 +355,8 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   // the column's own width; the black, orange and white only where the person's theme is black), so there is no second file to fall out of step.
   // On an iPad, Mac or PC nothing is cut: where a phone fades a line that is too long, a pane or the team column gives it a second line.
   const noCut = p => `
-${p} .srow .tx b,${p} .srow .tx span,${p} .snrv .tx b,${p} .snrv .tx span,${p} .ltr b,${p} .ltr span,${p} .l5 .o b,${p} .l5 .o span,${p} .c4b .o,${p} .str b,${p} .dmx .flc b,${p} .dmx .flc span,${p} .dmx .flx .n,${p} .dmx .flx .k,${p} .dmx .rco b,${p} .dmx .rco span,${p} .dmx .flfx span,${p} .dmx .cpr>span,${p} .dmx .dmh .s b,${p} .dmx .hh span,${p} .jr .jnm b,${p} .trn b,${p} .stf span,${p} .plr span,${p} .wevh b,${p} .wevh span,${p} .et b,${p} .snrd span.so,${p} .tid b,${p} .tid span,${p} .xid .tx b,${p} .xid .tx span,${p} a.xctx,${p} .stt.xt a span,${p} .xlsr .t,${p} .xdqf span.ow,${p} .xwr .tx span,${p} .xbr span,${p} .xlvh,${p} .xbar .sd .sd1,${p} .xbar .sd .sd2,${p} .xmv .a,${p} .xmv .b{white-space:normal;overflow-wrap:break-word;-webkit-mask-image:none;mask-image:none}
-${p} .str b{line-height:16px}
-${p} .xlsr{height:auto;min-height:19px}
-${p} .xlsr.h{min-height:16px}
-${p} .xdqf{height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;white-space:normal}
-${p} .xdqf span.ow{line-height:1.2}`;
+${p} .srow .tx b,${p} .srow .tx span,${p} .snrv .tx b,${p} .snrv .tx span,${p} .ltr b,${p} .ltr span,${p} .l5 .o b,${p} .l5 .o span,${p} .c4b .o,${p} .str b,${p} .dmx .flc b,${p} .dmx .flc span,${p} .dmx .flx .n,${p} .dmx .flx .k,${p} .dmx .rco b,${p} .dmx .rco span,${p} .dmx .flfx span,${p} .dmx .cpr>span,${p} .dmx .dmh .s b,${p} .dmx .hh span,${p} .jr .jnm b,${p} .trn b,${p} .stf span,${p} .plr span,${p} .wevh b,${p} .wevh span,${p} .et b,${p} .snrd span.so,${p} .tid b,${p} .tid span,${p} .xid .tx b,${p} .xid .tx span,${p} .stt.xt a span,${p} .xwr .tx span,${p} .xbr span{white-space:normal;overflow-wrap:break-word;-webkit-mask-image:none;mask-image:none}
+${p} .str b{line-height:16px}`;
   const COLP = 'html.wide .whtm', COLX = `
 html.wide .whtm>.tid{margin-top:0}
 html.wide .whtm .tnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 0}
@@ -420,25 +446,25 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     const id = multi(s.name) ? '' : listing(s, SIDE) || listing(s, SIDE === 'boys' ? 'girls' : 'boys');
     return `<div class="dfold in">${out}${id ? `<a class="opn"${evA(id, s.name, k)}>Open the event ›</a>` : ''}</div>`;
   }
-  // every event with a result, newest first: dual nights from the events section, finished tournaments from their own pieces
+  // every event with a result, newest first: dual nights from MatSideLIVE's own results (m_results), finished tournaments from their own pieces
   function results(g) {
     const out = [];
-    for (const e of EVS()) { if (e.gender !== g) continue; const d = dualsOf(e); if (!d.length) continue; const s = SCH().find(x => x.date === e.date && (x.genders || []).includes(g)), nm = s ? s.name : e.name;
-      out.push({ date: e.date, name: nm, sub: `${s ? s.label : dlab(e.date)} · ${venue(s || e)}`, logo: lg(e.logo, oname(d[0].opp)), duals: d, id: d.length === 1 && !multi(nm) ? fid(e.flo) : '', ev: e }); } // TEAMX (ev)
+    for (const e of MRE(g)) { const d = dualsOf(e); if (!d.length) continue; const s = SCH().find(x => x.date === e.d && (x.genders || []).includes(g));
+      out.push({ date: e.d, name: s ? s.name : e.n, sub: (s ? s.label : dlab(e.d)) + (s ? ' · ' + venue(s) : ''), logo: lg(s && s.logo, oname(d[0].opp)), duals: d, mr: e, g }); }
     for (const t of tours()) { if (t.gender !== g || t.status !== 'final') continue; const [pl, pts] = tscore(t), v = tb(t, 'V'), j = tb(t, 'JV');
       out.push({ date: t.iso, tour: t, name: t.name, logo: lg(t.logo), place: pl, pts, v, j, id: fid(t.flo) }); }
     return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }
-  const sc = d => `<b${d.wl === 'W' ? '' : ' class="snlo"'}>${d.wl} ${E(d.us)}-${E(d.them)}</b>`;
+  const sc = d => `<b${d.wl === 'L' ? ' class="snlo"' : ''}>${d.wl} ${E(d.us)}-${E(d.them)}</b>`;
   const months = (rows, date, draw) => { let m = '', out = ''; for (const r of rows) { const x = MONF[dt(date(r)).getUTCMonth()]; if (x !== m) { out += `<div class="rdate">${x}</div>`; m = x; } out += draw(r); } return out; };
   function rgroup(r) {
     let rs, sub = '';
     if (r.tour) rs = `<b>${E(r.place || '–')}</b><small>${[r.tour.teamCount && `of ${E(r.tour.teamCount)}`, r.pts && E(r.pts)].filter(Boolean).join(' · ')}</small>`;
-    else if (r.duals.length === 1) rs = sc(r.duals[0]);
-    else { const w = r.duals.filter(d => d.wl === 'W').length; rs = `<b>${w}-${r.duals.length - w}</b><small>duals</small>`;
-      sub = r.duals.map(d => { const xa = xA('dual', r.ev && r.ev.id, r.ev ? r.ev.duals.indexOf(d) : -1), tg = xa ? 'a' : 'div'; return `<${tg} class="snrd"${xa}><i></i>${lg((EI().logos || {})[oname(d.opp)], oname(d.opp))}<span class="so">${E(oname(d.opp))}</span>${sc(d)}</${tg}>`; }).join(''); } // TEAMX
+    else if (r.duals.length === 1 && r.mr.dn.length === 1) rs = sc(r.duals[0]);
+    else { const [w, l] = wlOf(r.duals); rs = `<b>${w}-${l}</b><small>duals</small>`;
+      sub = r.duals.map(d => `<a class="snrd"${mrA(r.mr, d, r.g)}><i></i>${lg((EI().logos || {})[oname(d.opp)], oname(d.opp))}<span class="so">${E(oname(d.opp))}</span>${sc(d)}</a>`).join(''); }
     const line = r.tour ? dlab(r.tour.iso, r.tour.isoEnd) + (LEV === 'all' && r.j[0] + r.j[1] ? ` · V ${r.v[0]}-${r.v[1]} · JV ${r.j[0]}-${r.j[1]}` : ` · bouts ${r.v[0]}-${r.v[1]}`) : r.sub;
-    return `<div class="snrg"><a class="snrv"${xA(r.tour ? 'tour' : 'ev', r.tour ? r.tour.id : r.ev && r.ev.id) || evA(r.id, r.name)}>${r.logo}<div class="tx"><b>${E(r.name)}</b><span>${E(line)}</span></div><div class="snrs">${rs}</div></a>${sub}</div>`; // TEAMX
+    return `<div class="snrg"><a class="snrv"${r.tour ? xA('tour', r.tour.id) || evA(r.id, r.name) : mrA(r.mr, null, r.g)}>${r.logo}<div class="tx"><b>${E(r.name)}</b><span>${E(line)}</span></div><div class="snrs">${rs}</div></a>${sub}</div>`; // TEAMX
   }
   const shortJ = r => String(r || '').replace('Major decision', 'MD').replace('Decision', 'Dec').replace('Tech fall', 'TF').replace('Medical forfeit', 'Med FF').replace('Fall · ', 'Fall ').split(' · ')[0];
   function jvGroup(r) { // JV: each JV wrestler at the event with his bouts
@@ -455,15 +481,15 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     const up = mine(SIDE, LEV), past = SCH().filter(s => (s.endDate || s.date) < today && s.team !== 'Team' && (LEV === 'v' || LEV === 'all') && (s.genders || []).includes(SIDE)).length;
     if (!res) {
       const n = base.concat(day ? tneeds(newestT()) : [], OPEN ? [['eventInfo'], ['guides'], ['lastYear'], ['returning'], ['rankings']] : []); ok = want(n);
-      const full = ready(base.concat([['events', '*']], tneeds(tord().map(x => x[0])))), nr = full ? (LEV === 'jv' ? results(SIDE).filter(r => r.tour && r.j[0] + r.j[1]).length : results(SIDE).length) : LEV === 'jv' ? null : past;
+      const full = ready(base.concat(MRN, tneeds(tord().map(x => x[0])))), nr = full ? (LEV === 'jv' ? results(SIDE).filter(r => r.tour && r.j[0] + r.j[1]).length : results(SIDE).length) : LEV === 'jv' ? null : past;
       const list = up.length ? '<div class="sl sea">' + months(up, s => s.date, s => { const o = OPEN === skey(s); return crow(s, today, up[0], { open: o, chev: true, attr: ` data-tm="row" data-k="${E(skey(s))}"` }) + (o ? (ok ? fold(s) : '<div class="dfold in"><div class="tml" style="padding:10px 12px 0"><i></i></div></div>') : ''); }) + '</div>' : '';
       return shellT('Schedule', 'sched', sw('c', up.length, nr) + list, strip());
     }
-    const n = base.concat([['events', '*'], ['eventInfo']], tneeds(tord().map(x => x[0]))); ok = want(n);
-    if (!ready(base.concat([['events', '*']]))) return shellT('Schedule', 'sched', sw('r', up.length, LEV === 'jv' ? null : past) + waitB(), strip());
+    const n = base.concat(MRN, [['eventInfo']], tneeds(tord().map(x => x[0]))); ok = want(n);
+    if (!ready(base.concat(MRN))) return shellT('Schedule', 'sched', sw('r', up.length, LEV === 'jv' ? null : past) + waitB(), strip());
     const all_ = results(SIDE), rows = LEV === 'jv' ? all_.filter(r => r.tour && r.j[0] + r.j[1]) : all_;
     let w = 0, l = 0; for (const r of all_) for (const d of r.duals || []) { w += d.wl === 'W'; l += d.wl === 'L'; }
-    const meta = LEV === 'jv' ? '' : `<div class="smeta">Duals <b>${w}-${l}</b> · Tournaments <b>${all_.filter(r => r.tour).length}</b></div>`;
+    const meta = LEV === 'jv' ? '' : `<div class="smeta">Duals <b>${dtx(SIDE, w, l)}</b> · Tournaments <b>${all_.filter(r => r.tour).length}</b></div>`;
     return shellT('Schedule', 'sched', sw('r', up.length, ok ? rows.length : LEV === 'jv' ? null : past) + meta + (rows.length ? `<div class="rsl">${months(rows, r => r.date, LEV === 'jv' ? jvGroup : rgroup)}</div>` : '') + (ok ? '' : '<div class="tml" style="margin-top:10px"><i></i></div>'), strip());
   }
 
@@ -574,20 +600,14 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
 
   // ---- a Davie wrestler's season (#tm/w/<slug>)
   const EVO = {};
-  // Davie's page at an event (teamx.js, when it is there): the event, and a bout by its place in the feed's event or tournament piece; '' until that piece is in hand
-  const hasX = () => typeof TEAMX !== 'undefined' && !!TEAMX.link;
-  const evPc = id => { const o = D.events?._order, r = Array.isArray(o) ? o.find(q => q[0] === id) : null; return r ? r[1] : id; };
-  const evNeed = (id, kind) => (!hasX() ? [] : kind === 'duals' ? (all('events') !== undefined ? [] : [['events', evPc(id)]]) : tneeds([id]));
+  // a bout's own page: a dual bout by the day's dual against that school and its weight (m_results), a tournament bout by FloWrestling's bout id (the row's own link)
   function boutA(x, m) {
-    if (!hasX()) return '';
-    if (m.kind === 'duals') { const e = EVS().find(q => q.id === m.ev); if (!e) return ''; const i = (e.bouts || []).findIndex(b => b.name === x.name && b.opp === m.opp && String(b.weight) === String(m.weight) && (b.round || '') === (m.round || '')); return i < 0 ? xA('ev', e.id) : ` href="#tm/ev/${E(e.id)}/b/${i}"`; }
-    const t = tours().find(q => q.id === m.ev); if (!t) return '';
-    for (let wi = 0; wi < (t.davie || []).length; wi++) { const d = t.davie[wi]; if (d.name !== x.name) continue; const j = (d.bouts || []).findIndex(b => b.opp === m.opp && (b.round || '') === (m.round || '') && b.wl === m.wl); if (j >= 0) return xA('tb', t.id, wi, j); }
-    return xA('tour', t.id);
+    if (m.kind === 'duals') { const h = mrDual(m.date, x.gender, m.oppTeam) || (q => (q.length === 1 && q[0].dn.length === 1 ? [q[0], q[0].dn[0]] : null))(MRE(x.gender).filter(e => e.d === m.date)); return h ? dbA(h[0], h[1], m.weight) : ''; }
+    return tbA(null, m) || xA('tour', m.ev);
   }
   const oppA = (name, team) => (name && team ? ` href="#tm/o/${E(slugOf(team))}--${E(slugOf(name))}"` : '');
   function wrestlerPage(slug) {
-    const wb = [['wrestlers'], ['rankings'], ['gradYears'], ['events', '_order']]; if (!needs(wb)) return shellT('Wrestler', 'ros', waitB(), '', true);
+    const wb = [['wrestlers'], ['rankings'], ['gradYears'], ...MRN]; if (!needs(wb)) return shellT('Wrestler', 'ros', waitB(), '', true);
     const x = WR().find(w => w.slug === slug); if (!x) return shellT('Wrestler', 'ros', '<div class="tmno">Not on the roster</div>', '', true);
     const am = lvm(x), s = mst(am), r = rkLive(x), rr = rkOf(x), cls = CLS(), wts = [...new Set(am.map(m => m.weight))].sort((a, b) => a - b).join('/') || x.latest;
     const sub = [C.team, grOf(x), wts, r ? `#${r.rank} ${cls}` : ''].filter(Boolean).map(E).join(' · ');
@@ -599,10 +619,9 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     const evd = {}, evs = {}; for (const m of am) { evd[m.ev] = m.date; (evs[m.ev] = evs[m.ev] || []).push(m); }
     const PL = {}; for (const p of x.places || []) if (p.place) PL[p.ev] = p;
     const plc = Object.values(PL).filter(p => evd[p.ev]).sort((a, b) => (evd[a.ev] < evd[b.ev] ? 1 : -1)).map(p => { const xa = xA('tour', p.ev), tg = xa ? 'a' : 'div'; return `<${tg} class="plr"${xa}><b>${E(p.place)}</b><span>${E(p.evName)}</span><i>${md(evd[p.ev])}</i></${tg}>`; }).join('');
-    const more = [], evh = Object.entries(evs).sort((a, b) => (a[1][0].date < b[1][0].date ? 1 : a[1][0].date > b[1][0].date ? -1 : 0)).map(([k, ms], i) => { const c = mst(ms), ok = slug + '|' + k, open = ok in EVO ? EVO[ok] : i === 0, xe = open ? xA(ms[0].kind === 'duals' ? 'ev' : 'tour', k) : ''; if (open) more.push(...evNeed(k, ms[0].kind));
+    const evh = Object.entries(evs).sort((a, b) => (a[1][0].date < b[1][0].date ? 1 : a[1][0].date > b[1][0].date ? -1 : 0)).map(([k, ms], i) => { const c = mst(ms), ok = slug + '|' + k, open = ok in EVO ? EVO[ok] : i === 0, me = open && ms[0].kind === 'duals' ? MRE(x.gender).find(q => q.d === ms[0].date) : null, xe = !open ? '' : ms[0].kind === 'duals' ? (me ? mrA(me, null, x.gender) : '') : xA('tour', k);
       return `<div class="wev${open ? ' open' : ''}"><a class="wevh" data-tm="evo" data-k="${E(ok)}" data-o="${open ? 1 : 0}"><i></i><b>${E(ms[0].evName)}</b><span>${md(ms[0].date)} · ${c.w}-${c.l}${PL[k] ? ' · ' + E(PL[k].place) : ''}</span></a>`
         + (open ? ms.map(m => `<div class="c4b${m.wl === 'L' ? ' lo' : ''}"><span class="wl">${m.wl}</span><a class="o"${oppA(m.opp, m.oppTeam)}><b>${E(dname(tcase(m.opp)) || 'Forfeit')}</b>${m.oppTeam ? ' · ' + E(m.oppTeam) : ''}</a><a class="rs"${boutA(x, m)}>${E(shortR(m))}</a><em class="tg">${E(lvOf(m))}</em></div>`).join('') + (xe ? `<a class="c4x src slk"${xe}>Event ›</a>` : '') : '') + '</div>'; }).join('');
-    if (more.length) needs(wb.concat(more)); // the opened events' own pieces, for the links to each bout
     const body = `<div class="tid"><img src="${IMG}dc.png" alt=""><div class="tx"><b>${E(dname(x.name))}</b><span>${sub}</span></div>${star(x, 'tfs')}</div>${links ? `<div class="chips">${links}</div>` : ''}`
       + h2(E(all('season') || 'Season'), `<span>${am.length} matches</span>`) + `<div class="stt seven">${tl}</div><div class="dsp2"><div><small>DUALS</small><b>${d.w}-${d.l}</b></div><div><small>TOURNAMENTS</small><b>${t.w}-${t.l}</b></div></div>`
       + (byw ? h2('By weight and level') + '<div class="wlh"><span>WT</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span><span>FOR</span></div>' + `<div class="stl">${byw}</div>` : '')
@@ -679,12 +698,12 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
   const lineupsOf = s => (((EI().events || {})[skey(s)] || {}).lineups || []);
   function statsPage() {
     const g = SIDE, gl = g === 'girls';
-    if (!needs([['events', '*'], ['rankings'], ['wrestlers'], ['eventInfo'], ['m_lineups', '_order']])) return shellT('Stats', 'stats', waitB(), stripG());
+    if (!needs([...MRN, ['rankings'], ['wrestlers'], ['eventInfo'], ['m_lineups', '_order']])) return shellT('Stats', 'stats', waitB(), stripG());
     const T = RK().team || {}, LS = T.lastSeason, LY = T.lastYr || {}, CF = RK().conference, CH = T.duals2026 || {}, today = todayET();
     let dw = 0, dl = 0, cw = 0, cl = 0; const conf = CF ? CF.teams.map(t => t[0]) : [];
-    for (const e of EVS()) if (e.gender === g) for (const d of dualsOf(e)) { dw += d.wl === 'W'; dl += d.wl === 'L'; if (conf.includes(canon(d.opp))) { cw += d.wl === 'W'; cl += d.wl === 'L'; } }
+    for (const e of MRE(g)) for (const d of dualsOf(e)) { dw += d.wl === 'W'; dl += d.wl === 'L'; if (conf.includes(canon(d.opp))) { cw += d.wl === 'W'; cl += d.wl === 'L'; } }
     const s = mst(WR().filter(x => x.gender === g).flatMap(x => lvm(x))), bn = s.F + s.TF + s.MD;
-    const t1 = `<div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${dw}-${dl}</b></a><a href="#tm/roster/stats"><small>MATCHES</small><b>${s.w}-${s.l}</b>${s.w + s.l ? `<span>${(100 * s.w / (s.w + s.l)).toFixed(1)}% wins</span>` : ''}</a><a href="#tm/roster/stats"><small>FALLS</small><b>${s.F}</b></a><a href="#tm/roster/stats"><small>BONUS</small><b>${bn}</b><span>of ${s.w} wins</span></a></div>`;
+    const t1 = `<div class="stt four"><a${sideA('tm/sched/r', g)}><small>DUALS</small><b>${dtx(g, dw, dl)}</b></a><a href="#tm/roster/stats"><small>MATCHES</small><b>${s.w}-${s.l}</b>${s.w + s.l ? `<span>${(100 * s.w / (s.w + s.l)).toFixed(1)}% wins</span>` : ''}</a><a href="#tm/roster/stats"><small>FALLS</small><b>${s.F}</b></a><a href="#tm/roster/stats"><small>BONUS</small><b>${bn}</b><span>of ${s.w} wins</span></a></div>`;
     const dly = String(LY[C.team] || '').split(' '), rk10 = rkRows(g).filter(r => r.rank != null && r.rank <= 10).length;
     const t2 = [`<a><small>CLASS</small><b>${E(T.class || '–')}</b></a>`, `<a href="#tm/roster/stats"><small>RANKED</small><b>${rk10}</b><span>top 10</span></a>`, !gl && dly[0] ? `<a><small>LAST YEAR</small><b>${E(dly[0])}</b><span>${E(dly[1] || '')}${CH.champions && CH.champions[C.team] ? ' · champs' : ''}</span></a>` : ''].filter(Boolean);
     const left = {}; for (const x of upcoming()) if ((x.genders || []).includes(g)) for (const n of lineupsOf(x)) { const c = canon(n); if (!(c in left)) left[c] = [x, lineupsOf(x).indexOf(n)]; }
@@ -702,17 +721,16 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
   }
 
   // ---- Matchups (#tm/mu): what is coming and what each row opens, then the duals wrestled
-  const dualA = (e, d, g) => { const id = dualsOf(e).length === 1 && !multi(e.name) ? fid(e.flo) : ''; return id ? evA(id, e.name) : sideA('tm/sched/r', g); }; // a finished dual: the event when it is the night's only dual, else Schedule › Results
   function muPage() {
-    const g = SIDE; if (!needs([['events', '*'], ['eventInfo'], ['m_lineups', '_order']])) return shellT('Matchups', 'mu', waitB(), stripG());
+    const g = SIDE; if (!needs([...MRN, ['eventInfo'], ['m_lineups', '_order']])) return shellT('Matchups', 'mu', waitB(), stripG());
     const today = todayET(), up = upcoming().filter(s => s.team !== 'Team' && (s.genders || []).includes(g)), nx = up.slice(0, 6);
     const nrow = s => { const lu = mlRow(s, g), own = dualEv(s, g), id = own || listing(s, g) || listing(s, g === 'boys' ? 'girls' : 'boys'), ev = id && !multi(s.name), tm = stime(s), dual = /^Dual\b/i.test(s.name);
       const what = !own && lu.length ? (lu.length === 1 ? 'Lineup' : `${lu.length} lineups`) : ev ? (dual ? 'Lineup' : 'Potential matchups') : 'Details', flag = s.date <= today && today <= (s.endDate || s.date) ? 'Today' : s === up[0] ? 'Up next' : '';
       return `<a class="srow"${own ? evA(own, s.name, skey(s)) : lu.length ? ` href="#tm/mu/${E(s.date)}${lu[0][1] ? '/' + lu[0][1] : ''}"` : ev ? evA(id, s.name, skey(s)) : ` data-tm="rowgo" data-k="${E(skey(s))}"`}>${slogo(s)}<div class="tx"><div class="sl1"><b>${E(s.name)}</b><u class="sdt${flag ? ' fl' : ''}">${flag ? `<i>${flag}</i>` : ''}${E(s.label)}</u></div><div class="sl2"><span class="sc2">${what} ›</span>${tm ? `<u class="stm">${E(tm)}</u>` : ''}</div></div></a>`; };
     let pw = 0, pl = 0, past = '';
-    for (const e of EVS().filter(e => e.gender === g).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))) { const dd = dualsOf(e), kind = String(e.name).split(':')[0], s = SCH().find(x => x.date === e.date && (x.genders || []).includes(g)), k2 = dd.length > 1 || (s && multi(s.name)) ? kind : '';
+    for (const e of MRE(g).slice().sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0))) { const dd = dualsOf(e), s = SCH().find(x => x.date === e.d && (x.genders || []).includes(g)), nm = s ? s.name : e.n, k2 = dd.length > 1 || multi(nm) ? String(nm).split(':')[0] : '';
       for (const d of dd) { const n = canon(d.opp); pw += d.wl === 'W'; pl += d.wl === 'L';
-        past += `<a class="srow"${xA('dual', e.id, (e.duals || []).indexOf(d)) || dualA(e, d, g)}>${lg((EI().logos || {})[n], oname(n))}<div class="tx"><b>${E(shortT(oname(n)))}</b><span>${E(e.label || dlab(e.date))}${k2 ? ' · ' + E(k2) : ''}</span></div><span class="sc2"><b${d.wl === 'W' ? '' : ' class="snlo"'}>${d.wl} ${E(d.us)}-${E(d.them)}</b></span></a>`; } }
+        past += `<a class="srow"${mrA(e, d, g)}>${lg((EI().logos || {})[n], oname(n))}<div class="tx"><b>${E(shortT(oname(n)))}</b><span>${E(s ? s.label : dlab(e.d))}${k2 ? ' · ' + E(k2) : ''}</span></div><span class="sc2"><b${d.wl === 'L' ? ' class="snlo"' : ''}>${d.wl} ${E(d.us)}-${E(d.them)}</b></span></a>`; } }
     return shellT('Matchups', 'mu', (nx.length ? h2('Coming up', `<span>${nx.length} events</span>`) + `<div class="sl sea">${nx.map(nrow).join('')}</div>` : '') + (past ? h2('Results', `<a class="go"${sideA('tm/sched/r', g)}>Duals ${pw}-${pl} ›</a>`) + `<div class="sl">${past}</div>` : ''), stripG());
   }
 
@@ -723,7 +741,6 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
   // A two-team dual with a Flo event for the side picked is the event's own Dual page instead: its links go there, and so does its old address here.
   // Inside a pane on a big screen the team's page is drawn (a pane holds no event screen).
   const MLO = () => { const o = D.m_lineups && D.m_lineups._order; return Array.isArray(o) ? o.filter(q => Array.isArray(q) && q.length > 3) : []; }; // [[date, n, b|g, piece, opponent, schedule row], …]
-  const gk = g => (g === 'girls' ? 'g' : 'b');
   const mlAt = (date, n, g) => MLO().find(q => q[0] === date && q[1] === n && q[2] === gk(g));
   const mlRow = (s, g) => MLO().filter(q => q[5] === skey(s) && q[2] === gk(g)).sort((a, b) => a[1] - b[1]);
   const dualEv = (s, g) => (s && !multi(s.name) && lineupsOf(s).length < 2 ? listing(s, g) : ''); // the row's own Flo event for that side, when the row is one dual or a tournament
@@ -731,15 +748,9 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     const id = dualEv(s, g); if (id) return evA(id, s.name, skey(s)) + (wt ? ` data-sub="dmw/${E(wt)}"` : '');
     return mlAt(s.date, n, g) ? ` href="#tm/mu/${E(s.date)}${n || wt ? '/' + n : ''}${wt ? '/' + E(wt) : ''}"` : '';
   }
-  function actualDual(date, n, g) { // the real dual on that date, once FloWrestling has it
-    const ev = EVS().filter(e => e.date === date && e.gender === g); let hit = null;
-    for (const e of ev) for (const d of e.duals || []) if (!hit && nkey(d.opp) === nkey(n)) hit = [e, d];
-    if (!hit) for (const e of ev) for (const d of e.duals || []) { const a = ' ' + String(d.opp).toLowerCase(), b = ' ' + String(n).toLowerCase(); if (!hit && (a.slice(-b.length) === b || b.slice(-a.length) === a)) hit = [e, d]; }
-    return hit && hit[1].started !== false ? hit : null;
-  }
   const LUB = [['eventInfo'], ['wrestlers'], ['m_lineups', '_order']];
   function lineupT(date, n, wt) {
-    const tag = wt ? 'Matchup' : 'Lineup', today = todayET(), base0 = LUB.concat(date <= today ? [['events', '*']] : []);
+    const tag = wt ? 'Matchup' : 'Lineup', today = todayET(), base0 = LUB.concat(date <= today ? MRN : []);
     if (!needs(base0)) return shellT(tag, 'mu', waitB(), '', true);
     const any = MLO().filter(q => q[0] === date), R = any.filter(q => q[2] === gk(SIDE)).sort((a, b) => a[1] - b[1]), i = n == null || n === '' ? (R[0] || [0, 0])[1] : +n || 0, o = R.find(q => q[1] === i);
     const k = (o || any.find(q => q[1] === i) || any[0] || [])[5], s = SCH().find(x => (k ? skey(x) === k : x.date === date && x.team !== 'Team' && lineupsOf(x).length > 0));
@@ -755,9 +766,9 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     const m = { id: 'tm-' + o[3], dmp: { ...P, t: P.t.map((t, j) => (j === di ? t : { ...t, s: shortT(o[4]) })) }, when: [s ? stime(s) || '' : '', date === today ? 'TODAY' : dlab(date).toUpperCase()],
       lk: { wt: w => ` href="#${base}/${E(w)}"`, pick: w => ` data-tm="lu" data-v="${base}/${E(w)}"`, more: q => ` data-tm="dmore" data-k="${E(q)}"`, fav: ' data-tm="fav"', nm: dname,
         wa: (q, nm, j) => { const x = dv(nm, j); return x ? ` href="#tm/w/${E(x.slug)}"` : q ? ` href="#wl/${encodeURIComponent(q)}"` : ''; }, oa: (nm, tm) => whoA(nm, tm), team: j => (j === di ? sideA('tm/sched/r', SIDE) : '') } };
-    let top = tabs; const ad = date <= today ? actualDual(date, o[4], SIDE) : null;
-    if (ad) { const [e, d] = ad, id = fid(e.flo), done = d.wl === 'W' || d.wl === 'L', xd = xA('dual', e.id, (e.duals || []).indexOf(d));
-      top += h2(done ? 'Result' : 'Under way', xd ? `<a class="go"${xd}>Dual ›</a>` : id ? `<a class="go"${evA(id, e.name)}>Open the event ›</a>` : '') + card(drow('Score', `<b>${E(C.team)} ${E(d.us)}</b> · ${E(oname(o[4]))} ${E(d.them)}`)); }
+    let top = tabs; const ad = date <= today ? mrDual(date, SIDE, o[4]) : null; // the dual itself, once MatSideLIVE has it
+    if (ad && (dfin(ad[1]) || liveD().some(q => q.d === ad[1]))) { const [e, d] = ad, sc = v => (typeof v === 'number' ? v : '–');
+      top += h2(dfin(d) ? 'Result' : 'Under way', `<a class="go"${mrA(e, d, SIDE)}>Dual ›</a>`) + card(drow('Score', `<b>${E(C.team)} ${E(sc(d.us))}</b> · ${E(oname(o[4]))} ${E(sc(d.them))}`)); }
     const w = String(wt || ''), x = !wt ? null : P.w.find(r => String(r.wt) === w) || ((P.fv.wts || []).map(String).includes(w) ? { wt: w, a: null, b: null, h: [], c: [[], []] } : null);
     if (!x) return shellT('Lineup', 'mu', `${top}<div class="dmx">${DMEET.lineupBody(m)}</div>`, st, true); // no weight, or a weight this side does not wrestle (the other side's): the lineup
     return shellT('Matchup', 'mu', `${tabs}<div class="dmx">${DMEET.matchBody(m, x.x ? x : { ...x, x: { a: [], b: [] } }, w, 'projected')}</div>`, st, true);
@@ -817,7 +828,7 @@ html.wide .tm3>.tprz::after{content:'';position:absolute;top:50%;left:5px;width:
 html.wide .tm3>.tprz:hover::after,html.wide .tm3>.tprz.on::after{background:var(--tm-acc)}
 html.tprzing,html.tprzing *{cursor:col-resize!important;user-select:none;-webkit-user-select:none}
 @media (pointer:coarse){html.wide .tm3>.tprz{width:26px;margin:0 -20px}html.wide .tm3>.tprz::after{left:11px}}
-@container (max-width:336px){html.wide .tm3 .tpb .xlsr{font-size:11.5px}html.wide .tm3 .tpb .xlsr.h{font-size:8.5px;letter-spacing:-.04em}html.wide .tm3 .tpb .xlsr .t{font-size:10px;letter-spacing:0}html.wide .tm3 .tpb .xdqf{gap:8px;font-size:12.5px}html.wide .tm3 .tpb .xbr{grid-template-columns:92px 76px minmax(0,1fr) 10px;font-size:12px}html.wide .tm3 .tpb .xsb{grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr)}html.wide .tm3 .tpb .xsb .tx b{font-size:15px}html.wide .tm3 .tpb .xsb .n{font-size:28px}html.wide .tm3 .tpb .xsb .s{padding:6px 8px;gap:6px}html.wide .tm3 .tpb .xerh,html.wide .tm3 .tpb .xer{padding-left:8px;padding-right:8px;grid-template-columns:26px minmax(0,1fr) 66px minmax(0,1fr)}html.wide .tm3 .tpb .xer .p .n{font-size:12px}html.wide .tm3 .tpb .xer.ff .r{font-size:12px}}
+@container (max-width:336px){html.wide .tm3 .tpb .xbr{grid-template-columns:92px 76px minmax(0,1fr) 10px;font-size:12px}}
 html.wide .tp>.tph{flex:none;display:flex;align-items:stretch;height:36px;background:linear-gradient(180deg,var(--tm-chip),var(--tm-c1));border-bottom:1px solid var(--line)}
 html.wide .tp>.tph>b{display:flex;align-items:center;gap:7px;padding:0 24px 0 14px;background:linear-gradient(90deg,#a9461a 0%,#d55d1d 60%,#e4691f 100%);clip-path:polygon(0 0,100% 0,calc(100% - 11px) 100%,0 100%);font:italic 800 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.07em;color:#fff;text-transform:uppercase;white-space:nowrap}
 html.wide .tp>.tph>b[data-tm]{cursor:pointer}
@@ -880,6 +891,7 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (RZ3 && e.pointerId === RZ3.id) rz3End(); }));
   function panes() {
     const P = p3Get(), own = CUR3 || OUT3; ctxOut(own); ACC3 = { l: [], k: {} }; let h = '';
+    for (const p of P) if (p.st.some((e, i) => i && gone3(e.r))) { p.st = p.st.filter((e, i) => !i || !gone3(e.r)); p3Save(); } // a dual night, a dual or a bout's scorebook kept from before stage 2
     try {
       P.forEach((p, i) => { const t = top3(p); let r; try { r = t.r.split('/').map(decodeURIComponent); } catch (e) { r = ['tm', 'x']; }
         ctxIn(p); CAP = { strip: '', body: '' }; let o = '';
@@ -945,6 +957,25 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
     if (/^#tm(\/|$)/.test(h)) { e.preventDefault(); nav3(p, h.slice(1)); render(true); }
   }, true);
 
+  // ---- addresses of pages the team section had before stage 2: a dual night (#tm/ev/<the feed's id>), one dual of it (/d/<n>), a dual bout's scorebook (/b/<n>)
+  // and a tournament bout's (/b/<wrestler>-<bout>). Each goes on, in place of the old address, to the page that has it now: the day's event (its Dual page or its
+  // night), or the bout's own page. null: a tournament's own page here (teamx.js), which stays.
+  const OLDEV = { 'schs-quad': '2026-11-11' }; // the one dual event the feed did not name by its date
+  const tourId = id => tord().some(x => x[0] === id);
+  const gone3 = h => { const m = /^tm\/ev\/([^/]+)(\/[db](\/|$))?/.exec(h); if (!m) return false; if (m[2]) return true; let id = m[1]; try { id = decodeURIComponent(id); } catch (e) {} return (all('tournaments') !== undefined || Array.isArray(D.tournaments && D.tournaments._order)) && !tourId(id); };
+  function goneEv(r) {
+    let id = r[2]; try { id = decodeURIComponent(id); } catch (e) {}
+    const wait = () => shellT('Event', 'sched', waitB(), '', true), base = [['season'], ['schedule'], ['tournaments', '_order']];
+    if (!want(base)) return wait();
+    if (tourId(id)) { if (r[3] !== 'b') return null;
+      if (!want(base.concat(tneeds([id])))) return wait();
+      const t = tord().find(x => x[0] === id)[1], [wi, j] = String(r[4] || '').split('-').map(Number), d = t && (t.davie || [])[wi], b = d && (d.bouts || [])[j], h = b && tbH(t, b);
+      location.replace('#' + (h || 'tm/ev/' + encodeURIComponent(id))); return wait(); }
+    if (!want(base.concat(MRN))) return wait();
+    const m = /^(\d{4}-\d\d-\d\d)-dual(?:-(boys|girls))?$/.exec(id), day = m ? m[1] : OLDEV[id], g = m && m[2] === 'girls' ? 'girls' : 'boys', e = day && MRE(g).find(x => x.d === day && x.ev);
+    if (e) { const s = srow(e.d, g); evGo(e.ev, s ? s.name : e.n, s ? skey(s) : '', mrSub(e, null), true, ['tm/sched/r', 0]); } else location.replace('#tm/sched/r');
+    return wait();
+  }
   function route(r) {
     const tm = r[0] === 'tm';
     if (COL) { COL = false; if (font && !IN) font.media = 'not all'; } // the team column on My Events (col) is redrawn, or left
@@ -952,6 +983,7 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
     if (!on()) { sync(false); if (tm) { try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} } return null; }
     if (!tm) { sync(false); return null; }
     sync(true);
+    if (r[1] === 'ev' && r[2]) { const o = goneEv(r); if (o != null) return o; } // a page this section no longer has
     if (big3()) { wideSheet(); const w = route3(r); if (w != null) return w; } // iPad, Mac, PC: the three panes; Matchups goes on as a page of its own
     if (location.hash !== CURH || ((history.state && history.state.tm) || 0) !== KEY) arrive(); CURH = location.hash;
     if (typeof TEAMX !== 'undefined') { const p = TEAMX.route(r); if (p) return p; } // TEAMX
@@ -1004,5 +1036,5 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
   // a link to the Wrestler lookup page tapped on a team page: its ‹ Back is the page it was opened from, at the same place
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#wl/"]'); if (a && IN && typeof WL !== 'undefined') WL.ret = 'back'; }, true);
   return { route, home, col, after, sync: () => { if (!on()) sync(false); }, get on() { return on(); }, from: id => { try { return sessionStorage.getItem('msl_tmev') === String(id); } catch (e) { return false; } }, // TEAMX
-    x: { T, C, D, IMG, want, ready, all, items, shellT, waitB, h2, lg, redraw, evA, SCH, EVS, EI, RK, tours, tneeds, newestT, liveT, dualsOf, tscore, tb, fid, srow, skey, status, dname, oname, md, dlab, clock, todayET, dayET, multi, venue, stime } }; // TEAMX (x: what teamx.js draws with)
+    x: { T, C, D, IMG, want, ready, all, shellT, waitB, h2, lg, redraw, evA, tbA, SCH, RK, tneeds, newestT, tscore, tb, fid, dname, dlab, clock, todayET, dayET } }; // TEAMX (x: what teamx.js draws with)
 })();

@@ -1256,6 +1256,89 @@ html.tvui .tvex{opacity:1;pointer-events:auto}
 .dmx .lr .r{text-align:center;font:700 15px/1.1 'Barlow Condensed',sans-serif;color:var(--hi)}
 .dmx .lr .r small{display:block;font:700 11px Inter,sans-serif;color:var(--dim);margin-top:1px}
 .dmx .lr .tp{font:700 13px/1 'Barlow Condensed',sans-serif;color:var(--hi);margin-top:2px}
+/* ---- One-app plan, stage 2 (dmeet.js): a dual's results from a version 2 record, a night of several duals, one bout page. Every rule sits under a class only those pages write, so a version 1 dual page is unchanged ---- */
+.dmx .dmh.d2{container-type:inline-size;height:auto;min-height:66px;grid-template-columns:minmax(0,1fr) 86px minmax(0,1fr)}
+.dmx .dmh.d2 .s{padding:6px 10px}.dmx .dmh.d2 .s.sc{gap:8px}
+/* a team's name never cut: its longest word sized to the room beside the score (--ww in em and --sw, the score's width, from dmeet.js), on as many lines as it needs */
+.dmx .dmh.d2 .s b{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.06;font-size:17px;font-size:clamp(10.5px,calc(((100cqw - 86px) / 2 - 28px - var(--sw,36px)) / var(--ww,4)),var(--cap,20px))}
+.dmx .dmh.d2 .m{padding:6px 0}.dmx .dmh.d2 .m .bw{margin-top:4px;color:var(--fg)}
+/* the name goes over the score where it would not fit beside it: every card on a narrow phone, and at any phone width a card with a long one-word name (.lw, set in dmeet.js) */
+@container (max-width:336px){.dmx .dmh.d2 .s.sc,.dmx .dmh.d2 .s.sc.r{flex-direction:column;align-items:stretch;justify-content:center;gap:1px;text-align:center}.dmx .dmh.d2 .s.sc.r .tx{order:-1}.dmx .dmh.d2 .s .tx{flex:none}.dmx .dmh.d2 .s .nn{font-size:34px}
+  .dmx .dmh.d2 .s b{font-size:clamp(10.5px,calc(((100cqw - 86px) / 2 - 20px) / var(--ww,4)),var(--cap,20px))}}
+@container (max-width:440px){.dmx .dmh.d2.lw .s.sc,.dmx .dmh.d2.lw .s.sc.r{flex-direction:column;align-items:stretch;justify-content:center;gap:1px;text-align:center}.dmx .dmh.d2.lw .s.sc.r .tx{order:-1}.dmx .dmh.d2.lw .s .tx{flex:none}.dmx .dmh.d2.lw .s .nn{font-size:34px}
+  .dmx .dmh.d2.lw .s b{font-size:clamp(10.5px,calc(((100cqw - 86px) / 2 - 20px) / var(--ww,4)),var(--cap,20px))}}
+/* result rows (Neil, 2026-12-27: "The screen can be improved"; 2026-12-29: no team points on a row, then "put the result to the far right and left align the wreslter names to be similar to this screen"): the lineup page's own columns (.flh, .flr, .flw, .flc) with a last column of one width for the result; the team score after a bout under it only when the order wrestled is known (.ow) */
+.dmx .flh.rs,.dmx .fll.rs .flr,.dmx .fll.rs .flx{grid-template-columns:38px minmax(0,1fr) minmax(0,1fr) 78px}
+.dmx .flh.rs{margin-top:10px;align-items:end}.dmx .flh.rs .rh{padding:0;text-align:center;white-space:normal;overflow:visible;line-height:1.1}.dmx .flh.rs .rh small{display:block;font:inherit}
+.dmx .fll.rs .flc{display:flex;flex-direction:column;justify-content:center}.dmx .fll.rs:not(.st) .flc{min-height:48px}.dmx .fll.rs .flc b{white-space:normal;overflow:visible;overflow-wrap:break-word}.dmx .fll.rs .flc span{white-space:normal;overflow:visible}
+.dmx .fll.rs .flc b a{color:inherit;text-decoration:none}.dmx .fll.rs .flc b a.lo{color:var(--dim);font-weight:600}
+.dmx .fll.rs .flq{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:5px 9px;border-left:1px solid var(--line);text-align:center;text-decoration:none;color:inherit}
+.dmx .fll.rs .flq b{font:700 15px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.01em;color:var(--hi);white-space:nowrap}.dmx .fll.rs .flq b.tw{white-space:normal}
+.dmx .fll.rs .flq small{margin-top:2px;font:600 12px/14px Inter,sans-serif;color:var(--mut);white-space:nowrap}
+.dmx .fll.rs a.flq.mv>:last-child{position:relative}
+.dmx .fll.rs a.flq.mv>:last-child::after{content:"";position:absolute;left:100%;top:50%;width:4.5px;height:4.5px;margin:-3px 0 0 3px;border-top:1.5px solid var(--mut);border-right:1.5px solid var(--mut);transform:rotate(45deg)}
+.dmx .fll.rs .flr.adj{background:#141210}.dmx .fll.rs .flc.aj b{font:700 16px/1.1 'Barlow Condensed',sans-serif;color:var(--hi)}.dmx .fll.rs .flr.adj .flq b{font-size:13.5px;color:var(--mut)}
+.dmx .fll.rs.wtint .flc.win{box-shadow:inset 3px 0 0 #f97316;background:rgba(249,115,22,.13)} /* an option: the winner's cell with the lineup page's Favored edge and tint (dmeet.js WINTINT) */
+.dmx .td a.q.mv::after{content:"";position:absolute;right:0;top:50%;width:5px;height:5px;border-top:1.5px solid var(--mut);border-right:1.5px solid var(--mut);transform:translateY(-50%) rotate(45deg)}
+.dmx .dh2+.fll.rs{margin-top:0}.dmx .fll.rs.st .flx>span:last-child{border-left:1px solid var(--line)}
+@media(max-width:340px){.dmx .flh.rs,.dmx .fll.rs .flr,.dmx .fll.rs .flx{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 68px}.dmx .fll.rs .flq{padding:5px 8px}.dmx .fll.rs .flq b{font-size:14px}.dmx .fll.rs .flq small{font-size:11.5px}.dmx .fll.rs .flr.adj .flq b{font-size:12.5px}}
+.dmx .dfl{margin-top:14px}
+/* a team's tab once its dual is final: who wrestled at each weight */
+.dmx .td{border:1px solid var(--line);background:var(--card);border-radius:14px;overflow:hidden}
+.dmx .td>div{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 10px 5px 7px;border-top:1px solid var(--line);min-height:46px}
+.dmx .td>div:first-child{border-top:0}.dmx .td .w{font:700 16px 'Barlow Condensed',sans-serif;color:var(--hi);text-align:center}
+.dmx .td .o{min-width:0}.dmx .td .o .n{display:block;font:700 15px/18px Inter,sans-serif;color:var(--hi);text-decoration:none;overflow-wrap:anywhere}
+.dmx .td .o small{display:block;font:600 12px/15px Inter,sans-serif;color:var(--mut);overflow-wrap:anywhere}.dmx .td .o small a{color:var(--fg);text-decoration:none}
+.dmx .td .q{position:relative;text-align:right;text-decoration:none}.dmx .td a.q.mv{padding-right:9px}
+.dmx .td .q small{display:block;font:italic 700 11px/13px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--hi)}
+.dmx .td .q b{display:block;font:700 17px/19px 'Barlow Condensed',sans-serif;color:var(--hi);white-space:nowrap}
+.dmx .td .lo .o .n,.dmx .td .lo .q small,.dmx .td .lo .q b{color:var(--dim)}
+/* a night of several duals: a card per dual of the person's teams (score card over the line score), the other duals as rows, the teams */
+.dmx .dh2.first{margin-top:2px}
+.dmx a.dnc{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);margin-top:8px;color:inherit;text-decoration:none;font-weight:400}
+.dmx .dh2+a.dnc{margin-top:0}
+.dmx .dnc .dmh{border:0;border-radius:0}
+.dmx .dls{--lc:42px;--tc:28px;padding:6px 8px 7px;border-top:1px solid var(--line)}
+.dmx .dlr{display:grid;align-items:center;height:19px;font:700 13px 'Barlow Condensed',sans-serif;color:var(--hi);text-align:center}
+.dmx .dlr span{min-width:0;white-space:nowrap}
+.dmx .dlr .t{text-align:left;font:italic 800 11.5px 'Barlow Condensed',sans-serif;letter-spacing:.05em;text-transform:uppercase;overflow:hidden}
+.dmx .dlr.h{height:16px;font-size:10.5px;color:var(--mut)}.dmx .dlr.h .t{color:var(--mut)}
+.dmx .dlr .tt{font-size:14.5px;border-left:1px solid var(--line)}.dmx .dlr.h .tt{font-size:10.5px}
+.dmx .dlr.lo .t,.dmx .dlr.lo .tt{color:var(--dim)}
+.dmx .dlr i{font-style:normal;color:var(--dim);opacity:.55}
+@media(max-width:360px){.dmx .dls{--lc:36px;--tc:24px;padding:6px 6px 7px}.dmx .dlr{font-size:11.5px}.dmx .dlr.h{font-size:8.5px;letter-spacing:-.04em}.dmx .dlr .t{font-size:10px;letter-spacing:0}.dmx .dlr .tt{font-size:13px}.dmx .dlr.h .tt{font-size:8.5px}}
+.dmx .dnl{border:1px solid var(--line);background:var(--card);border-radius:14px;overflow:hidden}
+.dmx a.dnr{display:grid;grid-template-columns:minmax(0,1fr) 30px 46px 30px minmax(0,1fr);gap:4px;align-items:center;min-height:38px;padding:4px 10px;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+.dmx a.dnr:first-child{border-top:0}
+.dmx .dnr span{font:700 13.5px/1.15 Inter,sans-serif;color:var(--hi);overflow-wrap:anywhere}.dmx .dnr span.b{text-align:right}
+.dmx .dnr b{font:700 19px/1 'Barlow Condensed',sans-serif;color:var(--hi);text-align:center}
+.dmx .dnr i{font:italic 700 10.5px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--mut);text-align:center;white-space:nowrap}
+.dmx .dnr .lo{color:var(--dim)}.dmx .dnr span.lo{font-weight:600}
+.dmx .dtl{border:1px solid var(--line);background:var(--card);border-radius:14px;overflow:hidden}
+.dmx .dtr{display:flex;align-items:center;gap:8px;min-height:42px;padding:2px 4px 2px 12px;border-top:1px solid var(--line)}.dmx .dtr:first-child{border-top:0}
+.dmx .dtr .tn{flex:1;min-width:0;color:inherit;text-decoration:none}.dmx .dtr .tn b{display:block;font:700 14.5px/18px Inter,sans-serif;color:var(--hi);overflow-wrap:anywhere}
+.dmx .dtr .tn small{display:block;font:italic 700 11px/13px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--mut)}
+.dmx .dtr .rc{flex:none;font:700 18px/1 'Barlow Condensed',sans-serif;color:var(--hi)}
+.dmx .dst{flex:none;width:36px;height:38px;border:0;background:none;padding:0;font-size:19px;line-height:1;color:#7d756c}.dmx .dst.on{color:#f97316}
+.dmx .hh.dnd>a{text-decoration:none;font-weight:400}.dmx .hh.dnd b{overflow-wrap:anywhere}.dmx .hh.dnd.dnrd>a{grid-template-columns:78px minmax(0,1fr) auto}.dmx .hh.dnd.dnrd small{font:italic 700 12px/1.15 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.05em} /* a round's name in the first column, not a date */
+/* one bout: the live bout view's own pieces, then a dual bout's team points and scores */
+.lvb .sbar:has(.sbw.fit){height:auto;min-height:60px}.lvb .sbw.fit{padding-top:5px;padding-bottom:5px}.lvb .sbw.fit .sbt{container-type:inline-size}
+.lvb .sbw.fit .sbn{white-space:normal}.lvb .sbw.fit .sbn b{overflow:visible;white-space:normal;line-height:1.08;font-size:clamp(10px,calc((100cqw - var(--sdw,0px))/var(--nw,6)),15px)}
+.lvb .sbw.fit .sbs{white-space:normal;overflow:visible;line-height:1.15;font-size:clamp(8.5px,calc(100cqw/var(--sw,6)),11px)}
+/* nothing wider than its box (a seed, "DeGraffenried" and a 16 on a 320 pt phone, 2026-12-29): the seed goes over a name that cannot sit beside it; and when a
+   side is narrower than its name at 10 px plus its score (--nd, the larger of the two sides, from dmeet.js), both scores go over the names */
+.lvb .sbw.fit{container-type:inline-size;flex-wrap:wrap;align-content:center;gap:2px 6px}.lvb .sbw.l.fit{flex-wrap:wrap-reverse}.lvb .sbw.l.fit .sbx{margin-left:auto}
+.lvb .sbw.fit .sbt{flex:1 1 calc((var(--nd,0px) - 100%) * 999)}.lvb .sbw.fit .sbx{font-size:clamp(30px,calc((100cqw - var(--nd,0px)) * 999),40px)} /* over the names the scores are smaller, so the bar stays short */
+.lvb .sbw.fit .sbn{flex-wrap:wrap}.lvb .sbw.fit .sbn b{flex:1 1 0;min-width:min(100%,calc(var(--nw,6) * 10px));overflow-wrap:anywhere}
+.dmx .stat.dbt{margin:12px 0 0}.dmx .stat.dbt b{font:700 22px/1.1 'Barlow Condensed',sans-serif;white-space:nowrap}.dmx .stat.dbt span{display:block;margin-top:2px;overflow-wrap:anywhere}
+.dmx .stat.dbt a{text-decoration:none}
+.dmx .lvb .sbw .sbt{min-width:0}
+/* the lineup page (stage 1) with long names (Northwest Guilford @ West Forsyth, 2026-12-29): a school or wrestler name takes a second line before it fades;
+   FAVORED and PROJECTED always show every figure (a team and its figure are one piece: a line too long breaks between teams) */
+.dmx .dmh.nf{container-type:inline-size;height:auto;min-height:66px}
+.dmx .dmh.nf .s{padding-top:4px;padding-bottom:4px}.dmx .dmh.nf .s b{white-space:normal;font-size:clamp(11px,calc(((100cqw - 92px) / 2 - 24px) / var(--ww,4)),20px)}
+.dmx .flfx div>span{white-space:normal;overflow:visible}.dmx .flfx div>span>b,.dmx .flfx div>span>i{display:inline-block;max-width:100%;font-style:normal}
+.dmx div.flh span,.dmx .fll .flc b,.dmx .fll .flx .n{white-space:normal}
 .dmx .mu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dmx .mu>div{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:9px 10px;min-width:0}
 .dmx .mu .nm{display:block;font-size:16px;font-weight:800;color:var(--hi);text-decoration:none}

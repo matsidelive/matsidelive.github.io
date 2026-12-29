@@ -122,6 +122,7 @@
 .snrd span.so{white-space:nowrap;overflow:hidden}
 .snrd b{font:700 15px/18px 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:var(--hi);white-space:nowrap}
 .snrd b.snlo{color:var(--dim)}
+a.snrd{color:var(--fg);text-decoration:none;font-weight:400}
 .jr{display:grid;grid-template-columns:30px minmax(0,1fr) 40px 36px;gap:6px;align-items:center;padding:6px 12px;border-top:1px solid #172033}
 .jr.jh{border-top:1px solid var(--line);padding:7px 12px 3px;font:italic 800 11.5px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
 .jr.jh span{text-align:center}

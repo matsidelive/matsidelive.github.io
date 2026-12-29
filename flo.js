@@ -310,7 +310,32 @@ const FLO = (() => {
     });
   }
   // when each bout went live on each mat, measured by the Mac all day (null when not reading through the Mac)
-  async function dualMeet(id) { if (!viaMac) return {}; const [p, r] = await Promise.all([fbGet(id, 'dmp').catch(() => null), fbGet(id, 'dmr').catch(() => null)]); return { p, r }; } // dual meets: lineup preview and Flo's results (the Mac, matside_dualmeet.py)
+  // Nights this phone has seen (localStorage msl_nt, newest 60): the Mac keeps a night's /status started and over false and says its state in nst and nov,
+  // so only these events ask for those two; every other event's status reads are as before.
+  const NT = (() => { try { return JSON.parse(localStorage.getItem('msl_nt') || '[]').map(String); } catch (e) { return []; } })();
+  const ntSet = (id, on) => { id = String(id); const i = NT.indexOf(id); if (on === (i >= 0)) return; if (on) { NT.push(id); if (NT.length > 60) NT.shift(); } else NT.splice(i, 1); try { localStorage.setItem('msl_nt', JSON.stringify(NT)); } catch (e) {} };
+  async function dualMeet(id) { if (!viaMac) return {}; const [p, r, n] = await Promise.all([fbGet(id, 'dmp').catch(() => null), fbGet(id, 'dmr').catch(() => null), fbGet(id, 'dmn').catch(() => null)]);
+    ntSet(id, !!(n && Array.isArray(n.d) && Array.isArray(n.tm))); return { p, r, n }; } // dual meets: lineup preview and Flo's results (the Mac, matside_dualmeet.py); n = a night of several duals (/r/dmn, one-app plan stage 2), read only when the Mac's version list has it
+  const dualOf = (id, k) => viaMac ? fbGet(id, 'dn_' + k).catch(() => null) : Promise.resolve(null); // one dual of a night (/r/dn_<k>), fetched when that dual is opened
+  // One bout's scorebook from the Mac's own records ("v:<event>~<bout id>" or "v:<event>~<dual>~<weight>" through the lookup's /wl → /wlr, matside_lookup.py):
+  // asked once a visit, one ask at a time; every answer is saved like an event read, so a bout seen before shows at once and with no signal.
+  // book(ev, key, cb) → { v, st }: st 'wait', 'ok', 'none' (the Mac knows no such bout) or 'fail' (no answer and nothing saved); cb() when it changes
+  const BK = {}; let bkQ = Promise.resolve();
+  const vbPut = (path, val) => { if (!hasC) return; caches.open(DC).then(async c => { await c.put(dkey(path), new Response(JSON.stringify(val), { headers: { 'x-at': String(Date.now()) } }));
+    const ks = (await c.keys()).filter(q => new URL(q.url).pathname.startsWith('/vb/')); for (const q of ks.slice(0, Math.max(0, ks.length - 300))) c.delete(q); }).catch(() => {}); }; // the newest 300 bout answers are kept
+  function book(ev, key, cb) {
+    const k = ev + '~' + key, old = BK[k]; if (old && !(old.st === 'fail' && Date.now() - old.t > 30000)) return old;
+    const c = BK[k] = { v: null, st: 'wait', t: Date.now() }, path = `/vb/${ev}/${encodeURIComponent(key)}`; // saved apart from the event's own data, so a bout opened from a team page or the lookup is still there at the next start with no signal
+    const set = (v, st) => { const j = JSON.stringify(v), ch = j !== c.j || st !== c.st; c.v = v; c.j = j; c.st = st; if (ch && cb) try { cb(); } catch (e) {} };
+    const sv = dGet(path).then(d => { if (d && d.val && c.st === 'wait' && !c.v) { c.v = d.val; c.j = JSON.stringify(d.val); c.old = true; if (cb) try { cb(); } catch (e) {} } }).catch(() => {});
+    bkQ = bkQ.then(() => typeof wlAsk === 'function' ? wlAsk({ id: ('v:' + k).slice(0, 80) }) : null).catch(() => null).then(async r => { await sv; // with no signal the ask fails at once: the saved copy is read first
+      if (r && r.v && typeof r.v === 'object') { vbPut(path, r.v); c.old = false; set(r.v, 'ok'); }
+      else if (r && r.v === 0) set(null, 'none');
+      else if (c.v) set(c.v, 'ok'); // no answer: the saved copy stands
+      else set(null, 'fail');
+    });
+    return c;
+  }
   async function potential(id, full) { if (!viaMac) return {}; const on = !!(await versions(id)).pm; return { on, pm: on && full ? await fbGet(id, 'pm') : null }; } // tournaments before brackets: likely wrestlers per weight (matside_dualmeet.py field)
   async function duals(id) { if (!viaMac) return null; return fbGet(id, 'dm').catch(() => null); } // dual events: every bout of every dual (the Mac, from Flo's results)
   async function pace(id) { if (!viaMac) return null; const p = await fbGet(id, 'pace').catch(() => null); return p && { ...p, starts: normKeys(p.starts), live: normKeys(p.live), past: normKeys(p.past) }; }
@@ -343,7 +368,8 @@ const FLO = (() => {
   }
   // has the event's first bout gone on a mat or finished? The Mac marks it in /status/<id>/started (Neil, 2026-12-09: "Not live until first match starts")
   async function started(id) { if (RP(id)) return true; return (await fbJSON(`/status/${id}/started`)) === true; }
-  async function evStatus(id) { if (RP(id)) return { started: true, over: false }; const [a, b] = await Promise.all([fbJSON(`/status/${id}/started`), fbJSON(`/status/${id}/over`)]); return { started: a === true, over: !!b }; } // over: the Mac's judgement, nothing left on the mats for 15 min
+  async function evStatus(id) { if (RP(id)) return { started: true, over: false }; const nt = NT.includes(String(id)), q = k => fbJSON(`/status/${id}/${k}`).catch(() => null);
+    const [a, b, c, d] = await Promise.all([fbJSON(`/status/${id}/started`), fbJSON(`/status/${id}/over`), nt ? q('nst') : null, nt ? q('nov') : null]); return { started: a === true || c === true, over: !!b || !!d }; } // over: the Mac's judgement, nothing left on the mats for 15 min
   // live bout scoring, written by the Mac from Flo's MatCenter feed (tools/matside_live.py): one record per bout, and an index from bout number
   const liveBout = async (id, ids, n) => { if (!viaMac) return null; const v = await versions(id).catch(() => ({}));
     let k = ids.find(x => x && v['lv_' + x]); if (!k && n != null && n !== '' && v.lvi) { const ix = await fbGet(id, 'lvi').catch(() => ({})); k = ix[String(n)]; }
@@ -352,5 +378,5 @@ const FLO = (() => {
   const offline = () => OFF.on, offAt = id => OFF.at[id] || GOOD[id] || 0, offAtAny = () => Math.max(0, GOOD._ || 0, ...Object.values(OFF.at));
   // DC Wrestling (team.js): one read of /tm/<path> with the same saved copy and no-signal rules as an event's; old = the answer is the phone's saved copy
   const tm = path => fbJSON('/tm/' + path).then(val => ({ val, old: CACHED.has('/tm/' + path) })), tmSaved = path => dGet('/tm/' + path);
-  return { tm, tmSaved, offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, dualMeet, potential, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
+  return { tm, tmSaved, offline, offAt, offAtAny, dDrop, rec, liveBout, normMat, started, evStatus, duals, dualMeet, dualOf, book, potential, SRC, watch, unwatch, streaming, pushedAt, pace, LEVELS, search, day, meta, weights, weightSetup, isWeight, running, coords, pool, event, divisions, bracket, brackets, schedule, boutDetail, teamScores, teams, participants, parseId };
 })();

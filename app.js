@@ -358,10 +358,10 @@ const READ_FAIL = () => FLO.SRC === 'mac' ? 'The MatSideLIVE Mac hasn’t read t
 async function loadEvent(id, force) {
   const m = model(id);
   if (m.loaded && !force) return m;
-  const step = k => { m.step = k; setTimeout(() => { if (route()[1] !== id || m.loaded) return; const el = document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); else render(); }, 0); }; // only the checklist redraws, so the header and logo never flicker // redraw after this call returns, never inside it // the loading screen ticks off each step (Neil, 2026-12-08)
+  const step = k => { m.step = k; setTimeout(() => { if (!evOpen(id) || m.loaded) return; if (m.nWts && inPane() === id) return render(true); const el = document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); else render(); }, 0); }; // only the checklist redraws, so the header and logo never flicker // redraw after this call returns, never inside it // the loading screen ticks off each step (Neil, 2026-12-08)
   // the checklist ticks one step every 0.75 s, so it shows for at least 3 s even when Flo answers faster (Neil, 2026-12-09: "make it visible for at least three seconds")
   let last = Date.now(); const shown = !force && route()[1] === id && !FROMALERT && !UPDR, pace = async i => { const w = Math.max(m.loadT0 + i * 750, last + 500) - Date.now(); if (shown && w > 0) await new Promise(r => setTimeout(r, w)); last = Date.now(); }; // each tick shows at least 0.5 s too
-  m.loadT0 = Date.now(); step('event'); setTimeout(() => { const el = !m.loaded && route()[1] === id && document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); }, 12500); // shows the "Flo is slow" line
+  m.loadT0 = Date.now(); step('event'); setTimeout(() => { const el = !m.loaded && evOpen(id) && document.querySelector('.ldc'); if (el) el.outerHTML = loadingCard(m); }, 12500); // shows the "Flo is slow" line
   try {
     const [info, divs, teams] = await Promise.all([FLO.event(id), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => [])]);
     m.info = info; m.divs = divs; m.teams = teams;
@@ -608,6 +608,8 @@ function nextPath(m, b) {
 // ---------------- Router ----------------
 function route() { const h = location.hash.replace(/^#/, '') || 'home'; return h.split('/').map(decodeURIComponent); }
 function go(h) { location.hash = h; }
+const inPane = () => (typeof WIDE !== 'undefined' && WIDE.paneId ? WIDE.paneId() : null); // the event open inside My Events' events column on big screens (wide.js), else null
+const evOpen = id => route()[1] === id || inPane() === id;
 // the open strip closes by itself after a scroll of more than a flick, or on leaving the screen (tab, card, back); the funnel and FILTERS row still open and close it
 // (Neil, 2026-12-11: "Yes, scroll or leave and keep the manual function too"); picking in a filter sheet or removing a pick leaves it open
 // only the middle (#app > .body) scrolls; the page itself never does (tab bar fix, 2026-12-13)
@@ -1259,7 +1261,7 @@ function searchPlan(q) {
 }
 const srDraw = () => { const r = route(); if (r[0] === 'home' && SR.pane) WIDE.evShow(); else if (r[0] === 'add' && !r[1]) draw(addScreen()); };
 async function doSearch(q) {
-  const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
+  const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return (typeof WIDE !== 'undefined' && WIDE.cf && WIDE.cf(pid)) || go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
   SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null, mode: '', pane: route()[0] === 'home' }; srDraw();
   const plan = searchPlan(q); let res = null, err = '';
   if (!plan.qs.length) err = plan.zip ? 'Flo can’t search by zip code. Type the town instead, or the town with the address.' : 'Add the town to the address, for example “235 Rinehardt Rd, Mooresville”.';
@@ -1394,8 +1396,8 @@ async function doLiveNow(local, here) {
 async function confirmScreen(id) {
   // while Flo is read (a new event through the Mac can take 20-30 s): the event's card from the search result straight away, Open dimmed until
   // the reads are in (Open works as soon as the card has a name, Neil, 2026-12-11: "Draft the version you have"), a checklist that ticks each read with what came back, and the seconds so far (Neil, 2026-12-11: "Need to do something a little interactive here while it's thinking")
-  const pre = preEv(id), CF = { t0: Date.now() };
-  const wait = () => { if (route()[0] !== 'add' || route()[1] !== id || CF.done) return clearInterval(CF.tk);
+  const pre = preEv(id), CF = { t0: Date.now() }, pane = () => typeof WIDE !== 'undefined' && !!WIDE.cfId && WIDE.cfId() === id, here = () => pane() || (route()[0] === 'add' && route()[1] === id), show = body => pane() ? WIDE.cfShow(body) : draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search results'] : ['home', 'My Events'], body })); // big screens: inside My Events (Neil, 2026-12-29)
+  const wait = () => { if (!here() || CF.done) return clearInterval(CF.tk);
     const st = [['Event details', CF.ev && (CF.ev.venue || 'found')], ['Weights', CF.wts != null && (CF.wts ? `${CF.wts} weights` : 'none set up')], ['Teams', CF.tm != null && (CF.tm ? `${CF.tm} teams` : 'none posted')]];
     const at = st.findIndex(x => !x[1]);
     const chk = st.map(([l, d], i) => `<div class="lst${d ? ' ok' : i === at ? ' now' : ''}"><i>${d ? '✓' : ''}</i><b>${l}</b><span>${d ? E(d) : i === at ? 'reading…' : ''}</span></div>`).join('');
@@ -1405,13 +1407,13 @@ async function confirmScreen(id) {
       ${when || where ? `<div class="mut">${E(when)}${when && where ? '<br>' : ''}${E(where)}</div>` : '<i class="sk c" style="display:block;width:60%;height:12px;margin:6px 0"></i>'}
       ${t ? evBtns(id) : '<div class="pv2"><button class="btn sec" disabled style="opacity:.4">Preview</button><button class="btn" disabled style="opacity:.4">Add to My Events</button></div>'}</div>`;
     const secs = Math.floor((Date.now() - CF.t0) / 1000);
-    draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search results'] : ['home', 'My Events'], body: card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>` })); };
+    show(card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>`); };
   wait(); CF.tk = setInterval(wait, 1000);
   let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
   try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id).then(x => { CF.ev = x; wait(); return x; }), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []).then(x => { CF.tm = x.length; wait(); return x; }), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id).then(x => { CF.wts = x.total || 0; wait(); return x; })]); }
-  catch (e) { CF.done = 1; clearInterval(CF.tk); if (route()[0] !== 'add') return; return draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search'] : ['home', 'My Events'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
+  catch (e) { CF.done = 1; clearInterval(CF.tk); if (!here()) return; return show(`<div class="err">${E(READ_FAIL())}</div>`); }
   CF.done = 1; clearInterval(CF.tk);
-  if (route()[0] !== 'add' || route()[1] !== id) return; // Open may already have been tapped
+  if (!here()) return; // Open may already have been tapped
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
   // Weight classes count even while Flo keeps them hidden before the event (Combat Christmas Classic: 35 set up, none posted 12 days out)
   const wn = ws.total || Math.max(0, ...divs.map(d => d.brackets.filter(b => FLO.isWeight(b.weight)).length));
@@ -1424,7 +1426,7 @@ async function confirmScreen(id) {
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
-  draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search results'] : ['home', 'My Events'], body }));
+  show(body);
 }
 
 // Loading an event (Neil, 2026-12-08: "This loading screen is poor"): the same tournament header as every event screen, from what the
@@ -1507,7 +1509,7 @@ function cdText(t) { // 4:26:13.4, 1d 4:26:13.4; 0:00:00.0 once started; tenths 
 let EVCL = 0;
 // school code centered under TEAM and weight under WEIGHT in the Group by row, measured from the row itself (Neil, 2026-12-11: "get the school and the weight to line up properly under the filter header")
 function lvPin() { document.querySelectorAll('.lvtop').forEach(el => { const w = el.closest('.wp'), sc = w || SC(), hd = w && w.querySelector('.wph'); if (sc) el.style.setProperty('--lvt', ((hd ? hd.offsetHeight : 0) - (parseFloat(getComputedStyle(sc).paddingTop) || 0)) + 'px'); }); }
-function alignW() { fadeCut(); lvPin(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-k="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.style.setProperty('--dc', c('div') + 'px'); l.classList.add('al');
+function alignW() { fadeCut(); lvPin(); const bar = document.querySelector('.wsrt'), l = document.querySelector('.folw .wrl'), tp = document.querySelector('.folw .wtop'), hd = document.querySelector('.top'); { const pt = tp && tp.closest('.whc.hpo')?.querySelector('.hpt'); if (pt) tp.style.top = pt.offsetHeight - 1 + (parseFloat(getComputedStyle(pt).top) || 0) + 'px'; else if (tp) tp.style.top = -(parseFloat(getComputedStyle(SC() || document.body).paddingTop) || 0) + 'px'; } if (!bar || !l) return; const x0 = l.getBoundingClientRect().left, c = k => { const b = bar.querySelector(`[data-k="${k}"]`); if (!b) return 0; const r = b.getBoundingClientRect(); return r.left + r.width / 2 - x0; }; l.style.setProperty('--tc', c('team') + 'px'); l.style.setProperty('--wc', c('wt') + 'px'); l.style.setProperty('--dc', c('div') + 'px'); l.classList.add('al');
   // each name runs to 8 px before that row's own first value (Neil, 2026-12-13: "a lot of unused space between the name and the division text after you fade it")
   const R = [...l.querySelectorAll('.wrr')].filter(r => r.offsetParent).map(r => { const b = r.querySelector('b'), v = [...r.querySelectorAll('i.wd,i.wc,i.ww')].filter(e => e.textContent && e.offsetParent); return b && v.length ? [b, Math.min(...v.map(e => e.getBoundingClientRect().left)) - b.getBoundingClientRect().left - 8] : null; }).filter(Boolean);
   for (const [b, w] of R) b.style.maxWidth = Math.max(40, w) + 'px'; }
@@ -2672,7 +2674,7 @@ document.addEventListener('click', async e => {
   if (a.matches('a[href="#back"]')) { e.preventDefault(); history.length > 1 ? history.back() : go('home'); return; }
   if (a.dataset.href) { go(a.dataset.href.slice(1)); return; }
   if (a.tagName !== 'A' && a.closest('a[href]')) e.preventDefault(); // a button inside a card link acts, it does not open the card
-  const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1], m = id && model(id);
+  const act = a.dataset.act, v = a.dataset.v, r = route(), id = r[1] || inPane() || undefined, m = id && model(id);
   if (act === 'closesheet') { if (e.target.closest('[data-stop]') && a.classList.contains('sheetbg')) return; closeSheet(); render(true); return; }
   if (['search', 'pendw'].includes(act)) return;
   e.preventDefault();
@@ -2720,8 +2722,8 @@ document.addEventListener('click', async e => {
     case 'stset': SR.st = v || null; closeSheet(); return srDraw();
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
-    case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }
-    case 'preview': { const eid = a.dataset.id, mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); PV.add(eid); PV.from(eid, [location.hash.slice(1) || 'home', scY()]); LOG('previewed event', { event: eid, title: mm.info.title }); return go(`e/${eid}/event`); }
+    case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return (typeof WIDE !== 'undefined' && WIDE.goEv && WIDE.goEv(eid)) || go(`e/${eid}/auto`); }
+    case 'preview': { const eid = a.dataset.id, mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); PV.add(eid); PV.from(eid, [location.hash.slice(1) || 'home', scY()]); LOG('previewed event', { event: eid, title: mm.info.title }); return (typeof WIDE !== 'undefined' && WIDE.goEv && WIDE.goEv(eid)) || go(`e/${eid}/event`); }
     case 'pvback': { const [h, y] = PV.from(a.dataset.id) || ['home', 0]; go(h); if (y) setTimeout(() => scTo(y), 120); return; }
     case 'pvadd': { const eid = a.dataset.id, i = model(eid).info || preInfoOf(eid); Store.saveEv(eid, { title: i.title, start: i.start, end: i.end, days: i.days, venue: i.venue, city: i.city, state: i.state, tz: i.tz, setupDone: true }); LOG('added event', { event: eid, title: i.title, detail: 'from preview' }); document.querySelector('.pvb')?.remove(); LASTHTML = ''; return soft(); }
     case 'followteam': toggleT(id, v); return soft();
@@ -2802,7 +2804,7 @@ document.addEventListener('submit', e => {
   if (act === 'wls') { const q = (document.getElementById('wlq').value || '').trim(); document.activeElement.blur(); clearTimeout(wlTimer); if (q) { wlSearch(q); LOG('searched', { detail: 'Wrestler ' + q }); } return; }
   if (act === 'search') { const q = document.getElementById('q').value.trim(); if (q) { doSearch(q); LOG('searched', { detail: q }); } document.activeElement.blur(); }
   if (act === 'pendw') {
-    const r = route(), id = r[1], f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');
+    const id = route()[1] || inPane(), f = fol(id), inp = document.getElementById('pw'), name = inp.value.trim().replace(/\s+/g, ' ');
     if (nm(name).length < 2) { document.getElementById('pwerr').textContent = 'Enter a first and last name.'; return; }
     const k = 'pending:' + name.toLowerCase();
     if (!f.wrestlers.some(w => w.key === k)) { Store.saveEv(id, { wrestlers: [...f.wrestlers, { key: k, name, team: '', pending: true }], noWrestler: false }); LOG('followed wrestler', { event: id, detail: `${name} (not entered yet)` }); }
@@ -2812,7 +2814,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => {
   { const b = e.target.closest?.('.sbx,form.qf'); if (b) b.classList.toggle('has', !!e.target.value); }
   if (e.target.id === 'wlq') return wlTyped(e.target.value);
-  if (e.target.id === 'ewq') { const r = route(), m = model(r[1]); m.ui.ewq = e.target.value; const q = e.target.value.trim().toLowerCase(); document.querySelector('.folw .wrl')?.classList.toggle('q', !!q); document.querySelectorAll('.folw .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); document.querySelectorAll('.folw .wgh').forEach(h => { h.hidden = ![...document.querySelectorAll('.folw .wrr')].some(b => !b.hidden && b.dataset.g === h.dataset.g); }); return; }
+  if (e.target.id === 'ewq') { const m = model(route()[1] || inPane()); m.ui.ewq = e.target.value; const q = e.target.value.trim().toLowerCase(); document.querySelector('.folw .wrl')?.classList.toggle('q', !!q); document.querySelectorAll('.folw .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); document.querySelectorAll('.folw .wgh').forEach(h => { h.hidden = ![...document.querySelectorAll('.folw .wrr')].some(b => !b.hidden && b.dataset.g === h.dataset.g); }); return; }
   if (e.target.id === 'mwq') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.wrl .wrr').forEach(b => { b.hidden = !!q && !b.dataset.k.includes(q); }); return; }
   if (e.target.dataset.act === 'replay') { REPLAY.cut = e.target.value / 1000; const m = model(route()[1]); buildBouts(m); refreshSched(m).then(soft); }
 });

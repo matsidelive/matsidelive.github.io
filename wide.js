@@ -335,37 +335,61 @@ const WIDE = (() => {
     e.preventDefault(); }, { passive: false });
   const hpDraw = y => { LASTHTML = ''; render(true); hpTo(y); };
   const hpClose = () => { const y = HP && HP.home; hpSet(null); hpDraw(y); };
-  W.paneId = () => (W.on && HP && route()[0] === 'home' ? HP.id : null); // app.js home() keeps reading this event while it's open
+  // an event with no brackets yet, and the confirm screen, open in the events column too (Neil, 2026-12-29: "this screen and subsequent screen stay on the main page?
+  // assume this shoudl be the case until there is more information available"); once brackets post an event opens full screen
+  let CFH = null; const EVP = ['event', 'pm', 'addw'], evOf = id => Store.get().events[id] || (PV.has(id) ? M[id]?.info || preInfoOf(id) : null);
+  const preBr = (id, ev) => { const m = M[id]; if (m?.loaded) return !Object.keys(m.br || {}).length && !DUALS.is(m) && evState(m) === 'pre'; return !m?.nWts && !!ev && new Date(ev.start) > Date.now(); };
+  const paneFor = (id, ev) => (M[id]?.loaded ? DMEET.is(M[id]) || preBr(id, ev) : twoTeam(ev) || preBr(id, ev));
+  W.cfId = () => (W.on && HP && HP.k === 'cf' && route()[0] === 'home' ? HP.id : null);
+  W.cfShow = html => { CFH = [HP.id, html]; const el = $app.querySelector('.hpcf'); if (el) el.innerHTML = html; else { LASTHTML = ''; render(true); } };
+  W.cf = id => { if (!W.on || route()[0] !== 'home') return false; id = String(id); if (evOf(id) && Store.get().events[id]) return W.goEv(id); hpSet({ id, k: 'cf', home: HP ? HP.home : hpY() }); CFH = null; hpDraw(0); return true; };
+  W.goEv = id => { if (!W.on || route()[0] !== 'home') return false; id = String(id); const ev = evOf(id); if (!ev || !paneFor(id, ev)) { hpSet(null); return false; }
+    hpSet({ id, pg: twoTeam(ev) || (M[id]?.loaded && DMEET.is(M[id])) ? 'dm' : 'event', rest: [], home: HP ? HP.home : hpY() }); hpDraw(0); return true; };
+  W.paneId = () => (W.on && HP && HP.k !== 'cf' && route()[0] === 'home' ? HP.id : null); // app.js home() keeps reading this event while it's open
+  const full = () => { const id = HP.id; hpSet(null); setTimeout(() => { location.hash = `#e/${id}/event`; }, 0); return null; };
   function hpBody() { // the column's content, or null when no dual is open
-    if (!HP) return null; const id = HP.id, ev = Store.get().events[id]; if (!ev) { hpSet(null); return null; }
-    const m = model(id), bar = (tag, tabs) => `<div class="hpt"><b data-hp="back" role="button" aria-label="Back"><i>‹</i>${E(tag)}</b><div><span class="hpn">${E(ev.title || '')}</span><span class="hps">${hpWhen(m, ev)}</span></div></div>${tabs || ''}`;
+    if (!HP) return null; const id = HP.id;
+    if (HP.k === 'cf') { if (!CFH || CFH[0] !== id) { if (!CFH || CFH[2] !== id) { CFH = [null, '', id]; setTimeout(() => { if (W.cfId() === id) confirmScreen(id); }, 0); } } return `<div class="hpt"><b data-hp="back" role="button" aria-label="Back"><i>‹</i>Confirm</b><div><span class="hpn">Add an event</span></div></div><div class="hpcf">${CFH && CFH[0] === id ? CFH[1] : '<div class="whnone">Loading…</div>'}</div>`; }
+    const ev = evOf(id); if (!ev) { hpSet(null); return null; }
+    const m = model(id), bar = (tag, tabs) => `<div class="hpt"><b data-hp="back" role="button" aria-label="Back"><i>‹</i>${E(tag)}</b><div><span class="hpn">${E(ev.title || '')}</span><span class="hps">${hpWhen(m, ev)}</span></div></div>${tabs || ''}${PV.on(id) ? `<div class="hpv"><b>Preview</b><button data-act="pvadd" data-id="${E(id)}">Add to My Events</button></div>` : ''}`;
     if (!m.loaded) {
-      if (m.err && !m.loading) return bar('Dual') + `<div class="err">${E(m.err)}</div><button class="btn" data-hp="retry">Try again</button>`;
-      if (!m.loading) m.loading = loadEvent(id).then(() => { m.loading = null; if (W.paneId() === id) render(true); });
-      return bar('Dual') + '<div class="whnone">Loading…</div>';
+      if (m.nWts && !twoTeam(ev)) return full(); // brackets are posted: its own screen, full size
+      const t0 = twoTeam(ev) ? 'Dual' : 'Event'; if (m.err && !m.loading) return bar(t0) + `<div class="err">${E(m.err)}</div><button class="btn" data-hp="retry">Try again</button>`;
+      if (!m.loading) m.loading = loadEvent(id).then(() => { m.loading = null; if (evOpen(id)) render(true); });
+      return bar(t0) + loadingCard(m);
     }
-    if (!DMEET.is(m)) { hpSet(null); setTimeout(() => { location.hash = `#e/${id}/event`; }, 0); return null; } // no lineup for it: its own screen, full size
+    if (!DMEET.is(m)) {
+      if (Object.keys(m.br || {}).length || DUALS.is(m) || evState(m) !== 'pre') return full();
+      startPolling(id); const pg = EVP.includes(HP.pg) ? HP.pg : 'event', rest = HP.rest || [];
+      return bar(pg === 'pm' ? rest[0] : pg === 'addw' ? 'Add' : 'Event') + `<div class="hpe">${bodyOf(pg === 'pm' ? PM.page(id, m, rest) : pg === 'addw' ? addwPage(id, m) : eventTab(id, m))}</div>`;
+    }
+    if (EVP.includes(HP.pg)) hpSet({ ...HP, pg: 'dm', rest: [] });
     startPolling(id);
     const tabs = `<nav class="hpk">${DMEET.tabs(m).map(([k, l]) => `<a href="#e/${E(id)}/${k}" class="${HP.pg === k || (HP.pg === 'dmw' && k === 'dm') ? 'on' : ''}">${E(l)}</a>`).join('')}</nav>`;
     return bar(HP.pg === 'dmw' ? HP.rest[0] : 'Dual', tabs) + bodyOf(DMEET.page(id, m, HP.pg, HP.rest || []));
   }
   function hpWhen(m, ev) {
-    const i = m.info || ev, st = m.loaded && DMEET.is(m) ? evState(m) : '', where = i.venue || i.city || '';
+    const i = m.info || ev, st = m.loaded && m.info ? evState(m) : '', where = i.venue || i.city || '';
     return [st === 'final' ? 'FINAL' : st === 'live' ? '<b class="lv"><span class="rdot"></span>LIVE</b>' : '', i.start ? E(fmtSpan(i.start, i.end, i.tz, i.days)) + (st === 'final' || st === 'live' ? '' : ' · ' + E(fmtTime(i.start))) : '', where ? `<a href="${E(gmap(i))}" target="_blank" rel="noopener">${E(where)}</a>` : ''].filter(Boolean).join(' · ');
   }
   document.addEventListener('click', e => { if (!W.on || route()[0] !== 'home' || !e.target.closest || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); }, inP = e.target.closest('.whc.hpo'), a = e.target.closest('a[href]'), h = a ? a.getAttribute('href') : '';
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); }, inP = e.target.closest('.whc.hpo'), dh = e.target.closest('[data-act],[data-href]'), a = e.target.closest('a[href]'), h = a ? a.getAttribute('href') : dh && dh.dataset.href && !dh.dataset.act ? dh.dataset.href : '';
     if (HP && e.target.closest('[data-act="hsec"]')) return void hpClose(); // a count in the header: the list comes back, then goes to that section
     if (HP && a && h === '#home') { stop(); return hpClose(); } // the logo: My Events as it was
     if (inP) {
       const b = e.target.closest('[data-hp]'), f = e.target.closest('[data-act="followteam"]');
-      if (b) { stop(); if (b.dataset.hp === 'retry') { const m = model(HP.id); m.err = ''; m.loaded = false; return hpDraw(0); } if (HP.pg === 'dmw') { const y = HP.dm; hpSet({ ...HP, pg: HP.from || 'dm', rest: [], dm: 0 }); return hpDraw(y); } return hpClose(); }
+      if (b) { stop(); if (b.dataset.hp === 'retry') { const m = model(HP.id); m.err = ''; m.loaded = false; return hpDraw(0); } if (['dmw', 'pm', 'addw'].includes(HP.pg)) { const y = HP.dm; hpSet({ ...HP, pg: HP.from || (HP.pg === 'dmw' ? 'dm' : 'event'), rest: [], dm: 0 }); return hpDraw(y); } return hpClose(); }
       if (f) { stop(); toggleT(HP.id, f.dataset.v); return soft(); }
       if (h.startsWith('#wl/')) { hpSet({ ...HP, y: hpY() }); return; } // the lookup page takes the screen; its Back comes back here, at the same place
     } else if (e.target.closest('[data-act]') && !(a && a.contains(e.target.closest('[data-act]')) && a === e.target.closest('[data-act]'))) return; // ✕, ★ and the like keep their own action
+    const ad = h.match(/^#add\/(\w+)$/); if (ad && !e.target.closest('.whtm')) { stop(); LOG('opened', { event: ad[1], detail: 'confirm in My Events' }); return void W.cf(ad[1]); }
     const x = h.match(/^#e\/([^/]+)(?:\/([^/]+))?(?:\/(.+))?$/); if (!x || e.target.closest('.whtm')) return;
-    const id = decodeURIComponent(x[1]), ev = Store.get().events[id]; if (!ev) return;
-    if (inP ? id !== HP.id : !(M[id]?.loaded ? DMEET.is(M[id]) : twoTeam(ev))) return;
+    const id = decodeURIComponent(x[1]), ev = evOf(id); if (!ev || (typeof RPX !== 'undefined' && RPX.is(id))) return;
+    if ((inP && HP.k !== 'cf' && id !== HP.id) || !paneFor(id, ev)) return;
+    if (!(M[id]?.loaded ? DMEET.is(M[id]) : twoTeam(ev))) { // no brackets yet: the Event page, a potential matchup, Add a wrestler; a wrestler, a team and the other tabs take the screen and come back here
+      const pg = !x[2] || x[2] === 'auto' ? 'event' : x[2]; if (!EVP.includes(pg)) { if (inP) hpSet({ ...HP, y: hpY() }); return; }
+      stop(); if (inP && HP.k !== 'cf') { hpSet({ ...HP, pg, rest: x[3] ? x[3].split('/').map(decodeURIComponent) : [], dm: pg === 'event' ? 0 : HP.pg === 'event' ? hpY() : HP.dm }); return hpDraw(0); }
+      LOG('opened event', { event: id, title: ev.title, detail: 'in My Events' }); return void W.goEv(id); }
     stop(); const pg = ['ta', 'tb', 'dmw'].includes(x[2]) ? x[2] : 'dm', rest = pg === 'dmw' && x[3] ? [decodeURIComponent(x[3])] : [];
     if (inP) { const pick = HP.pg === 'dmw' && pg === 'dmw'; hpSet({ ...HP, pg, rest, dm: pick ? HP.dm : pg === 'dmw' ? hpY() : 0 }); return hpDraw(pick ? hpY() : 0); }
     LOG('opened dual', { event: id, title: ev.title, detail: 'in My Events' }); hpSet({ id, pg, rest, home: HP ? HP.home : hpY() }); hpDraw(0);

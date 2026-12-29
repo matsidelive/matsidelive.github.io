@@ -248,7 +248,7 @@ const PM = (() => {
     if (Object.keys(m.br || {}).length) { m.pmOn = false; return; }
     try { const r = await FLO.potential(m.id, m.ui.pmO); m.pmOn = r.on; if (r.pm) m.pm = JSON.parse(JSON.stringify(r.pm).replace(/`/g, '’')); } catch (e) {}
   }
-  async function need(m) { if (m.pmBusy) return; m.pmBusy = true; await load(m); m.pmBusy = false; m.pmTry = (m.pmTry || 0) + 1; if (route()[1] === m.id) render(); }
+  async function need(m) { if (m.pmBusy) return; m.pmBusy = true; await load(m); m.pmBusy = false; m.pmTry = (m.pmTry || 0) + 1; if (evOpen(m.id)) render(true); }
   const isFw = (P, r, g) => r[1] && (g.pid === r[1] || (g.pids || []).includes(r[1])) || (nameEq(r[2], fwPlain(g.name)) && teamEq(P.t[r[0]][0], g.team));
   const fwPlain = n => String(n || '').replace(/\s*\(\d+\)\s*$/, '');
   const follow = (P, r) => (Store.get().fw || []).find(g => isFw(P, r, g));
@@ -290,9 +290,9 @@ const PM = (() => {
     return `<div class="pmx${on ? ' on' : ''}"><button class="ph" aria-expanded="${on}" onclick="PM.open('${E(m.id)}')"><b>Potential matchups</b><i class="${on ? 'up' : ''}"></i></button>${on ? (m.pm ? list(m) : '<div class="pl">Loading…</div>') : ''}</div>`;
   }
   const M = x => model(x);
-  function open(x) { const m = M(x); m.ui.pmO = !m.ui.pmO; if (m.ui.pmO) LOG('potential matchups', { event: m.info?.title }); render(); }
-  function pick(x, w) { const m = M(x); m.ui.pmW = w; m.ui.pmAll = ''; render(); }
-  function all(x, w) { const m = M(x); m.ui.pmAll = m.ui.pmAll === w ? '' : w; render(); }
+  function open(x) { const m = M(x); m.ui.pmO = !m.ui.pmO; if (m.ui.pmO) LOG('potential matchups', { event: m.info?.title }); render(!!inPane()); }
+  function pick(x, w) { const m = M(x); m.ui.pmW = w; m.ui.pmAll = ''; render(!!inPane()); }
+  function all(x, w) { const m = M(x); m.ui.pmAll = m.ui.pmAll === w ? '' : w; render(!!inPane()); }
   function leave() { Y = [location.hash, scY()]; WL.ret = location.hash.slice(1); }
   function page(ev, m, rest) { // one matchup: the dual matchup page's body
     const [w, ka, kb] = rest, back = [`e/${ev}/event`, 'Event'], out = b => shell({ ev: m.info.title, title: w, tabs: true, id: ev, active: 'event', back, body: `<div class="dmx">${b}</div>` });
@@ -304,7 +304,7 @@ const PM = (() => {
       got[k] = { busy: 1 };
       wlAsk({ id: k }).then(async r => { // 0 = the Mac has a newer list than this phone
         got[k] = r && r.m ? { x: JSON.parse(JSON.stringify(r.m).replace(/`/g, '’')) } : { err: 1 }; if (r && !r.m) await load(m);
-        if (location.hash.startsWith(`#e/${ev}/pm/`)) render();
+        if (location.hash.startsWith(`#e/${ev}/pm/`) || inPane() === ev) render(true);
       });
     }
     const p = r => [r[1], r[2], r[3], r[4], r[5], 0, [], []];

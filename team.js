@@ -17,7 +17,12 @@ const TEAM = (() => {
 
   // ---- styles: the bar rules ride here (My Events' two tabs, the team bar, My Events one size on every bar: html.dcw only); the pages' own sheet is
   // team.css, switched on only while a team page is drawn
-  const BARCSS = `html.dcw:not(.wide) .tabs .tab.dc{display:block}
+  // The team section's colors, one line per color theme (Neil, 2026-12-29: "color theme not working with team screens", and later "other users with different teams to edit colors for a
+  // different team"): team.css and teamx.css name only these (tools/team_palette.py), so a new scheme is one more line here plus its theme.js entry.
+  const PAL = `html.dcw{--tm-acc:#3b82f6;--tm-acc2:#60a5fa;--tm-tint:rgba(59,130,246,.12);--tm-c1:#111827;--tm-c2:#13203c;--tm-chip:#172033;--tm-open:#0e1626;--tm-in:#0c1322;--tm-hair:#172033;--tm-on:#fff;--tm-dim:#64748b;--tm-seg:#c3cbd7;--tm-faint:#334155}
+html.dcw[data-theme="bk"]{--tm-acc:#f97316;--tm-acc2:#fb923c;--tm-tint:rgba(249,115,22,.10);--tm-c1:#171513;--tm-c2:#241a12;--tm-chip:#1f1c19;--tm-open:#1a1714;--tm-in:#121010;--tm-hair:#231f1c;--tm-on:#0d0c0b;--tm-dim:#7d756c;--tm-seg:#c9c2b8;--tm-faint:#4a443e}
+`;
+  const BARCSS = PAL + `html.dcw:not(.wide) .tabs .tab.dc{display:block}
 html.dcw:not(.wide) .tabs .tab.dc i.dci{width:34px;display:flex;align-items:center;justify-content:center}
 html.dcw:not(.wide) .tabs .tab.dc img.dctab{height:22px;display:block}
 html.dcw:not(.wide) .tabs .tab.dcl{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
@@ -44,11 +49,10 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     document.head.appendChild(css);
   }
   sheets();
-  // a team page is on the screen, or no longer: its sheet, its class and its colors (always black, orange and white: theme.js) go on and off together
+  // a team page is on the screen, or no longer: its sheet, its class go on and off together; its colors follow the person's theme (Neil, 2026-12-29)
   function sync(inTeam) {
     if (inTeam === IN) return; IN = inTeam; sheets();
     H.classList.toggle('teamsec', IN); for (const l of [css, font]) if (l) l.media = IN ? 'all' : 'not all';
-    if (typeof THEME !== 'undefined') { try { const p = THEME.force(IN ? 'bk' : null); p && p.catch && p.catch(() => {}); } catch (e) {} } // theme.js: the black and orange scheme while a team page shows, the person's own pick everywhere else
     if (!IN) { KEY = 0; CURH = ''; }
   }
   let rdT = 0; // pieces arrive in bursts (a dozen saved copies at once on a second open): one redraw for the burst
@@ -226,9 +230,10 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     return `<a${rowA(n)} data-sh="· ${md(d)}${end}"><b class="tks">UPCOMING</b><span>· ${dlab(d)}${end}</span></a>`;
   }
   function headT(tag, strip, back) {
+    if (!back && ['Schedule', 'Roster', 'Stats', 'Matchups'].includes(tag)) back = 'tm'; // every screen has a ‹ (Neil, 2026-12-29)
     const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     const sea = typeof all('season') === 'string' ? all('season') : '';
-    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? `<a class="hbk" href="#${back === 'home' ? 'home' : 'back'}" aria-label="${back === 'home' ? 'My Events' : 'Back'}">‹</a>` : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header>`;
+    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? `<a class="hbk" href="#${back === true ? 'back' : back}" aria-label="${back === 'home' ? 'My Events' : back === 'tm' ? 'Team' : 'Back'}">‹</a>` : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header>`;
   }
   function shellT(tag, active, body, strip, back) {
     if (CAP) { CAP.strip = strip || ''; CAP.body = cssOk ? body : ''; return '\u0002' + E(tag) + '\u0003'; } // a pane on a big screen: its title bar, strip and content, not a whole screen
@@ -330,9 +335,9 @@ ${p} .xdqf span.ow{line-height:1.2}`;
 html.wide .whtm>.tid{margin-top:0}
 html.wide .whtm .tnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 0}
 html.wide .whtm .tnav a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--mut);font:700 11px Inter,-apple-system,sans-serif;text-decoration:none}
-html.wide .whtm .tnav a i{display:block;width:22px;height:22px;color:#f97316}html.wide .whtm .tnav a svg{width:22px;height:22px;display:block}
+html.wide .whtm .tnav a i{display:block;width:22px;height:22px;color:var(--tm-acc)}html.wide .whtm .tnav a svg{width:22px;height:22px;display:block}
 html.wide .whtm .dh2>span:first-child{font:800 11px Inter,-apple-system,sans-serif;letter-spacing:.08em;color:var(--t2)}
-html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700 12.5px Inter,-apple-system,sans-serif;color:#fb923c;text-decoration:none}` + noCut(COLP);
+html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700 12.5px Inter,-apple-system,sans-serif;color:var(--tm-acc2);text-decoration:none}` + noCut(COLP);
   const selList = t => { const out = []; let d = 0, cur = ''; for (const c of t) { if (c === '(') d++; if (c === ')') d--; if (c === ',' && !d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
   function scopeCss(t) {
     let out = '', i = 0;
@@ -342,7 +347,7 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
       else if (/^@(media|container|supports)/.test(sel)) out += sel + '{' + scopeCss(body) + '}\n';
       else if (sel[0] === '@') out += sel + '{' + body + '}\n';
       else { const l = selList(sel).map(x => x.trim()).filter(x => x && !(x.indexOf('#app') === 0 || x.includes('.tabs') || x.includes('.top.evh') || x.includes('.evh.bnd') || x.indexOf('html.dcw') === 0))
-          .map(x => (x === 'html.teamsec' ? COLP + '.tmk' : x.indexOf('html.teamsec ') === 0 ? COLP + '.tmk ' + x.slice(13) : COLP + ' ' + x));
+          .map(x => x.replace('html.teamsec[data-theme="bk"]', 'html.teamsec')).map(x => (x === 'html.teamsec' ? COLP + '.tmk' : x.indexOf('html.teamsec ') === 0 ? COLP + '.tmk ' + x.slice(13) : COLP + ' ' + x));
         if (l.length) out += l.join(',') + '{' + body + '}\n'; } }
     return out;
   }
@@ -808,12 +813,12 @@ html.wide #app>.body.wsplit.tm3{overflow-x:auto;overflow-y:hidden;overscroll-beh
 html.wide .tm3>.tp{flex:1 1 0;min-width:350px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 html.wide .tm3>.tp.ov{-webkit-mask-image:none;mask-image:none}
 html.wide .tm3>.tprz{flex:none;position:relative;align-self:stretch;width:14px;margin:0 -14px;cursor:col-resize;z-index:5;touch-action:none}
-html.wide .tm3>.tprz::after{content:'';position:absolute;top:50%;left:5px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#4a433c;transition:background .15s}
-html.wide .tm3>.tprz:hover::after,html.wide .tm3>.tprz.on::after{background:#f97316}
+html.wide .tm3>.tprz::after{content:'';position:absolute;top:50%;left:5px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:var(--tm-faint);transition:background .15s}
+html.wide .tm3>.tprz:hover::after,html.wide .tm3>.tprz.on::after{background:var(--tm-acc)}
 html.tprzing,html.tprzing *{cursor:col-resize!important;user-select:none;-webkit-user-select:none}
 @media (pointer:coarse){html.wide .tm3>.tprz{width:26px;margin:0 -20px}html.wide .tm3>.tprz::after{left:11px}}
 @container (max-width:336px){html.wide .tm3 .tpb .xlsr{font-size:11.5px}html.wide .tm3 .tpb .xlsr.h{font-size:8.5px;letter-spacing:-.04em}html.wide .tm3 .tpb .xlsr .t{font-size:10px;letter-spacing:0}html.wide .tm3 .tpb .xdqf{gap:8px;font-size:12.5px}html.wide .tm3 .tpb .xbr{grid-template-columns:92px 76px minmax(0,1fr) 10px;font-size:12px}html.wide .tm3 .tpb .xsb{grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr)}html.wide .tm3 .tpb .xsb .tx b{font-size:15px}html.wide .tm3 .tpb .xsb .n{font-size:28px}html.wide .tm3 .tpb .xsb .s{padding:6px 8px;gap:6px}html.wide .tm3 .tpb .xerh,html.wide .tm3 .tpb .xer{padding-left:8px;padding-right:8px;grid-template-columns:26px minmax(0,1fr) 66px minmax(0,1fr)}html.wide .tm3 .tpb .xer .p .n{font-size:12px}html.wide .tm3 .tpb .xer.ff .r{font-size:12px}}
-html.wide .tp>.tph{flex:none;display:flex;align-items:stretch;height:36px;background:linear-gradient(180deg,#1f1c19,#171513);border-bottom:1px solid var(--line)}
+html.wide .tp>.tph{flex:none;display:flex;align-items:stretch;height:36px;background:linear-gradient(180deg,var(--tm-chip),var(--tm-c1));border-bottom:1px solid var(--line)}
 html.wide .tp>.tph>b{display:flex;align-items:center;gap:7px;padding:0 24px 0 14px;background:linear-gradient(90deg,#a9461a 0%,#d55d1d 60%,#e4691f 100%);clip-path:polygon(0 0,100% 0,calc(100% - 11px) 100%,0 100%);font:italic 800 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.07em;color:#fff;text-transform:uppercase;white-space:nowrap}
 html.wide .tp>.tph>b[data-tm]{cursor:pointer}
 html.wide .tp>.tph>b>i{font-style:normal;font-size:17px;line-height:1;margin-top:-2px}

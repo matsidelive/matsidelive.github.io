@@ -5,7 +5,7 @@
 // changed (tools/theme_build.py: run it before every publish that changes app.css), laid over app.css: the same rules in the same order, so the later sheet wins.
 // A device fetches it only when it first uses it; after that it is switched with the link's media ("all" / "not all"), which is instant.
 // The pick is kept in the Store (msl.theme: absent for Blue, "bk"), so it follows the person's profile to their other devices as the Suggestions switches do.
-// THEME.force(k) is a section's own scheme (the team section is always black and orange): not saved; THEME.force(null) gives the screen back to the person's pick.
+// THEME.force(k) is a section's own scheme (none uses one since 2026-12-29: the team section follows the pick): not saved; THEME.force(null) gives the screen back to the person's pick.
 // index.html's head has a three-line copy of the start of this, so a saved pick is on before the first paint.
 const THEME = (() => {
   const LIST = [['', 'Blue'], ['bk', 'Black and orange']], BAR = { '': '#0b1120', bk: '#0d0c0b' }; // BAR: the browser's own bar color (theme-color)

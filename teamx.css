@@ -2,7 +2,7 @@
    Every rule starts html.teamsec (a team page is on the screen), so no other screen can pick one up. Black, orange and white; LIVE is the only yellow;
    a win is bright and a loss dimmed, never green or red. Layout after the reviewed mock (Mockups/source/team-section/t2_d.css). */
 html.teamsec .evh.bnd .evb>b>.xbt{color:inherit;text-decoration:none}
-html.teamsec .xid{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:linear-gradient(100deg,#171513 40%,#241a12);border-radius:14px;padding:9px 12px;min-height:58px;box-sizing:border-box}
+html.teamsec .xid{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:linear-gradient(100deg,var(--tm-c1) 40%,var(--tm-c2));border-radius:14px;padding:9px 12px;min-height:58px;box-sizing:border-box}
 html.teamsec .xid .tlg{width:38px;height:38px}
 html.teamsec .xid .tx{flex:1;min-width:0}
 html.teamsec .xid b{display:block;font:italic 800 20px/22px 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#f8fafc;white-space:nowrap;overflow:hidden}
@@ -27,7 +27,7 @@ html.teamsec .xsb .n{flex:none;font:700 32px/1 'Barlow Condensed',sans-serif;col
 html.teamsec .xsb .s.lo .tx b,html.teamsec .xsb .s.lo .n{color:var(--dim)}
 html.teamsec .xsb .m{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center}
 html.teamsec .xsb .m b{font:italic 800 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--hi);white-space:nowrap}
-html.teamsec .xsb .m b.pd{color:#fb923c}
+html.teamsec .xsb .m b.pd{color:var(--tm-acc2)}
 html.teamsec .xsb .m b.tc{color:var(--mut)}
 html.teamsec .xsb .m b.lv{display:flex;align-items:center;gap:5px;color:var(--live,#facc15)}
 
@@ -43,12 +43,12 @@ html.teamsec .xlsr.h{height:16px;font-size:10.5px;color:var(--mut)}
 html.teamsec .xlsr .xtt{font-size:14.5px;border-left:1px solid var(--line)}
 html.teamsec .xlsr.h .xtt{font-size:10.5px}
 html.teamsec .xlsr.lo .t,html.teamsec .xlsr.lo .xtt{color:var(--dim)}
-html.teamsec .xlsr i{font-style:normal;color:#4a443e}
+html.teamsec .xlsr i{font-style:normal;color:var(--tm-faint)}
 html.teamsec .xdqf{display:flex;align-items:center;gap:12px;height:30px;padding:0 10px;border-top:1px solid var(--line);font:700 13.5px 'Barlow Condensed',sans-serif;color:var(--hi);white-space:nowrap;overflow:hidden}
 html.teamsec .xdqf span{flex:none}
 html.teamsec .xdqf span.ow{flex:0 1 auto;min-width:0;overflow:hidden}
 html.teamsec .xdqf small{font:italic 800 10.5px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--mut);margin-right:4px}
-html.teamsec .xdqf .go{margin-left:auto;font:700 12.5px Inter,-apple-system,sans-serif;color:#fb923c}
+html.teamsec .xdqf .go{margin-left:auto;font:700 12.5px Inter,-apple-system,sans-serif;color:var(--tm-acc2)}
 @media (max-width:360px){html.teamsec .xlsr{font-size:11.5px}html.teamsec .xlsr.h{font-size:8.5px;letter-spacing:-.04em}html.teamsec .xlsr .t{font-size:10px;letter-spacing:0}html.teamsec .xdqf{gap:8px;font-size:12.5px}}
 
 /* every weight: weight | Davie | result and the running team score | the other team */
@@ -64,7 +64,7 @@ html.teamsec .xer .xwt{font:700 15px 'Barlow Condensed',sans-serif;color:var(--h
 html.teamsec .xer .p{display:flex;align-items:baseline;gap:4px;min-width:0}
 html.teamsec .xer .p .n{flex:0 1 auto;min-width:0;font-size:12.5px;line-height:1.15;font-weight:700;color:var(--hi);overflow-wrap:anywhere}
 html.teamsec .xer .p .n.lo{color:var(--dim);font-weight:600}
-html.teamsec .xer .p .tp{flex:none;font:700 13px 'Barlow Condensed',sans-serif;color:#fb923c}
+html.teamsec .xer .p .tp{flex:none;font:700 13px 'Barlow Condensed',sans-serif;color:var(--tm-acc2)}
 html.teamsec .xer .r{text-align:center;font:700 13.5px/1.05 'Barlow Condensed',sans-serif;color:var(--hi);white-space:nowrap}
 html.teamsec .xer .r small{display:block;font:700 10.5px/1.1 Inter,-apple-system,sans-serif;color:var(--dim);margin-top:2px}
 html.teamsec .xer .r.xvs{font:italic 700 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:var(--dim)}
@@ -84,11 +84,11 @@ html.teamsec .xwr .xpl.rc{font-size:15px;color:var(--mut)}
 html.teamsec .xwr .xpl.sm{font:600 12px Inter,-apple-system,sans-serif;color:var(--mut)}
 html.teamsec .xwr i{display:block}
 html.teamsec .xwr i.chev{width:7px;height:7px;border-right:1.6px solid var(--dim);border-bottom:1.6px solid var(--dim);transform:rotate(45deg);margin:-4px 0 0 2px;box-sizing:border-box}
-html.teamsec .xwr.open i.chev{transform:rotate(-135deg);margin-top:4px;border-color:#f97316}
-html.teamsec .xwr.open{background:#1f1c19}
+html.teamsec .xwr.open i.chev{transform:rotate(-135deg);margin-top:4px;border-color:var(--tm-acc)}
+html.teamsec .xwr.open{background:var(--tm-chip)}
 html.teamsec .xwr.lo .tx b{color:var(--dim);font-weight:600}
-html.teamsec .xbl{background:#121010;box-shadow:inset 3px 0 0 #f97316;border-top:1px solid var(--line)}
-html.teamsec .xbr{display:grid;grid-template-columns:104px 84px minmax(0,1fr) 10px;gap:6px;align-items:center;min-height:28px;padding:0 12px 0 14px;border-top:1px solid #231f1c;font-size:12.5px;color:var(--fg);text-decoration:none}
+html.teamsec .xbl{background:var(--tm-in);box-shadow:inset 3px 0 0 var(--tm-acc);border-top:1px solid var(--line)}
+html.teamsec .xbr{display:grid;grid-template-columns:104px 84px minmax(0,1fr) 10px;gap:6px;align-items:center;min-height:28px;padding:0 12px 0 14px;border-top:1px solid var(--tm-hair);font-size:12.5px;color:var(--fg);text-decoration:none}
 html.teamsec .xbl>.xbr:first-child{border-top:0}
 html.teamsec .xbr span{min-width:0;white-space:nowrap;overflow:hidden}
 html.teamsec .xbr .xrd{color:var(--mut)}
@@ -122,7 +122,7 @@ html.teamsec .xmv .a,html.teamsec .xmv .b{min-height:28px;display:flex;align-ite
 html.teamsec .xmv .a.on,html.teamsec .xmv .b.on{border:1px solid var(--line);background:var(--card)}
 html.teamsec .xmv .b{justify-content:flex-end}
 html.teamsec .xmv .a.nt,html.teamsec .xmv .b.nt{color:var(--mut);font-weight:600}
-html.teamsec .xmv i{font:700 15px 'Barlow Condensed',sans-serif;font-style:normal;color:#fb923c;margin-left:6px}
+html.teamsec .xmv i{font:700 15px 'Barlow Condensed',sans-serif;font-style:normal;color:var(--tm-acc2);margin-left:6px}
 html.teamsec .xmv .c{text-align:center;font:600 11.5px Inter,-apple-system,sans-serif;color:var(--mut);font-variant-numeric:tabular-nums}
 html.teamsec .xmv.ch .a,html.teamsec .xmv.ch .b{color:var(--dim);font-weight:600;min-height:20px}
 html.teamsec .xmv.ch .c{color:var(--dim);font-size:10.5px}
@@ -139,5 +139,5 @@ html.teamsec .xl>.xar:first-child{border-top:0}
 html.teamsec .xar small{font:italic 800 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
 html.teamsec .xar b{display:block;font-size:14px;line-height:18px;font-weight:700;color:var(--hi)}
 html.teamsec .xar span{display:block;font-size:12px;line-height:15px;color:var(--mut)}
-html.teamsec a.xab{display:block;text-align:center;margin:18px 0 0;font-size:12.5px;font-weight:700;color:#fb923c;text-decoration:none}
+html.teamsec a.xab{display:block;text-align:center;margin:18px 0 0;font-size:12.5px;font-weight:700;color:var(--tm-acc2);text-decoration:none}
 @media (max-width:360px){html.teamsec .xsb{grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr)}html.teamsec .xsb .tx b{font-size:15px}html.teamsec .xsb .n{font-size:28px}html.teamsec .xsb .s{padding:6px 8px;gap:6px}html.teamsec .xerh,html.teamsec .xer{padding-left:8px;padding-right:8px}html.teamsec .xer .p .n{font-size:12px}html.teamsec .xerh,html.teamsec .xer{grid-template-columns:26px minmax(0,1fr) 66px minmax(0,1fr)}html.teamsec .xer.ff .r{font-size:12px}}

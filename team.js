@@ -228,7 +228,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   function headT(tag, strip, back) {
     const mn = `<button class="hs hmenu bmn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button>`;
     const sea = typeof all('season') === 'string' ? all('season') : '';
-    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? '<a class="hbk" href="#back" aria-label="Back">‹</a>' : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header>`;
+    return `<header class="top evh bnd"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(C.title)}</span></div><div class="evs">${sea ? E(sea) + '  |  ' : ''}${E(C.school)}</div></div></div><div class="evb"><b>${back ? `<a class="hbk" href="#${back === 'home' ? 'home' : 'back'}" aria-label="${back === 'home' ? 'My Events' : 'Back'}">‹</a>` : ''}${E(tag)}</b><span><span class="evt"><span class="tmid">${VER ? status() : ''}</span></span></span>${mn}</div>${strip || ''}</header>`;
   }
   function shellT(tag, active, body, strip, back) {
     if (CAP) { CAP.strip = strip || ''; CAP.body = cssOk ? body : ''; return '\u0002' + E(tag) + '\u0003'; } // a pane on a big screen: its title bar, strip and content, not a whole screen
@@ -314,7 +314,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const coming = up.length > 1 ? h2('Coming up', '<a class="go" href="#tm/sched">Schedule ›</a>') + '<div class="sl sea">' + up.slice(1, 4).map(s => crow(s, today, null, { attr: rowA(s) })).join('') + '</div>' : '';
     return ident + (mid || '') + next + h2('Season', '<a class="go" href="#tm/stats">Stats ›</a>') + tiles('boys') + tiles('girls') + lastRows() + coming + following() + (bare ? '' : xF()); // TEAMX
   }
-  function homePage() { const b = homeBody(); return shellT('Team', 'team', b == null ? waitB() : b); }
+  function homePage() { const b = homeBody(); return shellT('Team', 'team', b == null ? waitB() : b, '', 'home'); } // ‹ TEAM goes to My Events (Neil, 2026-12-29)
   // My Events on iPad, Mac and PC: the team's column (wide.js). Team home's own blocks, and the way into every team screen.
   // Its styles are team.css itself, read once with this version's ?v and held inside the column here (every rule under html.wide .whtm; the 340 px rules follow
   // the column's own width; the black, orange and white only where the person's theme is black), so there is no second file to fall out of step.
@@ -883,7 +883,7 @@ html.wide .tp>.fstrip+.tpb{padding-top:8px}
         const m = /\u0002([\s\S]*?)\u0003/.exec(o), tag = (m ? m[1] : 'Team').replace(/<[^>]*>/g, '').replace(/‹/g, '').trim(), deep = p.st.length > 1;
         h += `<section class="tp" data-p="${i}"${w3Css(i)}><div class="tph"><b${deep ? ' data-tm="pback" role="button" aria-label="Back"' : ''}>${deep ? '<i>‹</i>' : ''}${tag}</b></div>${c.strip}<div class="tpb" data-p="${i}">${c.body}</div></section>${i < 2 ? `<i class="tprz${RZ3 && RZ3.mv && RZ3.i === i ? ' on' : ''}" data-p="${i}" title="Drag to resize · double-click to reset"></i>` : ''}`; });
     } finally { CAP = null; ACC3 = null; ctxIn(own); }
-    return headT('Team', '', false) + `<main class="body wsplit tm3">${cssOk ? h : ''}</main>` + bar('team');
+    return headT('Team', '', 'home') + `<main class="body wsplit tm3">${cssOk ? h : ''}</main>` + bar('team');
   }
   function nav3(p, h, rp) { // open a team screen in a pane: on top of what it shows, or in its place (Coming up | Results, a Roster view, a lineup pick)
     h = String(h || '').replace(/^#/, ''); const t = top3(p); if (!/^tm\/./.test(h) || t.r === h) return;

@@ -686,7 +686,7 @@ function shell({ ev = 'MatSideLIVE', title, label, meta = '', back, tabs, id, ac
     return `<header class="top evh bnd hmb"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>My Events</span></div><div class="evs">${E(today)}</div>${HOMECNT.length ? `<div class="hcnt">${HOMECNT.map(([k, n, l]) => `<a class="${k}" data-act="hsec" data-v="${k}"><b>${n}</b><span>${l}</span></a>`).join('<i></i>')}</div>` : ''}</div>${mn}</div></header><main class="body">${body}</main>${rp}${tb}`; }
   if (logo === 'home') return `<header class="top hmh"><button class="hs hmenu" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${(ACC.menu().dot || ALERTS.n) ? '<i class="accd mdot"></i>' : ''}</button><img class="logo hm" src="img/wordmark.png" alt="MatSideLIVE"><div class="hmr"><b>${E(title.toUpperCase())}</b><span>${E(meta || '')}</span></div></header><main class="body">${body}</main>${rp}${tb}`;
   // screens outside an event: the slim band of the event screens, title in place of the tournament name (Neil, 2026-12-15: "Header too big")
-  if (!logo && !id && ev === 'MatSideLIVE') { const bkP = back && back[0] !== 'home' ? `<a class="hpbk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
+  if (!logo && !id && ev === 'MatSideLIVE') { const bkP = back ? `<a class="hpbk" href="#${E(back[0])}">‹ ${E(back[1])}</a>` : '';
     return `<header class="top evh bnd hpl"><div class="ebd"><a class="hlogo" href="#home" aria-label="MatSideLIVE · My Events"><img src="img/wordmark.png" alt="MatSideLIVE"></a><i class="eslash"></i><div class="ett"><div class="evn one"><span>${E(title)}</span></div>${meta ? `<div class="evs">${meta}</div>` : ''}</div>${bkP}</div></header><main class="body">${body}</main>${rp}${tb}`; }
   return `<header class="top">${bk}${lg}<div class="tt">${E(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</header><main class="body">${body}</main>${rp}${tb}`;
 }
@@ -967,7 +967,7 @@ try { localStorage.removeItem('msl_suglt'); } catch (e) {} // Maybe later lasts 
 
 function home() {
   stopPolling();
-  SR = { ...SR, q: '', res: null, busy: false, err: '', st: null }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
+  if (!(SR.pane && WIDE.on)) SR = { ...SR, q: '', res: null, busy: false, err: '', st: null, pane: false }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
   const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
   const now = Date.now();
   const grp = { live: [], today: [], soon: [], ended: [], prev: [] }, day = new Date().toDateString();
@@ -1179,14 +1179,20 @@ let SR = { q: '', res: null, busy: false, when: 'all', st: null, err: '', live: 
 // 14 days, then every event's place, weights and live state) was taken off (Neil, 2026-12-08: "just kind of distracting and
 // creates a load on the app"). loadNear()/nearSection() were removed 2026-12-22 (dead code pass).
 const QX = `<button type="button" class="qclr" data-act="qclr" aria-label="Clear"><svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="9" fill="#475569"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="#0b1020" stroke-width="2" stroke-linecap="round"/></svg></button>`; // our own clear button in every search box (Neil, 2026-12-15: the browser's ✕ differs by device)
-function addScreen() {
+// State: a list that drops down from the chip (Neil, 2026-12-29: "clicking on state doesnt dropdown"; each tap used to step to the next state)
+const stChip = () => (SR.sts || []).length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state" aria-haspopup="true">${SR.st || 'State'} ▾</button>` : '';
+function stDrop(chip) {
+  const r = chip.getBoundingClientRect(), W = 132, dn = innerHeight - r.bottom - 18, up = dn < 180 && r.top - 18 > dn;
+  const row = (v, l) => `<button class="stopt${(SR.st || '') === v ? ' on' : ''}" data-act="stset" data-v="${v}">${l}</button>`;
+  return `<div class="sheetbg stbg" data-act="closesheet"><div class="stdrop" data-stop="1" style="left:${Math.max(8, Math.min(r.left, innerWidth - W - 8))}px;width:${W}px;max-height:${Math.min(420, up ? r.top - 18 : dn)}px;${up ? `bottom:${innerHeight - r.top + 6}px` : `top:${r.bottom + 6}px`}">${row('', 'All states')}${SR.sts.map(x => row(x, x)).join('')}</div></div>`;
+}
+function addScreen(pane) { // pane: only the results, for the Add an event box on big-screen My Events (Neil, 2026-12-29: "can we not search / add event from the home page pane for wide screens?")
   const res = SR.res;
   let list = '';
   if (SR.busy) list = `<div class="load">${SR.mode ? E(SR.step || 'Finding events live now…') : 'Searching FloWrestling…'}</div>`;
   else if (res && (SR.mode === 'live' || SR.mode === 'local')) list = liveNowList(res);
   else if (res) {
     const now = Date.now(), wk = now + 7 * 864e5;
-    const states = [...new Set(res.filter(e => new Date(e.end) >= now - 864e5).map(e => (e.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort();
     // Only live and upcoming tournaments (Neil, 2026-12-08: "It does not need to return events from the past because it is only for
     // live in person or upcoming events that are tournament based"). Kept: not yet ended, or on today's date (Flo often gives no end
     // time). Duals and tri/quad meets by name are left out, the same test flo.js uses (multi-mat tournaments only).
@@ -1194,7 +1200,6 @@ function addScreen() {
     const isPast = e => new Date(e.end) < now && new Date(e.start).toDateString() !== today, cur = res.filter(e => liveOk(e)); // finished events too, listed after the upcoming ones (Neil, 2026-12-18: "Always sort upcoming first")
     const hidden = res.length - cur.length;
     let r = cur.filter(e => SR.when === 'all' || (!isPast(e) && new Date(e.start) <= wk));
-    if (SR.st) r = r.filter(e => e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
     // Match score against each way the search was run (as typed, spelled out, the town of an address); a word counts when an event's
     // name or place has a word starting with it, so part of a word works ("combat chri"). Every word matched = a full match.
     const terms = (SR.plan?.terms || [SR.q.toLowerCase()]).map(t => ({ phrase: t.trim(), words: t.split(/\s+/).map(w => w.replace(/[^a-z0-9]/g, '')).filter(Boolean) }));
@@ -1204,16 +1209,20 @@ function addScreen() {
     r.forEach(e => { const o = score(e); e._s = o.s; e._full = o.full; });
     if (r.some(e => e._full)) r = r.filter(e => e._full || e.atAddr); // keep only events that match every word, when there are any
     if (r.some(e => e.atAddr)) r = r.filter(e => e.atAddr); // an address: only events at that address, when there are any
+    SR.sts = [...new Set([...r.map(e => (e.place.match(/,\s*([A-Z]{2})\b/) || [])[1]), SR.st].filter(Boolean))].sort(); // the states of what is listed, past events too (2026-12-29)
+    if (SR.st) r = r.filter(e => e.place.match(new RegExp(',\\s*' + SR.st + '\\b')));
     // Live first (started and not over, or started today), then best match, then soonest (Neil, 2026-12-08: "live events showing first")
     const isLive = e => { const s = new Date(e.start), en = new Date(e.end); return now >= s && (now <= en || s.toDateString() === today); };
     const pa = r.filter(isPast).sort((a, b) => b._s - a._s || new Date(b.start) - new Date(a.start)).slice(0, 20); r = r.filter(e => !isPast(e));
     r.sort((a, b) => isLive(b) - isLive(a) || b._s - a._s || new Date(a.start) - new Date(b.start));
     const pill = e => { const s = new Date(e.start); return isLive(e) ? (s.toDateString() === today ? '<span class="pill live"><span class="rdot"></span>Today</span>' : '<span class="pill live"><span class="rdot"></span>Under way</span>') : s.toDateString() === today ? '<span class="pill">Today</span>' : isPast(e) ? '<span class="pill pst">Final</span>' : '<span class="pill">Upcoming</span>'; };
     const row = e => `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${twoTeam(e) && FLO.SRC === 'mac' ? 'Dual · ' : ''}${E(fmtDate(e.start, undefined, { month: 'short', day: 'numeric', year: 'numeric' }))} · ${E(e.place)}${e.atAddr && e.addr ? ' · ' + E(e.addr) : ''}</small></span><span class="r">${pill(e)}</span></a>`;
-    list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${states.length > 1 ? `<button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button>` : ''}</div>
-      ${r.length || !pa.length ? `<h3>${r.length} tournament${r.length === 1 ? '' : 's'} · live first, then soonest</h3>` : ''}` + r.slice(0, 60).map(row).join('') +
-      (r.length || pa.length ? '' : `<div class="mut" style="margin-top:8px">No tournament on Flo matches that.</div>`) + (pa.length ? `<h3${r.length ? ' style="margin-top:18px"' : ''}>Past events · ${pa.length}</h3>` + pa.map(row).join('') : '');
+    const rowP = !pane ? row : e => `<div class="evres">${row(e)}${Store.get().events[e.id] ? `<div class="sgb one"><a class="btn sec" href="#e/${E(e.id)}/event">In My Events · Open</a></div>` : `<div class="sgb two"><button class="sg1" data-act="nearadd" data-id="${E(e.id)}">Add</button><button data-act="preview" data-id="${E(e.id)}">Preview</button></div>`}</div>`;
+    list = `<div class="fchips" style="margin-top:12px"><button class="fc${SR.when === 'all' ? ' on' : ''}" data-act="when" data-v="all">All upcoming</button><button class="fc${SR.when === 'week' ? ' on' : ''}" data-act="when" data-v="week">This week</button>${stChip()}</div>
+      ${r.length || !pa.length ? `<h3>${r.length} tournament${r.length === 1 ? '' : 's'} · live first, then soonest</h3>` : ''}` + r.slice(0, 60).map(rowP).join('') +
+      (r.length || pa.length ? '' : `<div class="mut" style="margin-top:8px">No tournament on Flo matches that.</div>`) + (pa.length ? `<h3${r.length ? ' style="margin-top:18px"' : ''}>Past events · ${pa.length}</h3>` + pa.map(rowP).join('') : '');
   }
+  if (pane) return SR.err ? `<div class="err">${E(SR.err)}</div>` : list;
   const body = `<div class="adtop"><form data-act="search" class="qf${SR.q ? ' has' : ''}"><input id="q" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Event name, Flo link or event ID" value="${E(SR.q)}" autocomplete="off">${QX}<button type="button" class="qgo" data-act="qgo" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
     ${(res || SR.busy) && SR.mode !== 'local' ? `<button class="bk" style="margin-top:10px" data-act="clearsearch">‹ Clear search</button>` : `${`<div class="zor"><span>OR</span></div><form class="zrow" data-act="zip"><input id="zip" class="inp" inputmode="numeric" pattern="[0-9]*" maxlength="5" enterkeyhint="search" autocomplete="off" placeholder="ZIP code" value="${E(localStorage.getItem('msl_zip') || '')}"><button class="btn" type="button" data-act="zipgo">Search</button>${'geolocation' in navigator ? `<button class="zloc" type="button" data-act="zipme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="zlu">Use my</span><span class="zlm">My</span> location</button>` : ''}</form>${SR.err ? `<div class="mut" style="margin-top:6px;color:#fb923c">${E(SR.err)}</div>` : ''}`}`}
     ${SR.mode === 'local' && SR.head && !SR.busy ? `<div class="adsum">${E(SR.head)}</div>` : ''}</div>${list}`; // one box for both (Neil, 2026-12-08); doSearch opens a link or ID directly
@@ -1247,9 +1256,10 @@ function searchPlan(q) {
   const streetWords = street.toLowerCase().replace(/^\d+[a-z]?\s+/, '').replace(STREET, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2);
   return { qs, terms: qs.map(x => x.toLowerCase()), street: streetWords, zip };
 }
+const srDraw = () => { const r = route(); if (r[0] === 'home' && SR.pane) WIDE.evShow(); else if (r[0] === 'add' && !r[1]) draw(addScreen()); };
 async function doSearch(q) {
   const pid = /^\s*\d{5}(-\d{4})?\s*$/.test(q) ? null : FLO.parseId(q); if (pid) return go('add/' + pid); // five digits is a zip code; Flo event numbers run 7-8 digits
-  SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null, mode: '' }; draw(addScreen());
+  SR = { ...SR, q, busy: true, err: '', st: null, need: '', live: null, mode: '', pane: route()[0] === 'home' }; srDraw();
   const plan = searchPlan(q); let res = null, err = '';
   if (!plan.qs.length) err = plan.zip ? 'Flo can’t search by zip code. Type the town instead, or the town with the address.' : 'Add the town to the address, for example “235 Rinehardt Rd, Mooresville”.';
   else try {
@@ -1276,7 +1286,7 @@ async function doSearch(q) {
   if (res) { const k = e => [String(e.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), String(e.start).slice(0, 10), String(e.place).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()].join('|');
     const best = {}; for (const e of res) { const x = k(e); if (!best[x] || liveOk(e) > liveOk(best[x]) || (liveOk(e) === liveOk(best[x]) && +e.id < +best[x].id)) best[x] = e; } res = res.filter(e => best[k(e)] === e); }
   if (SR.q !== q || !SR.busy) return; // left the screen or searched again meanwhile
-  SR.res = res; SR.err = err; SR.plan = plan; SR.busy = false; if (route()[0] === 'add' && !route()[1]) draw(addScreen());
+  SR.res = res; SR.err = err; SR.plan = plan; SR.busy = false; srDraw();
 }
 
 // Live now and Search local events (Neil, 2026-12-14: "a search button that says live now on the add event page … try the app before an
@@ -1352,13 +1362,14 @@ function liveNowList(res) {
   const mi = e => e.mi == null ? '' : ` · ${e.mi < 1 ? '<1' : Math.round(e.mi)} mi`;
   SR.head = SR.mode === 'local' ? `${r.length} within ${LOCAL_MI} mi of ${SR.zip === 'me' ? 'your location' : 'ZIP ' + SR.zip} · ${LOCAL_DAYS} days` : '';
   const head = SR.mode === 'live' ? `${r.length} live now` : `${r.length} within ${LOCAL_MI} miles of ${SR.zip === 'me' ? 'your location' : 'ZIP ' + SR.zip} · next ${LOCAL_DAYS} days`;
-  return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px"><button class="fc${SR.st ? ' on' : ''}" data-act="state">${SR.st || 'State'} ▾</button></div>` : ''}
+  SR.sts = states;
+  return `${states.length > 1 && SR.mode === 'live' ? `<div class="fchips" style="margin-top:12px">${stChip()}</div>` : ''}
     ${SR.mode === 'local' ? '' : `<h3>${head}</h3>`}${SR.mode === 'live' && r.length > 1 && !SR.pos && 'geolocation' in navigator ? `<button class="zloc" style="margin:0 0 6px" data-act="liveme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Use my location</button>` : ''}${SR.lerr ? `<div class="mut" style="color:#fb923c;margin-bottom:6px">${E(SR.lerr)}</div>` : ''}` +
     `<div class="${SR.mode === 'local' ? 'nrg' : ''}">` + r.slice(0, 100).map(e => SR.mode === 'local' ? nearCard(e) : `<a class="hr" href="#add/${e.id}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(e.title)}</b><small>${E(e.place)}</small><small>${SR.mode === 'live' ? '' : when(e)}${SR.mode === 'live' ? mi(e).slice(3) : mi(e)}</small></span><span class="r">${ixStarted(e) && hasLive(e) ? '<span class="pill live"><span class="rdot"></span>Live</span>' : ''}</span></a>`).join('') + '</div>' +
     (r.length ? '' : `<div class="mut" style="margin-top:8px">${SR.mode === 'live' ? 'No tournament with live data right now.' : 'No tournaments found nearby.'}</div>`);
 }
 async function doLiveNow(local, here) {
-  const t = Date.now(); SR = { ...SR, q: '', res: null, busy: true, err: '', st: null, live: null, lerr: '', mode: local ? 'local' : 'live', zip: local || '', step: here ? 'Finding tournaments near you…' : local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
+  const t = Date.now(); SR = { ...SR, pane: false, q: '', res: null, busy: true, err: '', st: null, live: null, lerr: '', mode: local ? 'local' : 'live', zip: local || '', step: here ? 'Finding tournaments near you…' : local ? `Finding ZIP ${local}…` : 'Finding events live now…', t }; draw(addScreen());
   const redraw = () => { if (route()[0] === 'add' && !route()[1]) draw(addScreen()); };
   if (local) { SR.pos = here || await zipPos(local); if (SR.t !== t) return;
     if (!SR.pos) { SR.busy = false; SR.res = null; SR.mode = null; SR.zipOn = true; SR.err = SR.pos === 0 ? `ZIP ${local} wasn’t found.` : 'Couldn’t reach MatSideLIVE. Check the connection and try again.'; return redraw(); }
@@ -1393,11 +1404,11 @@ async function confirmScreen(id) {
       ${when || where ? `<div class="mut">${E(when)}${when && where ? '<br>' : ''}${E(where)}</div>` : '<i class="sk c" style="display:block;width:60%;height:12px;margin:6px 0"></i>'}
       ${t ? evBtns(id) : '<div class="pv2"><button class="btn sec" disabled style="opacity:.4">Preview</button><button class="btn" disabled style="opacity:.4">Add to My Events</button></div>'}</div>`;
     const secs = Math.floor((Date.now() - CF.t0) / 1000);
-    draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res ? ['add', 'Search results'] : ['home', 'My Events'], body: card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>` })); };
+    draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search results'] : ['home', 'My Events'], body: card + `<div class="card ldc">${chk}<div class="mut cfs" style="margin-top:10px">Reading from FloWrestling · ${secs} s</div></div>` })); };
   wait(); CF.tk = setInterval(wait, 1000);
   let info, divs = [], teams = [], run = null, ws = { code: -1, total: 0, divs: 0, posted: 0 };
   try { [info, divs, teams, run, ws] = await Promise.all([FLO.event(id).then(x => { CF.ev = x; wait(); return x; }), FLO.divisions(id).catch(() => []), FLO.teams(id).catch(() => []).then(x => { CF.tm = x.length; wait(); return x; }), NB.run[id] ? Promise.resolve(NB.run[id]) : FLO.running(id).catch(() => null), FLO.weightSetup(id).then(x => { CF.wts = x.total || 0; wait(); return x; })]); }
-  catch (e) { CF.done = 1; clearInterval(CF.tk); if (route()[0] !== 'add') return; return draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res ? ['add', 'Search'] : ['home', 'My Events'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
+  catch (e) { CF.done = 1; clearInterval(CF.tk); if (route()[0] !== 'add') return; return draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search'] : ['home', 'My Events'], body: `<div class="err">${E(READ_FAIL())}</div>` })); }
   CF.done = 1; clearInterval(CF.tk);
   if (route()[0] !== 'add' || route()[1] !== id) return; // Open may already have been tapped
   const now = Date.now(), live = now >= new Date(info.start) && now <= new Date(info.end) && info.status !== 'completed';
@@ -1412,7 +1423,7 @@ async function confirmScreen(id) {
     ${SHARED && SHARED.id === String(info.id) && (SHARED.teams.length || SHARED.wrestlers.length) ? `<div class="mut" style="margin-bottom:8px">Shared with you: opens following ${E([...SHARED.wrestlers.map(x => x.name), ...SHARED.teams].join(' + '))}.</div>` : ''}
     <div class="mut">Flo event ${E(info.id)} · ${live ? (run?.live ? 'Live now' : 'Today · not running on Flo yet') : now < new Date(info.start) ? 'Coming up' : 'Finished'}</div>`;
   model(info.id).info = info;
-  draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res ? ['add', 'Search results'] : ['home', 'My Events'], body }));
+  draw(shell({ title: 'Add an event', meta: 'Confirm', back: SR.res && !SR.pane ? ['add', 'Search results'] : ['home', 'My Events'], body }));
 }
 
 // Loading an event (Neil, 2026-12-08: "This loading screen is poor"): the same tournament header as every event screen, from what the
@@ -2683,7 +2694,7 @@ document.addEventListener('click', async e => {
     case 'suglater': SUG.hide(a.dataset.id, false); return render();
     case 'sugno': SUG.hide(a.dataset.id, true); return render();
     case 'remove': if (a.dataset.confirm === '1') { LOG('removed event', { event: a.dataset.id, title: Store.ev(a.dataset.id)?.title }); Store.remove(a.dataset.id); render(); } else { a.dataset.confirm = '1'; a.textContent = 'Remove?'; a.style.fontSize = '12px'; a.style.color = '#f87171'; } return;
-    case 'when': SR.when = v; return draw(addScreen());
+    case 'when': SR.when = v; return srDraw();
     case 'loc': return askLocation(true);
     case 'gatego': return gateGo();
     case 'clearsearch': SR = { ...SR, q: '', res: null, err: '', mode: '', t: 0, zipOn: false }; return draw(addScreen());
@@ -2691,7 +2702,7 @@ document.addEventListener('click', async e => {
     case 'qclr': { const b = a.closest('.sbx,form.qf'), q = b && b.querySelector('input'); if (q) { q.value = ''; b.classList.remove('has'); q.dispatchEvent(new Event('input', { bubbles: true })); q.focus(); } return; }
     case 'nearadd': { const e = (SR.res || []).find(x => x.id === a.dataset.id); if (!e) return; const [venue, city] = e.place.split(' · ').length > 1 ? e.place.split(' · ') : [e.place, ''];
       Store.saveEv(e.id, { title: e.title, start: e.start, end: e.end, venue: venue || '', city: (city || '').replace(/,\s*[A-Z]{2}$/, ''), state: ((city || '').match(/,\s*([A-Z]{2})$/) || [])[1] || '', setupDone: true });
-      LOG('added event', { event: e.id, title: e.title, detail: SR.zip === 'me' ? 'near my location' : 'near ZIP ' + SR.zip }); return draw(addScreen()); }
+      LOG('added event', { event: e.id, title: e.title, detail: SR.mode !== 'local' ? 'from search' : SR.zip === 'me' ? 'near my location' : 'near ZIP ' + SR.zip }); if (route()[0] === 'home') return render(true); return draw(addScreen()); }
     case 'qgo': { const f = document.querySelector('form.qf'); if (f) f.requestSubmit(); return; } // arrow in the event box (Option A, Neil + ChatGPT review, 2026-12-15)
     case 'zipme': return zipMe();
     case 'liveme': SR.lerr = ''; navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Live now · my location' }); SR.pos = [p.coords.latitude, p.coords.longitude]; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, e => { SR.lerr = e.code === 1 ? 'Location is off for MatSideLIVE.' : 'Couldn’t find your location.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, { timeout: 15000, maximumAge: 6e5 }); return;
@@ -2704,7 +2715,8 @@ document.addEventListener('click', async e => {
       const i = st.fw.findIndex(wlIs([p.pid, ...(WL.rk?.[v]?.[9] || [])], p.n, p.t));
       if (i >= 0) { st.fw.splice(i, 1); LOG('unfollowed wrestler', { detail: p.n }); } else { st.fw.push({ key: fk, name: p.n, team: p.t, ...(p.pid ? { pid: p.pid } : {}) }); LOG('followed wrestler', { detail: `${p.n} (lookup)` }); }
       Store.set(st); const y = scY(); draw(wlPage(v)); scTo(y); return; }
-    case 'state': { const sts = [...new Set((SR.res || []).map(x => (x.place.match(/,\s*([A-Z]{2})\b/) || [])[1]).filter(Boolean))].sort(); const i = sts.indexOf(SR.st); SR.st = i + 1 < sts.length ? sts[i + 1] : null; return draw(addScreen()); }
+    case 'state': return openSheet(stDrop(a));
+    case 'stset': SR.st = v || null; closeSheet(); return srDraw();
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
     // Open tapped before Flo's details arrived: the search result's name, date and place until loadEvent saves the real ones
     case 'open': { const eid = a.dataset.id; const mm = model(eid); if (!mm.info) mm.info = preInfoOf(eid); const sh = SHARED && SHARED.id === eid ? SHARED : null; Store.saveEv(eid, { title: mm.info.title, start: mm.info.start, end: mm.info.end, venue: mm.info.venue, city: mm.info.city, state: mm.info.state, tz: mm.info.tz, setupDone: true, ...(sh && (sh.teams.length || sh.wrestlers.length) ? { teams: sh.teams, wrestlers: sh.wrestlers } : {}) }); LOG(sh ? 'added event from shared link' : 'added event', { event: eid, title: mm.info.title }); SHARED = null; return go(`e/${eid}/auto`); }

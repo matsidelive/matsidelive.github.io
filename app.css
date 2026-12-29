@@ -1436,3 +1436,16 @@ html.wide .whome{max-width:none}html.wide .whome>.whrz{display:none}html.whrzing
 html.wide .whome.wtm>.whc.whtm{cursor:pointer;transition:box-shadow .12s,background .12s}html.wide .whome.wtm>.whc.whtm *{cursor:pointer}
 @media (hover:hover){html.wide .whome.wtm>.whc.whtm:hover{box-shadow:inset 0 0 0 2px #3b82f6;background:rgba(59,130,246,.07)}}
 html.wide .whome.wtm>.whc.whtm:active{box-shadow:inset 0 0 0 2px #3b82f6;background:rgba(59,130,246,.07)}
+/* search › State: the list under the chip (Neil, 2026-12-29) */
+.stbg{background:transparent}.stdrop{position:fixed;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:5px;box-shadow:0 14px 34px #000b}
+.stopt{display:block;width:100%;padding:11px 12px;border:0;border-radius:8px;background:none;color:var(--t1);font:inherit;font-size:14px;font-weight:700;text-align:left}.stopt.on{background:rgba(59,130,246,.16);color:#93c5fd}.stopt:active{background:var(--chip)}
+@media (hover:hover){.stopt:not(.on):hover{background:var(--chip)}}
+/* screens outside an event always say the way back, My Events included (Neil, 2026-12-29: "there is not a clean way to go back to the main menu"); big screens: beside the logo */
+.hpl .hpbk{position:static;flex:none;align-self:center;padding:10px 0 10px 8px;white-space:nowrap}
+html.wide .hpl .hpbk{position:absolute;left:112px;right:auto;bottom:0;padding:12px 16px 12px 8px;font-size:14px}
+html.wide .zrow{grid-template-columns:140px auto 1fr}html.wide .zrow .inp{text-align:left;padding:0 40px 0 12px} /* a password manager's icon sat on the last digit (Neil's Mac, 2026-12-29) */
+/* big-screen My Events: event search in its own box; room for a password manager's icon in NEAR (Neil, 2026-12-29) */
+.whev form.qf{margin-bottom:10px}.whev form.qf .inp{margin:0}.whev:not(.on) #evres,.whev.on .whnear{display:none}
+.whev #evres{max-height:70vh;overflow-y:auto}.evres{padding-bottom:12px;border-bottom:1px solid var(--line)}.evres .hr{border-bottom:0}.evres .sgb{margin-top:4px}
+.whzip input{width:100px;box-sizing:border-box;padding-right:34px}
+@media (max-width:370px){.hpl .hpbk{font-size:0}.hpl .hpbk::before{content:"‹ Back";font-size:13px}}

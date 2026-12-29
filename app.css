@@ -1449,3 +1449,17 @@ html.wide .zrow{grid-template-columns:140px auto 1fr}html.wide .zrow .inp{text-a
 .whev #evres{max-height:70vh;overflow-y:auto}.evres{padding-bottom:12px;border-bottom:1px solid var(--line)}.evres .hr{border-bottom:0}.evres .sgb{margin-top:4px}
 .whzip input{width:100px;box-sizing:border-box;padding-right:34px}
 @media (max-width:370px){.hpl .hpbk{font-size:0}.hpl .hpbk::before{content:"‹ Back";font-size:13px}}
+/* a dual open inside the events column of My Events (wide.js hpBody; Neil, 2026-12-29) */
+html.wide .whc.hpo{padding-top:0}
+html.wide .hpt{position:sticky;top:-6px;z-index:6;display:flex;align-items:stretch;min-height:52px;margin:0 -11px;background:linear-gradient(180deg,#172033,#111827);border-bottom:1px solid var(--line);border-radius:15px 15px 0 0}
+html.wide .hpt>b{flex:none;display:flex;align-items:center;gap:7px;padding:0 26px 0 14px;border-radius:15px 0 0 0;background:linear-gradient(90deg,#a9461a 0%,#d55d1d 60%,#e4691f 100%);clip-path:polygon(0 0,100% 0,calc(100% - 13px) 100%,0 100%);font:italic 800 16px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff;cursor:pointer}
+html.wide .hpt>b>i{font-style:normal;font-size:19px;line-height:1;margin-top:-2px}
+html.wide .hpt>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:7px 12px 7px 6px;text-align:center}
+html.wide .hpn{font:italic 800 17px/1.05 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#f8fafc}
+html.wide .hps{font-size:12px;line-height:1.25;color:var(--mut)}html.wide .hps a{color:inherit;text-decoration:none}html.wide .hps .lv{color:var(--live)}
+html.wide .hpk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -11px 12px;border-bottom:1px solid var(--line)}
+html.wide .hpk a{padding:0 4px;font:italic 800 13px/32px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;text-align:center;text-decoration:none;color:var(--t2);white-space:nowrap;overflow:hidden}
+html.wide .hpk a.on{color:#60a5fa;box-shadow:inset 0 -3px 0 #3b82f6}
+/* My Events side by side: each column scrolls on its own, the page stays still (Neil, 2026-12-29) */
+@media (min-width:1040px){html.wide #app>.body:has(>.whome.wtm){display:flex;flex-direction:column;overflow:hidden;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}html.wide #app>.body>.whome.wtm{flex:1 1 auto;width:100%;min-height:0;margin:0;padding-bottom:0}html.wide #app>.body>.whome.wtm>.whc{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}html.wide .whome.wtm>.whc>.hpt{top:0}}
+@media (min-width:1280px){html.wide #app>.body:has(>.whome:not(.wtm)){display:flex;flex-direction:column;overflow:hidden;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}html.wide #app>.body>.whome:not(.wtm){flex:1 1 auto;width:100%;min-height:0;margin:0;padding-bottom:0}html.wide #app>.body>.whome:not(.wtm)>.whc{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}html.wide .whome:not(.wtm)>.whc>.hpt{top:0}}

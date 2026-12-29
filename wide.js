@@ -120,7 +120,7 @@ const WIDE = (() => {
 
   // ---- each pane keeps its place through refreshes and picks ----
   const SCY = {}; let snapTo = null;
-  document.addEventListener('scroll', e => { const p = e.target; if (p.classList?.contains('wp') && p.dataset.sk) SCY[p.dataset.sk] = p.scrollTop; if (p.classList?.contains('wsplit')) SCY['x:' + location.hash] = p.scrollLeft; if (p.matches?.('.evL,.fset.folw')) SCY['c:' + p.className.split(' ')[0] + location.hash] = p.scrollTop; }, { passive: true, capture: true });
+  document.addEventListener('scroll', e => { const p = e.target; if (p.matches?.('.wp[data-sk],.whc[data-sk]')) SCY[p.dataset.sk] = p.scrollTop; if (p.classList?.contains('wsplit')) SCY['x:' + location.hash] = p.scrollLeft; if (p.matches?.('.evL,.fset.folw')) SCY['c:' + p.className.split(' ')[0] + location.hash] = p.scrollTop; }, { passive: true, capture: true });
   W.after = () => {
     wkFit();
     if (check()) { LASTHTML = ''; setTimeout(render); return; } // sign-in finished after the first screen: switch now
@@ -128,7 +128,7 @@ const WIDE = (() => {
     rzApply();
     const fl = $app.querySelector('#app>.body>.fset.folw'), fh = fl && fl.querySelector(':scope>.fsh'); if (fh) fl.style.setProperty('--fshh', (fh.offsetHeight - 1) + 'px'); // the search sits right under the frozen title
     $app.querySelectorAll('#app>.body>.evL,#app>.body>.fset.folw').forEach(p => { const y = SCY['c:' + p.className.split(' ')[0] + location.hash]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; }); // the Event tab's two columns keep their places
-    $app.querySelectorAll('.wp[data-sk]').forEach(p => { const y = SCY[p.dataset.sk]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; });
+    $app.querySelectorAll('.wp[data-sk],.whc[data-sk]').forEach(p => { const y = SCY[p.dataset.sk]; if (y && Math.abs(p.scrollTop - y) > 1) p.scrollTop = y; });
     const row = $app.querySelector('.wsplit.cc');
     if (row) { const x = SCY['x:' + location.hash]; if (row.classList.contains('hastmp') && snapTo !== location.hash) { snapTo = location.hash; row.scrollLeft = row.scrollWidth; } else if (x != null) row.scrollLeft = x; }
   };
@@ -320,6 +320,58 @@ const WIDE = (() => {
     HW = {}; w.forEach((x, k) => { HW[k] = x; hwPut(z.cs[k], x); }); hwFit();
   });
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (HZ && e.pointerId === HZ.id) hwEnd(); }));
+  // ---- a dual opens inside the events column of My Events (Neil, 2026-12-29: "cna that screen not work in the home page pane without changing to another screen?",
+  // then "Build it for duals"; board Mockups/Wide screens/My Events - event opens in its pane - draft). The dual page's own screens (dmeet.js) are drawn in the column,
+  // under a bar with ‹; the other two columns stay. Tournaments open full screen. What's open is kept for the visit, so Wrestler lookup's Back returns to it.
+  const HPK = 'msl_hp'; let HP = null; try { HP = JSON.parse(sessionStorage.getItem(HPK) || 'null'); } catch (e) {}
+  const hpSet = v => { HP = v; try { v ? sessionStorage.setItem(HPK, JSON.stringify(v)) : sessionStorage.removeItem(HPK); } catch (e) {} };
+  // side by side, each column scrolls on its own and the page stays still (Neil, 2026-12-29, iPad: "the whole screen lifts. only panes should move if there is a reason ro scroll");
+  // in a window too narrow for three columns the page scrolls. hsc = what scrolls the events column.
+  const own = c => !!c && getComputedStyle(c).overflowY === 'auto', hsc = () => { const c = $app.querySelector('.whome>.whc:nth-child(2)'); return own(c) ? c : SC(); };
+  const hpTo = y => { const s = hsc(); if (s) s.scrollTop = Math.max(0, y || 0); }, hpY = () => hsc()?.scrollTop || 0; W.hsc = hsc;
+  // a finger on a part with nothing to scroll moves nothing
+  document.addEventListener('touchmove', e => { if (!W.on || route()[0] !== 'home' || e.touches.length > 1 || !e.cancelable || !$app.contains(e.target) || !own($app.querySelector('.whome>.whc'))) return;
+    for (let n = e.target; n && n !== $app; n = n.parentElement) if (n.matches('input') || (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) || (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX))) return;
+    e.preventDefault(); }, { passive: false });
+  const hpDraw = y => { LASTHTML = ''; render(true); hpTo(y); };
+  const hpClose = () => { const y = HP && HP.home; hpSet(null); hpDraw(y); };
+  W.paneId = () => (W.on && HP && route()[0] === 'home' ? HP.id : null); // app.js home() keeps reading this event while it's open
+  function hpBody() { // the column's content, or null when no dual is open
+    if (!HP) return null; const id = HP.id, ev = Store.get().events[id]; if (!ev) { hpSet(null); return null; }
+    const m = model(id), bar = (tag, tabs) => `<div class="hpt"><b data-hp="back" role="button" aria-label="Back"><i>‹</i>${E(tag)}</b><div><span class="hpn">${E(ev.title || '')}</span><span class="hps">${hpWhen(m, ev)}</span></div></div>${tabs || ''}`;
+    if (!m.loaded) {
+      if (m.err && !m.loading) return bar('Dual') + `<div class="err">${E(m.err)}</div><button class="btn" data-hp="retry">Try again</button>`;
+      if (!m.loading) m.loading = loadEvent(id).then(() => { m.loading = null; if (W.paneId() === id) render(true); });
+      return bar('Dual') + '<div class="whnone">Loading…</div>';
+    }
+    if (!DMEET.is(m)) { hpSet(null); setTimeout(() => { location.hash = `#e/${id}/event`; }, 0); return null; } // no lineup for it: its own screen, full size
+    startPolling(id);
+    const tabs = `<nav class="hpk">${DMEET.tabs(m).map(([k, l]) => `<a href="#e/${E(id)}/${k}" class="${HP.pg === k || (HP.pg === 'dmw' && k === 'dm') ? 'on' : ''}">${E(l)}</a>`).join('')}</nav>`;
+    return bar(HP.pg === 'dmw' ? HP.rest[0] : 'Dual', tabs) + bodyOf(DMEET.page(id, m, HP.pg, HP.rest || []));
+  }
+  function hpWhen(m, ev) {
+    const i = m.info || ev, st = m.loaded && DMEET.is(m) ? evState(m) : '', where = i.venue || i.city || '';
+    return [st === 'final' ? 'FINAL' : st === 'live' ? '<b class="lv"><span class="rdot"></span>LIVE</b>' : '', i.start ? E(fmtSpan(i.start, i.end, i.tz, i.days)) + (st === 'final' || st === 'live' ? '' : ' · ' + E(fmtTime(i.start))) : '', where ? `<a href="${E(gmap(i))}" target="_blank" rel="noopener">${E(where)}</a>` : ''].filter(Boolean).join(' · ');
+  }
+  document.addEventListener('click', e => { if (!W.on || route()[0] !== 'home' || !e.target.closest || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); }, inP = e.target.closest('.whc.hpo'), a = e.target.closest('a[href]'), h = a ? a.getAttribute('href') : '';
+    if (HP && e.target.closest('[data-act="hsec"]')) return void hpClose(); // a count in the header: the list comes back, then goes to that section
+    if (HP && a && h === '#home') { stop(); return hpClose(); } // the logo: My Events as it was
+    if (inP) {
+      const b = e.target.closest('[data-hp]'), f = e.target.closest('[data-act="followteam"]');
+      if (b) { stop(); if (b.dataset.hp === 'retry') { const m = model(HP.id); m.err = ''; m.loaded = false; return hpDraw(0); } if (HP.pg === 'dmw') { const y = HP.dm; hpSet({ ...HP, pg: HP.from || 'dm', rest: [], dm: 0 }); return hpDraw(y); } return hpClose(); }
+      if (f) { stop(); toggleT(HP.id, f.dataset.v); return soft(); }
+      if (h.startsWith('#wl/')) { hpSet({ ...HP, y: hpY() }); return; } // the lookup page takes the screen; its Back comes back here, at the same place
+    } else if (e.target.closest('[data-act]') && !(a && a.contains(e.target.closest('[data-act]')) && a === e.target.closest('[data-act]'))) return; // ✕, ★ and the like keep their own action
+    const x = h.match(/^#e\/([^/]+)(?:\/([^/]+))?(?:\/(.+))?$/); if (!x || e.target.closest('.whtm')) return;
+    const id = decodeURIComponent(x[1]), ev = Store.get().events[id]; if (!ev) return;
+    if (inP ? id !== HP.id : !(M[id]?.loaded ? DMEET.is(M[id]) : twoTeam(ev))) return;
+    stop(); const pg = ['ta', 'tb', 'dmw'].includes(x[2]) ? x[2] : 'dm', rest = pg === 'dmw' && x[3] ? [decodeURIComponent(x[3])] : [];
+    if (inP) { const pick = HP.pg === 'dmw' && pg === 'dmw'; hpSet({ ...HP, pg, rest, dm: pick ? HP.dm : pg === 'dmw' ? hpY() : 0 }); return hpDraw(pick ? hpY() : 0); }
+    LOG('opened dual', { event: id, title: ev.title, detail: 'in My Events' }); hpSet({ id, pg, rest, home: HP ? HP.home : hpY() }); hpDraw(0);
+  }, true);
+  addEventListener('hashchange', () => { if (W.on && HP && HP.y != null && route()[0] === 'home') { const y = HP.y; hpSet({ ...HP, y: null }); setTimeout(() => hpTo(y), 0); } });
+
   function home(grp, extra) {
     check(); if (!W.on) return null; whLoad();
     const zp = zipNow(), now = Date.now();
@@ -337,9 +389,9 @@ const WIDE = (() => {
     const zipRow = `<form class="whzip" data-act="whzip">NEAR <input id="whz" inputmode="numeric" maxlength="5" ${zp.z ? `value="${E(zp.z)}"` : 'placeholder="ZIP"'} autocomplete="off"><button type="button" class="whgo" data-act="whzipgo">Go</button>${meBtn}</form>`;
     const fw = Store.get().fw || [];
     const wc = w => w.color && WCOLORS.some(x => x[1] === w.color) ? ` style="color:${w.color}"` : ''; // ★ in his color beside the name, no dot (Neil, 2026-12-24: "redundant coloring")
-    const fol = fw.map(w => `<a class="whrow wr" href="#wl" data-act="whwlq" data-q="${E(w.name)}"><span class="wst on" data-act="whunf" data-k="${E(w.key)}" role="button" aria-label="Unfollow ${E(w.name)}"${wc(w)}>★</span><div><b>${E(w.name)}</b><s>${E(w.team || '')}</s></div></a>`).join('');
+    const fol = fw.map(w => `<a class="whrow wr" href="#wl/${encodeURIComponent(ixSpec('', { person: w.pid, name: String(w.name || '').replace(/\s*\(\d+\)$/, ''), team: w.team }))}" data-wlgo="1"><span class="wst on" data-act="whunf" data-k="${E(w.key)}" role="button" aria-label="Unfollow ${E(w.name)}"${wc(w)}>★</span><div><b>${E(w.name)}</b><s>${E(w.team || '')}</s></div></a>`).join('');
     const tms = {}; for (const t of Store.get().ft || []) { const k = ftKey(t), n = String(t).replace(/,\s*[A-Z]{2}$/, ''); if (!tms[k] || n.length < tms[k].length) tms[k] = n; } // followed teams, one row each (Neil's screenshots, 2026-12-24: Davie starred in the lookup, missing here)
-    const folT = Object.values(tms).map(t => `<a class="whrow wr tmr" href="#wl" data-act="whwlq" data-q="${E(t)}"><span class="wst on" data-act="whunf" data-tm="${E(t)}" role="button" aria-label="Unfollow ${E(t)}">★</span><div><b>${E(t)}</b></div></a>`).join('');
+    const folT = Object.values(tms).map(t => `<a class="whrow wr tmr" href="#wl/t/${encodeURIComponent(t)}" data-wlgo="1"><span class="wst on" data-act="whunf" data-tm="${E(t)}" role="button" aria-label="Unfollow ${E(t)}">★</span><div><b>${E(t)}</b></div></a>`).join('');
     const left = `<h3>Add an event</h3><div class="whbox whev${SR.pane ? ' on' : ''}"><form data-act="whs" class="qf${SR.pane ? ' has' : ''}"><input id="whq" class="inp" type="search" enterkeyhint="search" placeholder="Tournament, town or Flo link"${SR.pane ? ` value="${E(SR.q)}"` : ''} autocomplete="off">${QX}<button type="button" class="qgo" data-act="qgo" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><div id="evres">${SR.pane ? addScreen(true) : ''}</div><div class="whnear">${zipRow}${near}</div></div>
       <h3>Wrestler lookup</h3><div class="whbox whlk${WH.lk ? ' on' : ''}"><form data-act="whwl" class="sbx${WH.lk ? ' has' : ''}"><input id="whw" class="inp" type="search" enterkeyhint="search" placeholder="Wrestler name or team"${WH.lk ? ` value="${E(WL.q)}"` : ''} autocomplete="off">${QX}</form><div id="wlres">${WH.lk ? wlList() : ''}</div><div class="whfl">${fol ? `<div class="whfh">Followed wrestlers</div>${fol}` : ''}${folT ? `<div class="whfh">Followed teams</div>${folT}` : ''}</div></div>`;
     let mid = extra || '';
@@ -350,8 +402,9 @@ const WIDE = (() => {
     let right = grp.prev.length ? `<h3 id="sec-prev" class="hpv${prevShut() ? '' : ' op'}" data-act="hprev"><i class="wgc"></i>Previous Events <span>(${grp.prev.length})</span></h3>${prevShut() ? '' : `<div class="whgrid">${grp.prev.map(e => whCard(e, 'prev')).join('')}</div>`}` : '';
     if (typeof RPX !== 'undefined' && RPX.allowed()) { const rl = RPX.list(); right += `<h3 id="sec-rpl" class="hpv whrpl${HRPL ? ' op' : ''}" data-act="hreplay"><i class="wgc"></i>Replay Events <span>(${rl.length})</span></h3>` + (HRPL ? `<div class="whgrid">${rl.map(r => whCard({ ...r, title: r.title.replace(/^Replay Event · /, ''), start: new Date().toISOString(), end: new Date().toISOString() }, 'live')).join('')}</div>` : ''); } // its own section (Neil, 2026-12-18) // under Previous Events, collapsed (Neil, 2026-12-15)
     const tmc = typeof TEAM !== 'undefined' && TEAM.col ? TEAM.col() : ''; // DC Wrestling on: the team's column (team.js)
-    if (tmc) return `<div class="whome wtm"><div class="whc"${hwCss(0)}>${left}</div><div class="whc"${hwCss(1)}>${mid}${right}</div><div class="whc whtm${typeof THEME !== 'undefined' && THEME.cur && THEME.cur() === 'bk' ? ' tmk' : ''}"${hwCss(2)}>${tmc}</div>${HWBARS}</div>`; // with the team column, Previous Events sits under your events (Neil, 2026-12-27)
-    return `<div class="whome"><div class="whc"${hwCss(0)}>${left}</div><div class="whc"${hwCss(1)}>${mid}</div><div class="whc"${hwCss(2)}>${right}</div>${HWBARS}</div>`;
+    const hp = hpBody(); if (hp) { mid = hp; if (tmc) right = ''; } const hpc = hp ? ' hpo' : '';
+    if (tmc) return `<div class="whome wtm"><div class="whc" data-sk="h:0"${hwCss(0)}>${left}</div><div class="whc${hpc}" data-sk="${hp ? 'h:hp:' + HP.pg : 'h:1'}"${hwCss(1)}>${mid}${right}</div><div class="whc whtm${typeof THEME !== 'undefined' && THEME.cur && THEME.cur() === 'bk' ? ' tmk' : ''}" data-sk="h:2"${hwCss(2)}>${tmc}</div>${HWBARS}</div>`; // with the team column, Previous Events sits under your events (Neil, 2026-12-27)
+    return `<div class="whome"><div class="whc" data-sk="h:0"${hwCss(0)}>${left}</div><div class="whc${hpc}" data-sk="${hp ? 'h:hp:' + HP.pg : 'h:1'}"${hwCss(1)}>${mid}</div><div class="whc" data-sk="h:2"${hwCss(2)}>${right}</div>${HWBARS}</div>`;
   }
   // phones draw the same cards, smaller (Neil, 2026-12-24: "Maintain the styling … on the phone like you are on the bigger screens"); the whole card opens the event there
   W.card = whCard; W.sug = sugCard;
@@ -372,7 +425,8 @@ const WIDE = (() => {
     if (!a.classList.contains('ask')) { a.className = 'wst on ask'; a.textContent = 'Unfollow?'; return; }
     if (a.dataset.tm) { const t = a.dataset.tm, s = Store.get(); s.ft = (s.ft || []).filter(x => ftKey(x) !== ftKey(t)); Store.set(s); LOG('unfollowed team', { detail: t + ' (My Events)' }); return render(); }
     const st = Store.get(), w = (st.fw || []).find(x => x.key === a.dataset.k); if (w) { st.fw = st.fw.filter(x => x !== w); Store.set(st); LOG('unfollowed wrestler', { detail: `${w.name} (My Events)` }); } render(); }, true);
-  document.addEventListener('click', e => { const a = e.target.closest?.('[data-act="whwlq"]'); if (!a || !W.on) return; e.preventDefault(); e.stopImmediatePropagation(); lkGo(a.dataset.q); }, true);
+  // a followed wrestler or team opens its own page, not the search (Neil, 2026-12-29: "it should go to that wresltler page"); Back returns here
+  document.addEventListener('click', e => { if (W.on && !e.target.closest?.('[data-act]') && e.target.closest?.('a[data-wlgo]')) { const a = e.target.closest('a[data-wlgo]'); WL.from = 'home'; WL.ret = 'home'; WL.fq = [decodeURIComponent(a.getAttribute('href').slice(4)), a.querySelector('b').textContent]; } }, true);
   document.addEventListener('input', e => { if (!W.on || e.target.id !== 'whw') return; const q = e.target.value.trim(); clearTimeout(wlTimer); if (!q) { if (WH.lk) lkOff(); return; } if (q.length >= 3 && !(WH.lk && q === WL.q)) wlTimer = setTimeout(() => lkGo(q), 450); });
   document.addEventListener('click', e => { if (W.on && route()[0] === 'home' && e.target.closest?.('.whlk #wlres a.hr')) { WL.from = 'home'; WL.ret = 'home'; } }, true); // back from a result returns to these results
   // Alerts open as a panel over the page, not a screen of their own (Neil, 2026-12-24: "i dont think this needs to be a seperate screen")
@@ -381,7 +435,7 @@ const WIDE = (() => {
     const a = e.target.closest('a[href="#alerts"],[data-act="mgo"][data-h="alerts"]'); if (!a) return; e.preventDefault(); e.stopImmediatePropagation();
     const fresh = ALERTS.list.filter(x => ALERTS.isNew(x.id)).map(x => x.id), h = alertsBody(new Set(fresh)); if (fresh.length) ALERTS.read(fresh);
     openSheet(`<div class="sheetbg alpn" data-act="closesheet"><div class="sheet" data-stop="1"><div class="alh"><b>Alerts</b><button data-act="closesheet" aria-label="Close">✕</button></div>${h}</div></div>`); }, true);
-  W.home = home;
+  W.home = home; W.lk = lkGo;
   W.page = page;
   W.can = want; // the big-screen layout is available on this device (team.js asks before it shows anything on an iPad, Mac or PC)
   check(); if (W.on && typeof render === 'function') { LASTHTML = ''; render(); }

@@ -966,7 +966,7 @@ const SUG = { e: {}, at: 0, busy: false, added: '',
 try { localStorage.removeItem('msl_suglt'); } catch (e) {} // Maybe later lasts until the app is next opened
 
 function home() {
-  stopPolling();
+  if (!pollId || typeof WIDE === 'undefined' || !WIDE.paneId || WIDE.paneId() !== pollId) stopPolling(); // a dual open inside My Events keeps updating (wide.js)
   if (!(SR.pane && WIDE.on)) SR = { ...SR, q: '', res: null, busy: false, err: '', st: null, pane: false }; // "Add an event" from here starts fresh on the full list, not the last search (Neil, 2026-12-07)
   const evs = Object.entries(Store.get().events).map(([id, e]) => ({ id, ...e }));
   const now = Date.now();
@@ -2466,7 +2466,7 @@ function wlScreen() {
   const body = `<div class="adtop"><form data-act="wls" class="sbx${WL.q ? ' has' : ''}"><input id="wlq" class="inp" type="search" enterkeyhint="search" placeholder="🔍 Wrestler name or team" value="${E(WL.q)}" autocomplete="off">${QX}</form></div><div id="wlres">${wlList()}</div>`;
   return shell({ title: 'Wrestler lookup', back: WL.from && WL.from.startsWith('e/') ? [WL.from, 'Event'] : ['home', 'My Events'], body });
 }
-async function wlPageLoad(k, n = 0) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); if (r && r.w && r.w.flq && n < 6) setTimeout(() => { if (route()[0] === 'wl' && route()[1] === k) wlPageLoad(k, n + 1); }, 6000); } // flq: the Mac is finding his Flo profile; ask again
+async function wlPageLoad(k, n = 0) { const r = await wlAsk({ id: k }); WL.pg[k] = r ? (r.w || 0) : null; if (r && !r.w && WL.fq && WL.fq[0] === k && route()[1] === k && WIDE.lk) { const q = WL.fq[1]; WL.fq = null; delete WL.pg[k]; go('home'); setTimeout(() => WIDE.lk(q), 60); return; } /* a followed wrestler the Mac can't tell from others of his name: the search shows them */ if (route()[0] === 'wl' && route()[1] === k) draw(wlPage(k)); if (r && r.w && r.w.flq && n < 6) setTimeout(() => { if (route()[0] === 'wl' && route()[1] === k) wlPageLoad(k, n + 1); }, 6000); } // flq: the Mac is finding his Flo profile; ask again
 async function wlTeamLoad(n) { const r = await wlAsk({ id: 't:' + n.slice(0, 78) }); WL.tp[n] = r ? (r.tm || 0) : null; if (route()[0] === 'wl' && route()[1] === 't') draw(wlTeam(n)); }
 function wlTeam(n) { // a team's roster from the wrestler index, ☆ follows the team app-wide (Neil, 2026-12-15: "searching Davie doesnt return the team")
   WL.tp = WL.tp || {}; const v = WL.tp[n]; if (!(n in WL.tp)) { WL.tp[n] = undefined; wlTeamLoad(n); }
@@ -2743,7 +2743,7 @@ document.addEventListener('click', async e => {
     case 'folw': m.ui.folW = m.ui.folW === false; return soft();
     case 'hprev': HPREV = !HPREV; render(true); return;
     case 'hreplay': HRPL = !HRPL; render(true); return;
-    case 'hsec': { const h = document.getElementById('sec-' + v); if (h && SC()) SC().scrollTo({ top: h.getBoundingClientRect().top - SC().getBoundingClientRect().top + scY() - 6, behavior: 'smooth' }); return; }
+    case 'hsec': { const h = document.getElementById('sec-' + v); const s = typeof WIDE !== 'undefined' && WIDE.on && WIDE.hsc ? WIDE.hsc() : SC(); if (h && s) s.scrollTo({ top: h.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop - 6, behavior: 'smooth' }); return; }
     case 'wsort': m.ui.wsort = v; return soft();
     case 'wgrp': { const k = m.ui.wsort || 'name', o = (m.ui.wopen ||= {})[k] ||= []; const i = o.indexOf(v); if (i < 0) o.push(v); else o.splice(i, 1); return soft(); }
     case 'wall': m.ui.wsort = 'name'; m.ui.ewq = ''; soft(); setTimeout(() => document.querySelector('.folw .fsh.fix')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); return;

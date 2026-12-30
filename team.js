@@ -8,8 +8,7 @@
 // Hooks: app.js render() asks TEAM.route() first, home() passes its page through TEAM.home(); access.js keeps the switch (ACC.team) and the person-page control.
 const TEAM = (() => {
   const T = 'davie', H = document.documentElement, IMG = 'img/tm/';
-  const C = { title: 'Davie Wrestling', school: 'Davie County HS', full: 'Davie County War Eagles', bar: 'War Eagles Wrestling', team: 'Davie',
-    names: { 'Emilio Jose Abreu Jaquez': 'Emilio Abreu' } }; // shown names, as the Davie app shows them
+  const C = { title: 'Davie Wrestling', school: 'Davie County HS', full: 'Davie County War Eagles', bar: 'War Eagles Wrestling', team: 'Davie' }; // shown names: SHOWN in app.js, one list for every screen
   const LOGOS = new Set('albrown apex atkins bunkerhill burns cary chapelhill davie eastburke eastmeck eastside eastsurry foard forbush glenn grimsley hickory hough lakenorman langtree ledford mooresville mountpleasant northdavidson northiredell pinecrest reagan southcaldwell southiredell statesville ststephens unionpines uwharrie watauga westcab westforsyth'.split(' '));
   const V = ((document.querySelector('script[src*="team.js"]') || document.querySelector('script[src*="access.js"]'))?.getAttribute('src').match(/\?v=\d+/) || [''])[0];
   const on = () => typeof ACC !== 'undefined' && ACC.team === T && (!!(ACC.device && ACC.device.phone) || (typeof WIDE !== 'undefined' && !!WIDE.can && WIDE.can())); // a phone; an iPad, Mac or PC only where the big-screen layout is available (wide.js's own test)
@@ -135,7 +134,7 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
     const p = {}; for (const x of new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(u))) p[x.type] = +x.value;
     return u + (u - Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute));
   }
-  const dname = n => String(C.names[n] || n || '').replace(/'/g, '’');
+  const dname = n => String(shownName(n) || '').replace(/'/g, '’');
   const HB = h => String(h ?? '').replace(/<(?!\/?b>)[^>]*>/gi, ''); // the feed's own text: bold kept, any other tag dropped
   const nk = n => String(n || '').toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').trim().split(/\s+/), sameName = (a, b) => { const x = nk(a), y = nk(b); return !!x[0] && x[0] === y[0] && x[x.length - 1] === y[y.length - 1]; };
   const venue = s => { const v = String(s.venue || '').replace(/\s*\*$/, ''); return v === 'TBD' ? 'Site TBD' : v; };
@@ -154,10 +153,11 @@ html.dcw:not(.wide) .tabs:not(.hm2) .tab.home:not(:nth-last-child(6)){flex:0 0 c
   // the row's Flo event for boys or girls: the number MatSideLIVE opens, or '' (none, or one Flo doesn't number)
   function listing(s, g) {
     const fl = Array.isArray(s.flos) ? s.flos : [], gg = g === 'girls';
+    const own = [fid(s.flo), ...fl.map(x => fid(x && x[1]))].filter(Boolean), c = (s.floCand || []).filter(x => x.gender && (x.gender === 'girls') === gg && /^\d+$/.test(String(x.id)));
+    const hit = c.find(x => own.includes(String(x.id))); if (hit) return String(hit.id); // the listing's own boys or girls mark wins over the row's note (Jan 12, 2027: the note had the two turned round)
     const m = /FloWrestling is (\w+)[^,]*,\s*2 is (\w+)/.exec(s.flosNote || '');
     if (fl.length && m) { const i = isG(m[1]) === gg ? 0 : isG(m[2]) === gg ? 1 : -1; return i >= 0 && fl[i] ? fid(fl[i][1]) : ''; }
-    const own = [fid(s.flo), ...fl.map(x => fid(x && x[1]))].filter(Boolean), c = (s.floCand || []).filter(x => x.gender && (x.gender === 'girls') === gg && /^\d+$/.test(String(x.id)));
-    if (c.length) return String((c.find(x => own.includes(String(x.id))) || c[0]).id);
+    if (c.length) return String(c[0].id);
     if (!own[0] || !((s.genders || []).includes(g) || (!gg && (s.genders || []).includes('jv')))) return '';
     return !gg || !(s.genders || []).includes('boys') ? own[0] : ''; // one listing on a boys-and-girls row is the boys'
   }

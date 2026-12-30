@@ -1598,6 +1598,7 @@ html.wide .wsrt.ov{-webkit-mask-image:none;mask-image:none} /* the slanted bar i
 .btn+.dmx.wlt2{margin-top:4px}
 .pf .seg.pfsw{margin:12px 0 2px}
 .pf .pftg+.pftg{margin-top:7px}
+.pftg b.rl{font-size:15px;line-height:23px;white-space:nowrap}@media (max-width:360px){.pftg b.rl{font-size:13px}}
 .pfst.wl .r{grid-template-columns:40px minmax(0,1fr) 46px 24px 24px 26px 30px 30px}
 .pfr .h u{text-decoration:none;margin-right:6px;font-size:10px;font-weight:800;letter-spacing:.05em;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 .pfr a.h{text-decoration:none;white-space:nowrap}.pfr a.h::after{content:"›";margin-left:6px;color:#475569;font-weight:900}

@@ -2372,7 +2372,7 @@ function profilePage(id, m, rest) {
   const tl = [];
   if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="pf-s-${cur}"><b>${sw}–${sl}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · '))}</small></a>`);
   else if (rw?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(rw.r)}</b><span>This season</span><small>HS</small></a>`);
-  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="pf-sea"><b>${W}–${L}</b><span>Career</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
+  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="pf-sea"><b${recW(W + '–' + L)}>${W}–${L}</b><span>Career</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
   if (rw) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(rw.k)}</b><span>NC ${E([rw.c, rw.w].filter(Boolean).join(' '))}</span><small>RankWrestlers</small></a>`);
   if (W) tl.push(`<a href="#" data-act="pfgo" data-v="pf-how"><b>${Math.round(100 * (F + T + MJ) / Math.max(1, W - O))}%</b><span>Bonus</span><small>career</small></a>`);
   if (tl.length) b += `<div class="pfsec"><b>Record</b></div><div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
@@ -2473,7 +2473,7 @@ function wlList() {
   else if (WL.err) list = `<div class="err">${E(WL.err)}</div>`;
   else if (WL.res) { const tr = (WL.tres || []).map(t => { const on = (Store.get().ft || []).some(x => ftKey(x) === ftKey(t[0]));
       return `<div class="wltr"><a class="hr" href="#wl/t/${encodeURIComponent(t[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(t[0])}</b><small>${t[1]} wrestler${t[1] === 1 ? '' : 's'}</small></span></a><button class="wlts${on ? ' on' : ''}" data-act="wltf" data-t="${E(t[0])}" aria-label="Follow team">${on ? '★' : '☆'}</button></div>`; }).join('');
-    if (tr) list += `<h3>Teams</h3>${tr}`; const dup = {}; WL.res.forEach(x => dup[x[1].toLowerCase()] = (dup[x[1].toLowerCase()] || 0) + 1); list += `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<div class="wltr"><a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4]), ...(dup[x[1].toLowerCase()] > 1 ? [x[7] && E(x[7]), x[8] && 'last ' + new Date(x[8] + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: x[8].slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' })] : [])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>${wlStar(x)}</div>`).join('') + (WL.res.length || tr ? '' : `<div class="mut" style="margin-top:8px">No wrestler or team found.</div>`); }
+    if (tr) list += `<h3>Teams</h3>${tr}`; const dup = {}; WL.res.forEach(x => dup[x[1].toLowerCase()] = (dup[x[1].toLowerCase()] || 0) + 1); list += `<h3>${WL.res.length >= 40 ? 'First 40' : WL.res.length} wrestler${WL.res.length === 1 ? '' : 's'}</h3>` + WL.res.map(x => `<div class="wltr"><a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(shownName(x[1]))}</b><small>${[E(x[2]), x[3] && E(x[3]), x[4] && E(x[4]), ...(dup[x[1].toLowerCase()] > 1 ? [x[7] && E(x[7]), x[8] && 'last ' + new Date(x[8] + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: x[8].slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' })] : [])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>${wlStar(x)}</div>`).join('') + (WL.res.length || tr ? '' : `<div class="mut" style="margin-top:8px">No wrestler or team found.</div>`); }
   return list;
 }
 function wlScreen() {
@@ -2528,14 +2528,14 @@ function ixBody(v, k, o = {}) {
   const g = v.rank?.gr ? GRD[v.rank.gr] || v.rank.gr : v.gr ? GRD[v.gr] || v.gr : '';
   const nm = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   const ents = o.m ? entrants(o.m) : [], byN = new Map(ents.map(x => [nm(x.name), x]));
-  const oppA = r => { if (!r[5] || /^(forfeit|bye)$/i.test(r[5])) return E(r[5] || 'Forfeit'); const x = o.m && byN.get(nm(r[5])); return x ? `<a href="#e/${o.id}/w/${encodeURIComponent(x.key)}">${E(r[5])}</a>` : r[4] ? `<a href="#wl/${encodeURIComponent(r[4])}">${E(r[5])}</a>` : E(r[5]); };
+  const oppA = r => { if (!r[5] || /^(forfeit|bye)$/i.test(r[5])) return E(r[5] || 'Forfeit'); const x = o.m && byN.get(nm(r[5])); return x ? `<a href="#e/${o.id}/w/${encodeURIComponent(x.key)}">${E(shownName(r[5]))}</a>` : r[4] ? `<a href="#wl/${encodeURIComponent(r[4])}">${E(shownName(r[5]))}</a>` : E(shownName(r[5])); };
   const row = (r, em = r[3]) => { const sb = SB && SB.at(r), bh = sb ? pfBoutH(sb) : ''; return `<div class="pfr ${r[7] === 'W' ? 'w' : 'l'}"><i>${r[7] || '–'}</i><span class="o">${oppA(r)}<small>${E(String(r[6] || '').toUpperCase())}</small>${em ? `<em>${E(em)}</em>` : ''}</span>${bh ? `<a class="h" href="#${E(bh)}">` : '<span class="h">'}${sb && sb[10] === 'JV' ? '<u>JV</u>' : ''}${E([WTX[r[8]] || r[8], r[9]].filter(Boolean).join(' '))}${bh ? '</a>' : '</span>'}</div>`; };
   let b = `<div class="pfid"><div class="l1">${[o.m ? '' : E(schoolName(s4 && v.sea && v.sea.t ? v.sea.t : v.t)), g && E(g), v.y && `Class of ${v.y}`].filter(Boolean).join(' · ')}</div>${v.h ? `<div class="l2">${E(v.h)}</div>` : ''}
     <div class="src">${fl ? `<a href="${fl}" target="_blank" rel="noopener">FLO PROFILE</a>` : '<span class="no">FLO PROFILE</span>'}${rwl ? `<a href="${rwl}" target="_blank" rel="noopener">RANKWRESTLERS</a>` : ''}</div>${o.pre || ''}</div>`;
   if (o.tp && o.tp.sw) { const mu = !!o.tp.mu; b += `<div class="seg pfsw"><button class="${mu ? '' : 'on'}" data-act="pfmu" data-k="${E(k)}" data-v="0">Season</button><button class="${mu ? 'on' : ''}" data-act="pfmu" data-k="${E(k)}" data-v="1">Matchups</button></div>`; if (mu) return `<div class="pf">${b}${o.tp.mu}</div>`; } // a team section's own view of him (team.js)
   const tl = [];
   if (srec) tl.push(`<a href="#" data-act="pfgo" data-v="wl-s-${cur}"><b>${E(srec.replace('-', '–'))}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · ') || 'This season')}</small></a>`);
-  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="wl-sea"><b>${W}–${L}</b><span>${ixg ? 'In the index' : 'Career'}</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
+  if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="wl-sea"><b${recW(W + '–' + L)}>${W}–${L}</b><span>${ixg ? 'In the index' : 'Career'}</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
   if (v.rank?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(v.rank.r)}</b><span>${s4 ? (/^\d+A$|[A-Za-z]{2}/.test(v.rank.cls || '') ? E(v.rank.cls) + ' ' : '') : 'NC '}${E(String(v.rank.wt || ''))}</span><small>RankWrestlers</small></a>`);
   if (v.rank?.rec && !srec) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(v.rank.rec.replace('-', '–'))}</b><span>This season</span><small>HS</small></a>`);
   if (W) tl.push(`<a href="#" data-act="pfgo" data-v="wl-how"><b>${Math.round(100 * (F + T + MJ) / Math.max(1, W - O))}%</b><span>Bonus</span><small>${ixg ? 'in the index' : 'career'}</small></a>`);
@@ -2577,11 +2577,14 @@ function wlPage(k) {
   if (v === undefined && !(WL.pb && WL.pb[k])) { WL.pg[k] = undefined; (WL.pb = WL.pb || {})[k] = 1; const done = () => { delete WL.pb[k]; }; wlPageLoad(k).then(done, done); } // asked once while it loads, however often the page is drawn
   const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Wrestler lookup', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
-  return shell({ title: v.n, label: 'Wrestler', back, body: wlProf(v, k) });
+  return shell({ title: shownName(v.n), label: 'Wrestler', back, body: wlProf(v, k) });
 }
 // ======== One-app plan, stage 4 (2026-12-30): one wrestler page and one team page, from MatSideLIVE's own data ========
 // One roster row, for the team section's Roster › By weight (team.js) and every team's page (#wl/t/<name>, a dual's team tabs): weight and
 // V / JV / V/JV tag, name and grade, record and rank with class, ☆. The rows are the Mac's (m_roster, a team answer's ro: one wrestler once).
+// Shown names: the one list every screen uses (team/davie/names.json in the project). Only what is drawn: follows, links and look-ups keep the full name.
+const SHOWN = {"Emilio Jose Abreu Jaquez": "Emilio Abreu"}, shownName = n => SHOWN[n] || n;
+const recW = s => (s.length > 6 ? ' class="rl"' : ''); // a record of seven characters or more ("382–173") in a tile: smaller, on one line
 const rosRow = t => `<div class="trr${t.fc || ''}"><a${t.a || ''}><span class="twb${t.tag === 'V/JV' ? ' vj' : ''}"><b>${E(t.wt)}</b><i>${E(t.tag)}</i></span>${t.av ? '<span class="tav"></span>' : ''}<span class="trt"><span class="trn"><b${t.fs || ''}>${E(t.n)}</b>${t.gr ? `<small>${E(t.gr)}</small>` : ''}</span>${t.bits ? `<span class="trk">${t.bits}</span>` : ''}</span></a>${t.star || ''}</div>`;
 // who a roster lists for a level pick ('' all, 'V', 'JV'). All: everyone, at his latest weight, with his season record, under the level of his latest bout.
 // VAR: a varsity bout, or no bout at all, with the varsity count and weight. JV: a JV bout, with the JV count and weight.
@@ -2612,7 +2615,7 @@ function wlTeamBody(v, o = {}) {
   const P = rosPick((v.ro || {})[g] || [], '');
   h += [['V', 'Varsity'], ['JV', 'JV']].map(([c, nm]) => { const R = P.filter(t => t.col === c); if (!R.length) return '';
     return `<div class="dh2"><span>${nm} · ${R.length}</span><span></span></div><div class="trl">${R.map(t => { const x = t.x, f = st.find(wlIs(x.pid, x.n, v.n)), c2 = f && WCOLORS.some(w => w[1] === f.color) ? f.color : '';
-      return rosRow({ fc: f ? ' fol' : '', fs: c2 ? ` style="color:${E(c2)}"` : '', a: ` href="#wl/${encodeURIComponent(x.k)}"${o.oc ? ` onclick="${o.oc}"` : ''}`, wt: t.wt, tag: t.tag, n: x.n, gr: x.gr, bits: rosBits(t, T.cls), star: wlStar([x.k, x.n, v.n, '', '', '', '', '', '', x.pid || []]) }); }).join('')}</div>`; }).join('');
+      return rosRow({ fc: f ? ' fol' : '', fs: c2 ? ` style="color:${E(c2)}"` : '', a: ` href="#wl/${encodeURIComponent(x.k)}"${o.oc ? ` onclick="${o.oc}"` : ''}`, wt: t.wt, tag: t.tag, n: shownName(x.n), gr: x.gr, bits: rosBits(t, T.cls), star: wlStar([x.k, x.n, v.n, '', '', '', '', '', '', x.pid || []]) }); }).join('')}</div>`; }).join('');
   if (D.length) h += `<div class="dh2"><span>Duals</span><span>${dw}-${dl}</span></div><div class="hh du">${D.map(d => { const a = !d[1] ? '' : d[9] === 1 && d[8] ? `#e/${d[1]}/dn/${encodeURIComponent(d[8])}` : d[9] === 0 ? `#e/${d[1]}/dm` : `#e/${d[1]}`, tag = a ? 'a' : 'div';
     return `<${tag}${a ? ` href="${E(a)}"` : ''}><small>${E(mdDay(d[0]))}</small><b>${E(d[2])}${d[7] === 'JV' ? ' · JV' : ''}</b><span class="wl${d[5] === 'L' ? ' l' : ''}">${E(d[5] || '')} · ${E(d[3])}-${E(d[4])}</span></${tag}>`; }).join('')}</div>`;
   return h;
@@ -2686,7 +2689,7 @@ function wlPane(k) {
   const v = WL.pg[k]; WL.pb = WL.pb || {};
   if (v === undefined && !WL.pb[k]) { WL.pb[k] = 1; wlAskQ({ id: k }).then(r => { WL.pg[k] = r ? (r.w || 0) : null; if (!r) setTimeout(() => { if (WL.pg[k] === null) delete WL.pg[k]; delete WL.pb[k]; }, 8000); else delete WL.pb[k]; if (route()[0] === 'tm') soft(); }); }
   if (!v) return v === null ? '<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>' : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>';
-  return `<div class="pfid pfn"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(v.n)}</div></div>` + wlProf(v, k);
+  return `<div class="pfid pfn"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(shownName(v.n))}</div></div>` + wlProf(v, k);
 }
 
 

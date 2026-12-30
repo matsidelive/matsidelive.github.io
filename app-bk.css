@@ -1575,6 +1575,37 @@ html.wide .wsrt.ov{-webkit-mask-image:none;mask-image:none} /* the slanted bar i
 .tpl>:where(a).tpb:first-child{border-top:0}:where(a).tpb span,:where(a).tpb b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:where(a).tpb small{display:block;font-size:11.5px;line-height:15px;color:var(--mut)}:where(a).tpb b{color:var(--hi);font-weight:700}
 :where(a).tpb.lo b{color:var(--dim);font-weight:600}:where(a).tpb i{font-style:normal;color:var(--dim);text-align:right}:where(a).tpb.pf{grid-template-columns:minmax(0,1fr) 10px}
 @media (max-width:360px){:where(a).tpb{grid-template-columns:86px minmax(0,1fr) 10px;font-size:12px}}
+/* One-app plan, stage 4 (2026-12-30): one wrestler page and one team page. .wlt2 = a team's page body (app.js wlTeamBody): the roster row is the team section's
+   (team.css), in the app's colors; the profile's team block, level tag and bout links */
+.wlt2 .trl{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.wlt2 .dh2+.trl{margin-bottom:4px}
+.wlt2 .trr{display:flex;align-items:center;min-height:45px;border-top:1px solid var(--line)}.wlt2 .trr:first-child{border-top:0}
+.wlt2 .trr>a{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:5px 0 5px 10px;color:inherit;text-decoration:none;font-weight:400}
+.wlt2 .twb{display:inline-flex;flex:none;border:1.5px solid var(--line);border-radius:5px;overflow:hidden;font:800 16px/1 'Barlow Condensed',sans-serif}
+.wlt2 .twb b{width:42px;padding:5px 0;text-align:center;background:var(--chip);color:var(--hi);font-weight:800}
+.wlt2 .twb i{width:28px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:var(--mut)}
+.wlt2 .twb.vj i{color:var(--hi)}
+.wlt2 .trt{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;line-height:1.15}
+.wlt2 .trn{display:flex;align-items:baseline;gap:5px;min-width:0}
+.wlt2 .trn b{min-width:0;font-size:16px;font-weight:700;color:var(--hi);line-height:1.12}
+.wlt2 .trn small{flex:none;font-size:11px;font-weight:600;color:var(--mut)}
+.wlt2 .trk{margin-top:2px;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wlt2 .trk b{color:var(--lblue);font-weight:800}
+.wlt2 .trr.fol .trn b{color:var(--lblue)}
+.wlt2 .trr .wlts{margin-right:0}
+.wlt2 .pftg{margin-top:10px}
+.wlt2 .seg.wlsg{margin:10px 0 0}
+.wlt2 .hh.du>a,.wlt2 .hh.du>div{font-weight:400}
+.btn+.dmx.wlt2{margin-top:4px}
+.pf .seg.pfsw{margin:12px 0 2px}
+.pf .pftg+.pftg{margin-top:7px}
+.pfst.wl .r{grid-template-columns:40px minmax(0,1fr) 46px 24px 24px 26px 30px 30px}
+.pfr .h u{text-decoration:none;margin-right:6px;font-size:10px;font-weight:800;letter-spacing:.05em;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.pfr a.h{text-decoration:none;white-space:nowrap}.pfr a.h::after{content:"›";margin-left:6px;color:#5e5852;font-weight:900}
+a.pfr.pfpl{color:inherit;text-decoration:none;font-weight:400}.pfr.pfpl i{font-size:12.5px}.pfr.pfpl .o{white-space:normal;overflow:visible}
+a.pfr.pfx{display:block;text-align:right;padding:7px 12px 8px;font-size:12.5px;font-weight:700;color:var(--lblue);text-decoration:none}
+.pf .dmx.tpm{margin-top:4px}
+@media (max-width:340px){.pfst.wl .r{padding:6px 7px;font-size:12.5px}}
 
 /* ---- Black and orange: rules of its own (tools/theme_build.py EXTRA). Colors only. ---- */
 html:root{--hw1:#f97316;--hw2:#fb923c;--hw3:#fdba74;--hw4:#d6cfc6;--hw5:#57504a}   /* "How he wins" bars (app.js): fall, tech, major, decision, other */

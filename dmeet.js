@@ -153,6 +153,21 @@ const DMEET = (() => {
   // a followed wrestler's name carries his color, as on every list (the app-wide follow: his Flo id, else the same name and team)
   const folA = (p, t) => { let g = null; try { g = (Store.get().fw || []).find(wlIs([p[0]], p[1], t)); } catch (e) {} if (!g) return ''; const c = g.color && typeof WCOLORS !== 'undefined' && WCOLORS.some(w => w[1] === g.color) ? g.color : ''; return ` class="fol"${c ? ` style="color:${E(c)}"` : ''}`; };
   const sub2 = (P, p, i) => [p[2], p[4], p[3] ? `#${p[3]}${P.t[i].c ? ' ' + P.t[i].c : ''}` : ''].filter(Boolean).map(E).join(' · '); // record · grade · rank in his class
+  // one weight of a lineup as the lineup page draws it (the weight, both cells, the Favored mark): a wrestler's Matchups view in a team section (team.js)
+  function cells(m, wt) {
+    const P = m.dmp, on = favOn(), L = m.lk || {}, x = P.w.find(r => String(r.wt) === String(wt)); if (!x) return '';
+    const cell = (p, i) => { if (!p) return '<div class="flc no"><b>No one</b></div>'; const f = on && x.f && x.f[0] === 'ab'[i] ? ' f' + (x.f[1] === 's' ? ' slt' : '') : '';
+      return `<div class="flc${f}"><b${folA(p, P.t[i].n)}>${E(nm2(L, p[1]))}</b><span>${sub2(P, p, i)}</span></div>`; };
+    return `<div class="flw">${E(x.wt)}</div>${cell(x.a, 0)}${cell(x.b, 1)}`;
+  }
+  // a team's own page body (app.js wlTeamBody) for a dual's team tabs, from the Mac's answer about the team (t:<name>, what #wl/t/<name> asks). null until the
+  // answer is in and when it is the older shape: the tab then draws what it always drew
+  function tmOf(n) {
+    if (typeof WL === 'undefined' || typeof wlTeamBody !== 'function' || !n) return null; WL.tp = WL.tp || {};
+    if (!(n in WL.tp)) { WL.tp[n] = undefined; wlAskQ({ id: 't:' + String(n).replace(/,\s*NC$/, '').slice(0, 78) }) /* the index names an NC school without its state */.then(r => { WL.tp[n] = r ? (r.tm || 0) : null; if (!r) setTimeout(() => { if (WL.tp[n] === null) delete WL.tp[n]; }, 15000); if (route()[0] === 'e' || (typeof WIDE !== 'undefined' && WIDE.paneId && WIDE.paneId())) soft(); }); }
+    const v = WL.tp[n]; return v && v.v === 2 && v.ro && ((v.ro.b || []).length || (v.ro.g || []).length) ? v : null;
+  }
+  const tmB = (tv, g, ek, dual) => `<div class="wlt2">${wlTeamBody(tv, { g: g === 'g' ? 'g' : 'b', key: ek, oc: 'WL.ret=location.hash.slice(1)', dual })}</div>`;
   function lineup2(m) {
     const P = m.dmp, F = P.fv, on = favOn(), L = m.lk || lkEv(m.id), [A, B] = P.t, [fa, fb, fe] = F.t || [0, 0, 0], [pa, pb] = F.pj || [0, 0];
     const wts = F.wts && F.wts.length ? F.wts : P.w.map(x => x.wt);
@@ -236,6 +251,7 @@ const DMEET = (() => {
     const T = m.dmp.t[i], yr = +(m.dmp.d || '').slice(0, 4), on = typeof followsT === 'function' && followsT(id, T.n);
     let h = `<div class="dmt"><div><b>${E(T.s)}</b>${T.n.replace(/,\s*[A-Z]{2}$/, '') !== T.s ? `<span>${E(T.n.replace(/,\s*[A-Z]{2}$/, ''))}</span>` : ''}</div><div class="r"><b>${E(T.rec)}</b><span>duals this season</span></div></div>
       <div class="pfb"><button class="${on ? 'on' : ''}" data-act="followteam" data-v="${E(T.n)}">${on ? '★ Following' : '☆ Follow team'}</button></div>`;
+    const tv = tmOf(T.n); if (tv) return head(id, m, T.s, i ? 'tb' : 'ta', h + tmB(tv, m.dmp.g, `e${id}${i}`, false)); // stage 4: the one team page's body (roster, duals) in place of the two lists
     if (T.du.length) h += `<div class="dh2"><span>Duals</span><span></span></div><div class="hh du">${T.du.map(d => `<div><small>${E(md(d[0], yr))}</small><b>${E(d[1])}</b><span class="wl${d[4] === 'L' ? ' l' : ''}">${E(d[4])} · ${d[2]}-${d[3]}</span></div>`).join('')}</div>`;
     if (T.ro.length) h += `<div class="dh2"><span>Wrestlers</span><span>season W–L · rank</span></div><div class="hh ro">${T.ro.map(r => `<a href="#wl/${encodeURIComponent(r[1])}" onclick="WL.ret=location.hash.slice(1)"><small>${r[0]}</small><b>${E(r[2])}</b><span>${E(r[3] || '')}</span><i>${r[4] ? '#' + r[4] : ''}</i></a>`).join('')}</div>`;
     return head(id, m, T.s, i ? 'tb' : 'ta', h);
@@ -331,6 +347,7 @@ const DMEET = (() => {
     let h = `<div class="dmt"><div><b>${E(T.s)}</b>${T.n.replace(/,\s*[A-Z]{2}$/, '') !== T.s ? `<span>${E(T.n.replace(/,\s*[A-Z]{2}$/, ''))}</span>` : ''}</div><div class="r"><b>${E(T.rec)}</b><span>duals this season</span></div></div>
       <div class="pfb"><button class="${on ? 'on' : ''}" data-act="followteam" data-v="${E(T.n)}">${on ? '★ Following' : '☆ Follow team'}</button></div>
       <div class="dh2"><span>Vs. ${E(m.dmp.t[1 - i].s)}</span><span>${us > them ? 'Won' : them > us ? 'Lost' : 'Tied'} ${Math.max(us, them)}-${Math.min(us, them)} · bouts ${w}-${l}</span></div><div class="td">${rows}</div>`;
+    const tv = tmOf(T.n); if (tv) return head(id, m, T.s, i ? 'tb' : 'ta', h + tmB(tv, m.dmp.g, `e${id}${i}`, false)); // stage 4: after the dual's own list, the one team page's body
     if (T.du.length) h += `<div class="dh2"><span>Duals</span><span></span></div><div class="hh du">${T.du.map(d => `<div><small>${E(day(d[0]))}</small><b>${E(d[1])}</b><span class="wl${d[4] === 'L' ? ' l' : ''}">${E(d[4])} · ${d[2]}-${d[3]}</span></div>`).join('')}</div>`;
     return head(id, m, T.s, i ? 'tb' : 'ta', h);
   }
@@ -388,9 +405,10 @@ const DMEET = (() => {
     const N = m.dmn, n = N.tm[i][0], c = code(N, n), [w, l] = recAt(N, n), on = folT(n), L = (N.d || []).filter(d => d.t[0] === n || d.u[0] === n);
     let h = `<div class="dmt"><div><b>${E(sn(n))}</b>${c ? `<span>${E(c)}</span>` : ''}</div><div class="r"><b>${w}-${l}</b><span>duals here</span></div></div>
       <div class="pfb"><button class="${on ? 'on' : ''}" data-t="${E(n)}" onclick="DMEET.follow(event,this.dataset.t)">${on ? '★ Following' : '☆ Follow team'}</button></div>`;
-    if (L.length) h += `<div class="dh2"><span>Duals</span><span></span></div><div class="hh du dnd${rounds(N).length > 1 ? ' dnrd' : ''}">${L.map(d => { const me = d.t[0] === n ? d.t : d.u, op = d.t[0] === n ? d.u : d.t, a = +me[2] || 0, b = +op[2] || 0, wl = !d.fin ? `${+d.n || 0} in` : a > b ? 'W' : b > a ? 'L' : 'T';
+    const tv = tmOf(n); // stage 4: under the night's own duals, the one team page's body
+    if (L.length) h += `<div class="dh2"><span>Duals${tv ? ' here' : ''}</span><span></span></div><div class="hh du dnd${rounds(N).length > 1 ? ' dnrd' : ''}">${L.map(d => { const me = d.t[0] === n ? d.t : d.u, op = d.t[0] === n ? d.u : d.t, a = +me[2] || 0, b = +op[2] || 0, wl = !d.fin ? `${+d.n || 0} in` : a > b ? 'W' : b > a ? 'L' : 'T';
       return `<a href="#e/${id}/dn/${enc(d.k)}"><small>${E(rounds(N).length > 1 ? [d.dv, d.r].filter(Boolean).join(' · ') : UC(op[1]))}</small><b>${E(sn(op[0]))}</b><span class="wl${d.fin && b > a ? ' l' : ''}">${E(wl)} · ${a}-${b}</span></a>`; }).join('')}</div>`;
-    return head(id, m, sn(n), 'dnt', h, [`e/${id}/dnt`, 'Teams']);
+    return head(id, m, sn(n), 'dnt', h + (tv ? tmB(tv, N.g, `n${id}${i}`) : ''), [`e/${id}/dnt`, 'Teams']);
   }
 
   // ---- one bout: the Mac's scorebook answer ("v:"), drawn with the live bout view (lvBlock) ----
@@ -456,7 +474,7 @@ const DMEET = (() => {
     if (pg !== 'dm') history.replaceState(null, '', `#e/${id}/dm`);
     return dualPage(id, m);
   }
-  return { matchBody, more, is, any, load, tabs, state, page, lineupBody, fav, toggle, leave, v2, night, live, follow, boutOut };
+  return { matchBody, more, is, any, load, tabs, state, page, lineupBody, fav, toggle, leave, v2, night, live, follow, boutOut, cells, favOn, rest };
 })();
 
 // Potential matchups at a tournament before its brackets post (Neil, 2026-12-24: "Potential matchups in this screen?", "Pick a weight class then show the

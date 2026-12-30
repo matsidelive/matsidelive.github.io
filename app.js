@@ -2488,6 +2488,8 @@ function wlTeam(n) { // a team's roster from the wrestler index, ☆ follows the
   const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Team', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
   const on = (Store.get().ft || []).some(x => ftKey(x) === ftKey(v.n));
+  if (v.v === 2 && v.ro && ((v.ro.b || []).length || (v.ro.g || []).length)) return shell({ title: 'Team', back, body: `<div class="pfid"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(v.n)}</div></div>
+    <button class="btn${on ? ' sec' : ''}" data-act="wltf" data-t="${E(v.n)}">${on ? '★ Following' : '☆ Follow team'}</button><div class="dmx wlt2">${wlTeamBody(v)}</div>` }); // stage 4: the one team page
   const rows = v.w.map(x => `<div class="wltr"><a class="hr" href="#wl/${encodeURIComponent(x[0])}"><span class="o"><b style="font-size:14px;color:var(--hi)">${E(x[1])}</b><small>${[x[4] && E(x[4]), x[3] && E(x[3])].filter(Boolean).join(' · ')}</small></span><span class="r">${x[6] ? `<small class="wlrk">#${x[6]}</small>` : ''}${x[5] ? `<b class="wlrc">${E(x[5].replace('-', '–'))}</b>` : ''}</span></a>${wlStar(x)}</div>`).join('');
   return shell({ title: 'Team', back, body: `<div class="pfid"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(v.n)}</div></div>
     <button class="btn${on ? ' sec' : ''}" data-act="wltf" data-t="${E(v.n)}">${on ? '★ Following' : '☆ Follow team'}</button><h3>${v.w.length} wrestler${v.w.length === 1 ? '' : 's'}</h3>${rows}` });
@@ -2519,7 +2521,7 @@ function ixPlus(v, o) {
   return r;
 }
 function ixBody(v, k, o = {}) {
-  v = ixPlus(v, o);
+  v = ixPlus(v, o); const s4 = v.v === 2, srec = s4 && v.r2 && v.r2.rec ? r2Rec(v, o) : v.rec, SB = s4 ? pfBouts(v) : null, BL = SB ? SB.B : v.b || [], EV = SB ? SB.ev : v.ev; // stage 4 (v 2): r2, sea, rank's numbers
   const fl = v.pid ? `https://www.flowrestling.org/people/${v.pid}` : '', rwl = v.rw ? `https://www.rankwrestlers.com/wrestler/${v.rw}` : '';
   const C = (v.career && v.career.length ? v.career : v.grid) || [], ixg = !(v.career && v.career.length), add = (L, i) => L.reduce((t, x) => t + (+x[i] || 0), 0), cur = seaOf(new Date().toISOString().slice(0, 10)), sea = C.filter(x => x[0] === cur);
   const W = add(C, 2), L = add(C, 3), F = add(C, 4), T = add(C, 5), MJ = add(C, 6), D = add(C, 7), O = Math.max(0, W - F - T - MJ - D);
@@ -2527,16 +2529,18 @@ function ixBody(v, k, o = {}) {
   const nm = s => String(s || '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   const ents = o.m ? entrants(o.m) : [], byN = new Map(ents.map(x => [nm(x.name), x]));
   const oppA = r => { if (!r[5] || /^(forfeit|bye)$/i.test(r[5])) return E(r[5] || 'Forfeit'); const x = o.m && byN.get(nm(r[5])); return x ? `<a href="#e/${o.id}/w/${encodeURIComponent(x.key)}">${E(r[5])}</a>` : r[4] ? `<a href="#wl/${encodeURIComponent(r[4])}">${E(r[5])}</a>` : E(r[5]); };
-  const row = (r, em = r[3]) => `<div class="pfr ${r[7] === 'W' ? 'w' : 'l'}"><i>${r[7] || '–'}</i><span class="o">${oppA(r)}<small>${E(String(r[6] || '').toUpperCase())}</small>${em ? `<em>${E(em)}</em>` : ''}</span><span class="h">${E([WTX[r[8]] || r[8], r[9]].filter(Boolean).join(' '))}</span></div>`;
-  let b = `<div class="pfid"><div class="l1">${[o.m ? '' : E(schoolName(v.t)), g && E(g), v.y && `Class of ${v.y}`].filter(Boolean).join(' · ')}</div>${v.h ? `<div class="l2">${E(v.h)}</div>` : ''}
+  const row = (r, em = r[3]) => { const sb = SB && SB.at(r), bh = sb ? pfBoutH(sb) : ''; return `<div class="pfr ${r[7] === 'W' ? 'w' : 'l'}"><i>${r[7] || '–'}</i><span class="o">${oppA(r)}<small>${E(String(r[6] || '').toUpperCase())}</small>${em ? `<em>${E(em)}</em>` : ''}</span>${bh ? `<a class="h" href="#${E(bh)}">` : '<span class="h">'}${sb && sb[10] === 'JV' ? '<u>JV</u>' : ''}${E([WTX[r[8]] || r[8], r[9]].filter(Boolean).join(' '))}${bh ? '</a>' : '</span>'}</div>`; };
+  let b = `<div class="pfid"><div class="l1">${[o.m ? '' : E(schoolName(s4 && v.sea && v.sea.t ? v.sea.t : v.t)), g && E(g), v.y && `Class of ${v.y}`].filter(Boolean).join(' · ')}</div>${v.h ? `<div class="l2">${E(v.h)}</div>` : ''}
     <div class="src">${fl ? `<a href="${fl}" target="_blank" rel="noopener">FLO PROFILE</a>` : '<span class="no">FLO PROFILE</span>'}${rwl ? `<a href="${rwl}" target="_blank" rel="noopener">RANKWRESTLERS</a>` : ''}</div>${o.pre || ''}</div>`;
+  if (o.tp && o.tp.sw) { const mu = !!o.tp.mu; b += `<div class="seg pfsw"><button class="${mu ? '' : 'on'}" data-act="pfmu" data-k="${E(k)}" data-v="0">Season</button><button class="${mu ? 'on' : ''}" data-act="pfmu" data-k="${E(k)}" data-v="1">Matchups</button></div>`; if (mu) return `<div class="pf">${b}${o.tp.mu}</div>`; } // a team section's own view of him (team.js)
   const tl = [];
-  if (v.rec) tl.push(`<a href="#" data-act="pfgo" data-v="wl-s-${cur}"><b>${E(v.rec.replace('-', '–'))}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · ') || 'This season')}</small></a>`);
+  if (srec) tl.push(`<a href="#" data-act="pfgo" data-v="wl-s-${cur}"><b>${E(srec.replace('-', '–'))}</b><span>${E(cur)}</span><small>${E(sea.map(x => LVL[x[1]] || x[1]).join(' · ') || 'This season')}</small></a>`);
   if (C.length) tl.push(`<a href="#" data-act="pfgo" data-v="wl-sea"><b>${W}–${L}</b><span>${ixg ? 'In the index' : 'Career'}</span><small>since ${E(C[C.length - 1][0].slice(0, 4))}</small></a>`);
-  if (v.rank?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(v.rank.r)}</b><span>NC ${E(String(v.rank.wt || ''))}</span><small>RankWrestlers</small></a>`);
-  if (v.rank?.rec && !v.rec) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(v.rank.rec.replace('-', '–'))}</b><span>This season</span><small>HS</small></a>`);
+  if (v.rank?.r) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>#${E(v.rank.r)}</b><span>${s4 ? (/^\d+A$|[A-Za-z]{2}/.test(v.rank.cls || '') ? E(v.rank.cls) + ' ' : '') : 'NC '}${E(String(v.rank.wt || ''))}</span><small>RankWrestlers</small></a>`);
+  if (v.rank?.rec && !srec) tl.push(`<a href="${rwl}" target="_blank" rel="noopener"><b>${E(v.rank.rec.replace('-', '–'))}</b><span>This season</span><small>HS</small></a>`);
   if (W) tl.push(`<a href="#" data-act="pfgo" data-v="wl-how"><b>${Math.round(100 * (F + T + MJ) / Math.max(1, W - O))}%</b><span>Bonus</span><small>${ixg ? 'in the index' : 'career'}</small></a>`);
   if (tl.length) b += `<div class="pfsec"><b>Record</b></div><div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
+  if (s4) b += pfTeam(v, cur, o.tp && o.tp.evA) + pfRank(v) + ((o.tp && o.tp.add) || ''); // this season with his team, RankWrestlers' numbers, a team section's list about him
   // earlier bouts against wrestlers in his bracket here (inside an event)
   if (o.m) { const p = o.p, mates = new Set(ents.filter(x => x.key !== p.key && (p.ents || [p]).some(q => entIn(x, q.wt, q.div))).map(x => nm(x.name)));
     const d0 = String(o.m.info.start || '').slice(0, 10), td = (v.b || []).filter(r => mates.has(nm(r[5])) && !(r[0] >= d0 && String(r[1]) === String(o.id)));
@@ -2545,7 +2549,7 @@ function ixBody(v, k, o = {}) {
     b += `<div class="pfsec pfa" id="wl-how"><b>How he wins</b><span>${W} wins</span></div><div class="pfwt"><div class="bar">${cols.filter(c => c[1]).map(c => `<i style="flex:${c[1]};background:${c[3]}"></i>`).join('')}</div><div class="lg">${cols.map(c => `<button tabindex="-1"><b>${c[1]}</b><span><em style="background:${c[3]}"></em>${c[2]}</span></button>`).join('')}</div></div>`; }
   if (C.length) b += `<div class="pfsec pfa" id="wl-sea"><b>Season by season</b>${ixg ? '<span>From the index</span>' : ''}</div><div class="pfst"><div class="r h"><span>SEASON</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span></div>${C.map(x => `<a class="r${x[0] === cur ? ' cur' : ''}" href="#" data-act="pfgo" data-v="wl-s-${x[0]}"><span>${E(x[0])}</span><span>${E(LVL[x[1]] || x[1])}</span><b>${x[2]}–${x[3]}</b><span>${x[4]}</span><span>${x[5]}</span><span>${x[6]}</span><span>${x[7]}</span></a>`).join('')}</div>`;
   // every bout in the index, by season, then event (newest first); an event's bouts open with a tap, the latest two open to start
-  const evs = new Map(); for (const r of v.b || []) { const ek = r[0] + '|' + r[1]; if (!evs.has(ek)) evs.set(ek, { d: r[0], n: (v.ev[r[1]] || [r[1]])[0], r: [] }); evs.get(ek).r.push(r); }
+  const evs = new Map(); for (const r of BL) { const ek = r[0] + '|' + r[1]; if (!evs.has(ek)) evs.set(ek, { d: r[0], n: (EV[r[1]] || [r[1]])[0], r: [] }); evs.get(ek).r.push(r); }
   const list = [...evs.entries()], op = WL.open[k] || (WL.open[k] = Object.fromEntries(list.slice(0, 2).map(([ek]) => [ek, true])));
   if (list.length) {
     b += `<div class="pfsec"><b>Bouts</b><span>${v.nb}${v.nb > (v.b || []).length ? `, latest ${(v.b || []).length}` : ''}</span></div>`;
@@ -2554,7 +2558,7 @@ function ixBody(v, k, o = {}) {
       b += `<div class="pfsea pfa" id="wl-s-${E(s0)}">${E(s0)}<span>${L0.length} event${L0.length > 1 ? 's' : ''} · ${w0}–${l0}</span></div>`;
       for (const [ek, e] of L0) { const op1 = !!op[ek], dt = e.d ? new Date(e.d + 'T12:00:00') : null, w = e.r.filter(r => r[7] === 'W').length, l = e.r.filter(r => r[7] === 'L').length, wt = e.r[0][2];
         b += `<div class="pfe"><button data-act="wlev" data-k="${E(k)}" data-v="${E(ek)}" class="eh"><span class="d">${dt ? dt.toLocaleDateString('en-US', { month: 'short' }) : ''}<b>${dt ? dt.getDate() : ''}</b></span><span class="n">${E(e.n)}${wt ? `<small>${E(wt)}${e.r[0][10] && !/^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{14,}$/.test(e.r[0][10]) ? ' · ' + E(e.r[0][10]) : ''}</small>` : ''}</span><span class="x"><span class="prc">${w}–${l}</span></span><span class="ch">${op1 ? '▾' : '›'}</span></button>`;
-        if (op1) b += e.r.map(row).join('');
+        if (op1) b += s4 ? e.r.map(r => row(r)).join('') + (/^\d{5,}$/.test(String(e.r[0][1])) ? `<a class="pfr pfx" href="#e/${E(e.r[0][1])}"${(o.tp && o.tp.evA && o.tp.evA(e.r[0][1], e.n)) || ''}>Event ›</a>` : '') : e.r.map(row).join('');
         b += '</div>'; } }
   }
   if (!C.length && !list.length && !v.rank) b += `<div class="mut" style="text-align:center;margin-top:18px">No history found yet</div>`;
@@ -2570,12 +2574,121 @@ function ixNow(id, p) {
 }
 function wlPage(k) {
   const v = WL.pg[k];
-  if (v === undefined) { WL.pg[k] = undefined; wlPageLoad(k); }
+  if (v === undefined && !(WL.pb && WL.pb[k])) { WL.pg[k] = undefined; (WL.pb = WL.pb || {})[k] = 1; const done = () => { delete WL.pb[k]; }; wlPageLoad(k).then(done, done); } // asked once while it loads, however often the page is drawn
   const back = WL.ret ? [WL.ret, 'Back'] : ['wl', 'Lookup']; // opened from a dual meet (dmeet.js): back to it
   if (!v) return shell({ title: 'Wrestler lookup', meta: v === 0 ? 'Not found' : 'Loading…', back, body: v === null ? `<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>` : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>' });
-  const st = Store.get(), on = (st.fw || []).some(wlIs([v.pid, ...(WL.rk?.[k]?.[9] || [])], v.n, v.t));
-  return shell({ title: v.n, label: 'Wrestler', back, body: ixBody(v, k, { pre: `<div class="pfb"><button class="${on ? 'on' : ''}" data-act="wlfol" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button></div>` }) });
+  return shell({ title: v.n, label: 'Wrestler', back, body: wlProf(v, k) });
 }
+// ======== One-app plan, stage 4 (2026-12-30): one wrestler page and one team page, from MatSideLIVE's own data ========
+// One roster row, for the team section's Roster › By weight (team.js) and every team's page (#wl/t/<name>, a dual's team tabs): weight and
+// V / JV / V/JV tag, name and grade, record and rank with class, ☆. The rows are the Mac's (m_roster, a team answer's ro: one wrestler once).
+const rosRow = t => `<div class="trr${t.fc || ''}"><a${t.a || ''}><span class="twb${t.tag === 'V/JV' ? ' vj' : ''}"><b>${E(t.wt)}</b><i>${E(t.tag)}</i></span>${t.av ? '<span class="tav"></span>' : ''}<span class="trt"><span class="trn"><b${t.fs || ''}>${E(t.n)}</b>${t.gr ? `<small>${E(t.gr)}</small>` : ''}</span>${t.bits ? `<span class="trk">${t.bits}</span>` : ''}</span></a>${t.star || ''}</div>`;
+// who a roster lists for a level pick ('' all, 'V', 'JV'). All: everyone, at his latest weight, with his season record, under the level of his latest bout.
+// VAR: a varsity bout, or no bout at all, with the varsity count and weight. JV: a JV bout, with the JV count and weight.
+function rosPick(W, lv) {
+  const T = [];
+  for (const x of W || []) { const V = x.V || [], J = x.J || [], hv = !!V[7], hj = !!J[7];
+    if ((lv === 'V' && !hv && hj) || (lv === 'JV' && !hj)) continue;
+    const L = lv === 'V' ? V : lv === 'JV' ? J : null;
+    T.push({ x, wt: (L && L[7]) || x.wt || '', tag: lv || x.lv || 'V', col: lv || x.col || 'V', rec: L ? ((+L[0] || 0) + (+L[1] || 0) ? `${+L[0] || 0}-${+L[1] || 0}` : '') : x.rec && x.rec !== '0-0' ? x.rec : '' }); }
+  return T.sort((a, b) => (+a.wt || 0) - (+b.wt || 0) || String(a.x.n).localeCompare(String(b.x.n)));
+}
+const rosBits = (t, cls) => [E(t.rec), t.x.rk && t.x.rk[0] ? `<b>#${E(t.x.rk[0])}${cls ? ' ' + E(cls) : ''}</b>` : ''].filter(Boolean).join(' · ');
+const mdDay = d => (/^\d{4}-\d\d-\d\d$/.test(d || '') ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
+// asks made by a page that may ask more than once at a time (a dual's two team tabs, profiles in two panes) go one after the other: the Mac holds one question per device
+let wlQ = Promise.resolve();
+const wlAskQ = o => { const p = wlQ.then(() => wlAsk(o)); wlQ = p.then(() => null, () => null); return p; };
+// A team's page body, the same on #wl/t/<name> and on a dual's team tabs (dmeet.js): Boys | Girls when both sides have rows, class, duals and
+// ranked, the roster by level, this season's duals (each opens its dual page). o: g the side to start on, key where the Boys | Girls pick is
+// kept, oc an onclick for a wrestler's link, dual false leaves the dual record out (the tab's own header has it)
+function wlTeamBody(v, o = {}) {
+  const sides = ['b', 'g'].filter(g => v.ro && Array.isArray(v.ro[g]) && v.ro[g].length), tk = o.key || v.n; WL.tg = WL.tg || {};
+  const g = sides.includes(WL.tg[tk]) ? WL.tg[tk] : sides.includes(o.g) ? o.g : sides[0] || 'b', T = (v.t || {})[g] || {}, st = Store.get().fw || [];
+  const D = (v.du || []).filter(d => (d[6] || 'b') === g).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)), dw = D.filter(d => d[5] === 'W').length, dl = D.filter(d => d[5] === 'L').length;
+  let h = sides.length > 1 ? `<div class="seg wlsg">${sides.map(s => `<button class="${s === g ? 'on' : ''}" data-act="wltg" data-k="${E(tk)}" data-v="${s}">${s === 'g' ? 'Girls' : 'Boys'}</button>`).join('')}</div>` : '';
+  const tl = [T.cls ? `<a><b>${E(T.cls)}</b><span>Class</span><small>${T.reg ? 'Region ' + E(T.reg) : ''}</small></a>` : '', o.dual !== false && D.length ? `<a><b>${dw}–${dl}</b><span>Duals</span><small>this season</small></a>` : '',
+    T.r10 != null && T.cls ? `<a><b>${E(T.r10)}</b><span>Ranked</span><small>top 10</small></a>` : ''].filter(Boolean);
+  if (tl.length) h += `<div class="pftg" style="--n:${tl.length}">${tl.join('')}</div>`;
+  const P = rosPick((v.ro || {})[g] || [], '');
+  h += [['V', 'Varsity'], ['JV', 'JV']].map(([c, nm]) => { const R = P.filter(t => t.col === c); if (!R.length) return '';
+    return `<div class="dh2"><span>${nm} · ${R.length}</span><span></span></div><div class="trl">${R.map(t => { const x = t.x, f = st.find(wlIs(x.pid, x.n, v.n)), c2 = f && WCOLORS.some(w => w[1] === f.color) ? f.color : '';
+      return rosRow({ fc: f ? ' fol' : '', fs: c2 ? ` style="color:${E(c2)}"` : '', a: ` href="#wl/${encodeURIComponent(x.k)}"${o.oc ? ` onclick="${o.oc}"` : ''}`, wt: t.wt, tag: t.tag, n: x.n, gr: x.gr, bits: rosBits(t, T.cls), star: wlStar([x.k, x.n, v.n, '', '', '', '', '', '', x.pid || []]) }); }).join('')}</div>`; }).join('');
+  if (D.length) h += `<div class="dh2"><span>Duals</span><span>${dw}-${dl}</span></div><div class="hh du">${D.map(d => { const a = !d[1] ? '' : d[9] === 1 && d[8] ? `#e/${d[1]}/dn/${encodeURIComponent(d[8])}` : d[9] === 0 ? `#e/${d[1]}/dm` : `#e/${d[1]}`, tag = a ? 'a' : 'div';
+    return `<${tag}${a ? ` href="${E(a)}"` : ''}><small>${E(mdDay(d[0]))}</small><b>${E(d[2])}${d[7] === 'JV' ? ' · JV' : ''}</b><span class="wl${d[5] === 'L' ? ' l' : ''}">${E(d[5] || '')} · ${E(d[3])}-${E(d[4])}</span></${tag}>`; }).join('')}</div>`;
+  return h;
+}
+// the one season record (rule R2: the Mac's r2), plus this event's bouts that finished after it was taken; a loss by forfeit is not counted
+function r2Rec(v, o) {
+  const m = /^(\d+)-(\d+)$/.exec(String(v.r2.rec || '')); if (!m) return v.r2.rec;
+  let w = +m[1], l = +m[2]; const at = typeof v.r2.at === 'string' ? Date.parse(v.r2.at) : +v.r2.at || 0;
+  if (o.m && o.p && at) { const D = [...new Set((o.p.ents || [o.p]).map(x => x.key).concat(o.p.key).filter(Boolean))].flatMap(q => evDone(o.m, q)).filter((x, i, L) => L.findIndex(y => y.b.id === x.b.id) === i);
+    for (const x of D) if (+x.b.fin > at) { if (x.me.winner) w++; else if (String(x.b.winType || '').toUpperCase() !== 'FOR') l++; } }
+  return w + '-' + l;
+}
+// a bout's own page from a row of the Mac's sea.b: a dual bout by its dual and weight, a tournament bout by its bout id
+const pfBoutH = s => (!s || !s[1] ? '' : s[11] === 'D' ? (s[13] && s[2] ? `wl/v/${s[1]}~${encodeURIComponent(s[13])}~${encodeURIComponent(s[2])}` : '') : s[12] ? `wl/v/${s[1]}~${encodeURIComponent(s[12])}` : '');
+const pfNk = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+const PFT = { MFF: 'FOR', 'M FOR-': 'FOR', INJ: 'FOR', DQ: 'FOR', DEF: 'FOR', SV: 'DEC', TB: 'DEC', UTB: 'DEC', OT: 'DEC' };
+// RankWrestlers' numbers (the six an opponent's page in the team section had)
+function pfRank(v) {
+  const r = v.rank; if (!r || r.sc == null) return '';
+  const f = x => (x == null || x === '' || isNaN(x) ? '–' : Number(x).toFixed(1));
+  return `<div class="pfsec pfs4"><b>RankWrestlers</b><span>${E(String(r.rec || '').replace('-', '–'))}</span></div><div class="pftg pfs4" style="--n:3">${[['Score', f(r.sc)], ['Win %', f(r.win)], ['Adj win %', f(r.adj)], ['Best 3', f(r.top3)], ['H2H', +r.h2h ? (r.h2h > 0 ? '+' : '') + f(r.h2h) : '0.0'], ['All-Am.', r.aa ? 'Yes' : '–']].map(([a, x]) => `<a><b>${E(x)}</b><span>${a}</span></a>`).join('')}</div>`;
+}
+// This season with his team (the Mac's sea): what a wrestler's page in the team section had that the profile did not
+function pfTeam(v, cur, evA) { // evA: a team section's own way into one of its events (TEAM.prof), else the event's address
+  const S = v.sea; if (!S) return '';
+  const V = S.V || [], J = S.J || [], n = i => (+V[i] || 0) + (+J[i] || 0), w = n(0), wl = a => (Array.isArray(a) ? `${+a[0] || 0}–${+a[1] || 0}` : '–');
+  const wts = [...new Set((S.by || []).map(x => String(x[0])).filter(Boolean))].join('/') || S.wt || '', nb = +S.nb || 0, lost = {}; let nl = 0;
+  for (const r of S.b || []) if (r[7] === 'L' && r[8] !== 'FOR') { nl++; const t = PFT[r[8]] || r[8]; lost[t] = (lost[t] || 0) + 1; }
+  let h = `<div class="pfsec pfa pfs4" id="wl-team"><b>${E(cur)} · ${E(schoolName(S.t))}</b><span>${[wts, S.lv === 'JV' || S.lv === 'V/JV' ? S.lv : '', `${nb} bout${nb === 1 ? '' : 's'}`].filter(Boolean).map(E).join(' · ')}</span></div>`
+    + `<div class="pftg pfs4" style="--n:2"><a><b>${wl(S.du)}</b><span>Duals</span></a><a><b>${wl(S.to)}</b><span>Tournaments</span></a></div>`
+    + `<div class="pftg pfs4" style="--n:3">${[['Falls', n(2)], ['Tech', n(3)], ['Major', n(4)], ['Dec', n(5)], ['Forfeit', n(6)], ['Bonus', w ? Math.round(100 * (n(2) + n(3) + n(4)) / w) + '%' : '–']].map(([a, x]) => `<a><b>${x}</b><span>${a}</span></a>`).join('')}</div>`;
+  if ((S.by || []).length) h += `<div class="pfsec pfs4"><b>By weight and level</b></div><div class="pfst wl"><div class="r h"><span>WT</span><span>LEVEL</span><span>W–L</span><span>F</span><span>TF</span><span>MD</span><span>DEC</span><span>FOR</span></div>${S.by.map(x => `<div class="r"><span>${E(x[0])}</span><span>${x[1] === 'JV' ? 'JV' : 'Varsity'}</span><b>${+x[2] || 0}–${+x[3] || 0}</b><span>${+x[4] || 0}</span><span>${+x[5] || 0}</span><span>${+x[6] || 0}</span><span>${+x[7] || 0}</span><span>${+x[8] || 0}</span></div>`).join('')}</div>`;
+  const rl = +String((v.r2 && v.r2.rec) || '').split('-')[1] || 0; // his record's losses: more than the bouts on file when some are not
+  if (nl) h += `<div class="pfsec pfs4"><b>Lost by</b><span>${rl > nl ? `${nl} of ${rl} losses` : `${nl} loss${nl === 1 ? '' : 'es'}`}</span></div><div class="pftg pfs4" style="--n:4">${[['Fall', 'F'], ['Tech', 'TF'], ['Major', 'MD'], ['Dec', 'DEC']].map(([a, k]) => `<a><b>${lost[k] || 0}</b><span>${a}</span></a>`).join('')}</div>`;
+  const pl = (S.pl || []).filter(p => +p[4] > 0);
+  if (pl.length) h += `<div class="pfsec pfs4"><b>Placings</b></div><div class="pfe">${pl.map(p => `<a class="pfr w pfpl"${p[0] ? ` href="#e/${E(p[0])}"${(evA && evA(p[0], p[1])) || ''}` : ''}><i>${E(ord(+p[4]))}</i><span class="o">${E(p[1] || '')}<em>${[p[3], +p[5] ? 'seed ' + p[5] : '', p[6] === 'JV' ? 'JV' : ''].filter(Boolean).map(E).join(' · ')}</em></span><span class="h">${E(mdDay(p[2]))}</span></a>`).join('')}</div>`;
+  return h;
+}
+// the one list of bouts: the index's rows, each of this season's team bouts with its level and its own page (the Mac's sea.b), and his forfeit wins (no
+// bout in the index) as rows of their own under their duals. at(row) = the sea.b row of a bout: same event, same opponent, same result, then the round or the day
+function pfBouts(v) {
+  const S = (v.sea && Array.isArray(v.sea.b) && v.sea.b) || [], B = (v.b || []).slice(), ev = { ...(v.ev || {}) }, by = new Map(), M = new Map(), used = new Set(); let nf = 0;
+  for (const s of S) { const k = String(s[1]); if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+  for (const r of B) { const C = (by.get(String(r[1])) || []).filter(s => !used.has(s) && s[7] === r[7] && (r[4] && s[4] ? r[4] === s[4] : pfNk(r[5]) === pfNk(s[5]))); if (!C.length) continue;
+    const s = C.find(q => pfNk(q[3]) === pfNk(r[3]) && q[0] === r[0]) || C.find(q => pfNk(q[3]) === pfNk(r[3])) || C.find(q => q[0] === r[0]) || C[0]; used.add(s); M.set(r, s); }
+  // team bouts the bout list does not hold: forfeit wins (no opponent), and bouts filed under another of his records: each goes under its event
+  const en = new Map(((v.sea && v.sea.pl) || []).map(p => [String(p[0]), p[1]]));
+  for (const s of S) { if (used.has(s) || (!s[5] && !(s[8] === 'FOR' && s[7] === 'W'))) continue; const D = s[11] === 'D';
+    const k = s[1] || (s[5] ? (D ? 'd' : 't') + s[0] + (D ? s[6] : '') : s[0]), r = [s[0], k, s[2], s[3], s[4] || '', s[5] || '', s[6], s[7], s[8], s[5] ? s[9] || '' : '', '']; B.push(r); M.set(r, s); nf++;
+    if (!ev[k]) ev[k] = [en.get(String(s[1])) || (D || !s[5] ? (s[6] ? 'Dual · ' + schoolName(s[6]) : 'Dual') : 'Tournament'), s[0]]; }
+  if (nf) B.sort((x, y) => (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0));
+  return { B, ev, at: r => M.get(r) };
+}
+// the profile with its Follow button. A team section (team.js) may add Season | Matchups and its Matchups view, or a list under the season (TEAM.prof)
+function wlProf(v, k) {
+  const st = Store.get(), on = (st.fw || []).some(wlIs([v.pid, ...(WL.rk?.[k]?.[9] || [])], v.n, v.t));
+  let tp = null; if (v.v === 2 && typeof TEAM !== 'undefined' && TEAM.prof) { try { tp = TEAM.prof(k, v, !!(WL.mu && WL.mu[k])) || null; } catch (e) { tp = null; } }
+  return ixBody(v, k, { pre: `<div class="pfb"><button class="${on ? 'on' : ''}" data-act="wlfol" data-v="${E(k)}">${on ? '★ Following' : '☆ Follow'}</button></div>`, ...(tp ? { tp } : {}) });
+}
+// a profile opened from a link starts on Season; come back to with Back, it is as it was left
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#wl/"]'); if (!a || !WL.mu) return; try { delete WL.mu[decodeURIComponent(a.getAttribute('href').slice(4))]; } catch (x) {} }, true);
+// back to a profile or a team page lands where it was left, as the team section's wrestler page did (every other page change starts at the top)
+const WLY = { m: {}, t: 0 };
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; const h = a.getAttribute('href') || '';
+  if (h === '#back') { WLY.t = 0; return; } if (h[0] !== '#') return; WLY.t = Date.now();
+  if (route()[0] === 'wl' && route()[1]) { const k = Object.keys(WLY.m); if (k.length > 30) delete WLY.m[k[0]]; WLY.m[location.hash] = scY(); } }, true);
+window.addEventListener('hashchange', () => { const fwd = Date.now() - WLY.t < 800; WLY.t = 0; const y = WLY.m[location.hash]; if (fwd || !y || route()[0] !== 'wl') return; delete WLY.m[location.hash];
+  let n = 0; const f = () => { scTo(y); if (Math.abs(scY() - y) > 1 && ++n < 12) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+// the same profile inside a pane of the team screen on iPad, Mac and PC (team.js): no page header, so his name leads
+function wlPane(k) {
+  const v = WL.pg[k]; WL.pb = WL.pb || {};
+  if (v === undefined && !WL.pb[k]) { WL.pb[k] = 1; wlAskQ({ id: k }).then(r => { WL.pg[k] = r ? (r.w || 0) : null; if (!r) setTimeout(() => { if (WL.pg[k] === null) delete WL.pg[k]; delete WL.pb[k]; }, 8000); else delete WL.pb[k]; if (route()[0] === 'tm') soft(); }); }
+  if (!v) return v === null ? '<div class="err">Couldn’t reach MatSideLIVE. Check the connection and try again.</div>' : v === 0 ? '<div class="mut">Not in the wrestler index.</div>' : '<div class="load">Loading…</div>';
+  return `<div class="pfid pfn"><div class="l1" style="font-size:20px;font-weight:800;color:var(--hi)">${E(v.n)}</div></div>` + wlProf(v, k);
+}
+
 
 // 17 · Team
 // A team at an event, for everyone (one-app plan stage 3): place, points, placed, bouts; up next while live; placers and the rest, each with his bouts under his row.
@@ -2734,6 +2847,8 @@ document.addEventListener('click', async e => {
     case 'qgo': { const f = document.querySelector('form.qf'); if (f) f.requestSubmit(); return; } // arrow in the event box (Option A, Neil + ChatGPT review, 2026-12-15)
     case 'zipme': return zipMe();
     case 'liveme': SR.lerr = ''; navigator.geolocation.getCurrentPosition(p => { LOG('searched', { detail: 'Live now · my location' }); SR.pos = [p.coords.latitude, p.coords.longitude]; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, e => { SR.lerr = e.code === 1 ? 'Location is off for MatSideLIVE.' : 'Couldn’t find your location.'; if (route()[0] === 'add' && !route()[1]) draw(addScreen()); }, { timeout: 15000, maximumAge: 6e5 }); return;
+    case 'wltg': (WL.tg = WL.tg || {})[a.dataset.k] = v; return soft(); // Boys | Girls on a team's page
+    case 'pfmu': (WL.mu = WL.mu || {})[a.dataset.k] = v === '1'; return soft(); // Season | Matchups on a profile (a team section's views: team.js)
     case 'wlev': { const k = a.dataset.k || route()[1], o = WL.open[k] || (WL.open[k] = {}); o[v] = !o[v]; if (route()[0] !== 'wl') return soft(); const y = scY(); draw(wlPage(k)); scTo(y); return; }
     case 'wlst': { const x = WL.rk?.[v]; if (!x) return; const st = Store.get(), is = wlIs(x[9], x[1], x[2]); st.fw = st.fw || [];
       if (st.fw.some(is)) { if (!a.classList.contains('ask')) { a.className = 'wlts on ask'; a.textContent = 'Unfollow?'; return; } st.fw = st.fw.filter(g => !is(g)); LOG('unfollowed wrestler', { detail: `${x[1]} (lookup)` }); }
@@ -2742,7 +2857,7 @@ document.addEventListener('click', async e => {
     case 'wlfol': { const p = WL.pg[v]; if (!p) return; const st = Store.get(), fk = key(p.n, p.t); st.fw = st.fw || [];
       const i = st.fw.findIndex(wlIs([p.pid, ...(WL.rk?.[v]?.[9] || [])], p.n, p.t));
       if (i >= 0) { st.fw.splice(i, 1); LOG('unfollowed wrestler', { detail: p.n }); } else { st.fw.push({ key: fk, name: p.n, team: p.t, ...(p.pid ? { pid: p.pid } : {}) }); LOG('followed wrestler', { detail: `${p.n} (lookup)` }); }
-      Store.set(st); const y = scY(); draw(wlPage(v)); scTo(y); return; }
+      Store.set(st); if (route()[0] !== 'wl') return soft(); const y = scY(); draw(wlPage(v)); scTo(y); return; } // not a wl page: the profile inside a pane of the team screen
     case 'state': return openSheet(stDrop(a));
     case 'stset': SR.st = v || null; closeSheet(); return srDraw();
     // no team or wrestler steps: Open goes straight to the event (Neil, 2026-12-11: "Go directly to the event page with no one followed, they can use filters and favorites from that screen")
@@ -2792,7 +2907,8 @@ document.addEventListener('click', async e => {
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
     case 'tpo': { const o = m.ui.tpo || (m.ui.tpo = {}); if (o[v]) delete o[v]; else o[v] = 1; return render(true); }
     case 'wbouts': m.ui.fWr = [v]; location.hash = `#e/${id}/bouts`; return;
-    case 'pfgo': { const t = document.getElementById(v), hb = SC()?.getBoundingClientRect().top || 0; if (t) scTo(scY() + t.getBoundingClientRect().top - hb - 8, true); return; }
+    case 'pfgo': { const pn = a.closest('.tm3 .tpb'); if (pn) { const t = pn.querySelector('[id="' + v + '"]'); if (t) pn.scrollTo({ top: Math.max(0, pn.scrollTop + t.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8), behavior: 'smooth' }); return; } // inside a pane: the pane scrolls
+      const t = document.getElementById(v), hb = SC()?.getBoundingClientRect().top || 0; if (t) scTo(scY() + t.getBoundingClientRect().top - hb - 8, true); return; }
     case 'pfev': { const o = m.ui.pfo || (m.ui.pfo = {}); o[v] = !pfOpen(m, v); return soft(); }
     case 'pfwin': m.ui.pfw = m.ui.pfw === v ? null : v; return soft();
     case 'fteam': m.ui.fTeam = fTog(m.ui.fTeam, v); reSheet(nowFilterSheet(id, m)); return;

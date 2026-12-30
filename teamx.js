@@ -38,9 +38,9 @@ const TEAMX = (() => {
 
   // ---- About (#tm/about): what each part is built from, and when the team data was last updated. Titles and facts only.
   function aboutPage() {
-    const ok = X.want([['season'], ['schedule'], ['asof'], ['rankings']]), rk = X.RK(), asof = X.all('asof');
+    const ok = X.wantS([['schedule'], ['asof']], X.MRO.concat([X.MRH])), rt = X.roT('boys') || X.roT('girls') || {}, asof = X.all('asof');
     if (!ok && asof === undefined) return sh('About', X.waitB(), 'team');
-    const rd = rk.wrestlers && rk.wrestlers.readAt ? (t => (isNaN(t) ? '' : X.dlab(X.dayET(t)) + ' · ' + X.clock(t)))(Date.parse(rk.wrestlers.readAt)) : '', ls = rk.team && rk.team.lastSeason, tsrc = new Set(X.SCH().map(s => String(s.timeSrc || '')));
+    const rd = rt.rwAt ? (t => (isNaN(t) ? '' : X.dlab(X.dayET(t)) + ' · ' + X.clock(t)))(Date.parse(rt.rwAt)) : '', ls = (X.roH().team || {}).lastSeason, tsrc = new Set(X.SCH().map(s => String(s.timeSrc || '')));
     const row = (a, b, c) => `<div class="xar"><small>${a}</small><div><b>${b}</b>${c ? `<span>${c}</span>` : ''}</div></div>`;
     const sched = ['Coaches’ schedule', [...tsrc].some(y => /NFHS/.test(y)) && 'NFHS Network', [...tsrc].some(y => /FloWrestling/.test(y)) && 'FloWrestling'].filter(Boolean).join(' · ');
     return sh('About', X.h2('Team data') + `<div class="xl">${row('Updated', typeof asof === 'string' && asof ? E(asof) : '–')}</div>`

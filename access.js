@@ -458,12 +458,15 @@ const ACC = (() => {
         if (k === 'roster') return p[2] === 'stats' ? 'Team · Roster stats' : p[2] === 'seed' ? 'Team · Seeding' : 'Team · Roster';
         if (k === 'w') return ('Team · Wrestler ' + cap(p[2])).trim();
         if (k === 'o') return ('Team · Opponent ' + cap(dec(p[2]).split('--').pop())).trim();
+        if (k === 'p') return 'Team · Wrestler'; // the one profile inside a pane of the team screen (stage 4)
         if (k === 'stats') return 'Team · Stats';
         if (k === 'mu') return !p[2] ? 'Team · Matchups' : p[4] ? 'Team · Matchup ' + dec(p[4]) : 'Team · Lineup ' + day(p[2]);
         if (k === 'ev') return ('Team · Event ' + evn(p[2])).trim();
         if (k === 'about') return 'Team · About';
         return 'Team home'; }
       if (p[0] === 'wl' && p[1] === 'v') return 'Bout'; // a bout's own page (#wl/v/<event>~<bout>)
+      if (p[0] === 'wl' && p[1] === 't' && p[2]) return ('Team ' + d).trim(); // a team's own page (#wl/t/<name>)
+      if (p[0] === 'wl' && p[1]) { const m = /^e:~~([^~]*)~/.exec(d); return m && m[1] ? 'Wrestler ' + m[1] : 'Wrestler profile'; } // the one profile (#wl/<key>, or by name and team)
       if (p[0] === 'e') { const k = (p[2] === 'dn' || p[2] === 'dnt') && p[3] ? p[2] + '1' : p[2] || 'event'; return (SCN[k] || k) + (['w', 't', 'pf'].includes(k) && d ? ' ' + d : ''); }
       return SCN[p[0]] || p[0]; };
     const actText = r => r.action === 'viewed' || r.action === 'opened app'

@@ -2578,22 +2578,35 @@ function wlPage(k) {
 }
 
 // 17 · Team
+// A team at an event, for everyone (one-app plan stage 3): place, points, placed, bouts; up next while live; placers and the rest, each with his bouts under his row.
+// rest[1]: 'b' or 'g' where one event holds the school's boys and girls. Place and points are the side's own group on FloWrestling's Team Scores (varsity), else All.
 function teamPage(id, m, rest) {
-  const t = rest[0], on = followsT(id, t);
-  const g = m.scores.find(x => x.id === m.ui.scoreGroup) || m.scores[0]; const row = (g?.items || []).find(x => x.teamName === t);
-  const ppl = entrants(m).filter(p => p.team === t).sort((a, b) => (a.div || '').localeCompare(b.div || '') || parseFloat(a.wt) - parseFloat(b.wt));
-  const pos = position(m);
-  const alive = ppl.filter(p => wrestlerBouts(m, p.key).some(b => !b.done)).length;
-  const sh = `#e/${id}/scores`; // every tile opens Team scores (Neil, 2026-12-11)
-  let body = `<div class="stat"><a href="${sh}"><b>${row ? ord(row.place) : '–'}</b><span>place now</span></a><a href="${sh}"><b>${row ? E(row.score) : '–'}</b><span>points</span></a><a href="${sh}"><b>${alive}</b><span>still in</span></a></div>`;
-  let lastDiv = null;
-  for (const p of ppl) {
-    if (p.div && p.div !== lastDiv && new Set(ppl.map(x => x.div)).size > 1) { body += `<h3>${E(p.div)}</h3>`; lastDiv = p.div; }
-    const r = record(m, p.key), nx = wrestlerBouts(m, p.key).find(b => !b.done), ps = nx && pos[nx.id], pl = placeOf(m, p.key);
-    const s = nx ? `<span class="pill nx${ps && slot(m, ps.mat, ps.i) === 0 ? ' live' : ''}">${E(nx.round || 'Next')} · ${ps ? E(ML(ps.mat)) + ' · ' + (liveTxt(ps.act) ? 'live' : ps.act.activityStatus === 'held' ? 'not live' : lineLabel(m, ps.mat, ps.i).toLowerCase()) : 'no mat yet'}${(() => { const e = !ps || slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, nx, pos) : null; return e && e.time && !/now|next/i.test(e.time) ? ' · ' + E(etaShort(e)) : ''; })()}</span>` /* mat and time on every row (audit 2026-12-08: a parent needs where and when) */ : pl ? `<span class="pill grey">${E(pl)}</span>` : '<span class="mut">Out</span>';
-    body += `<a class="hr" href="#e/${id}/w/${encodeURIComponent(p.key)}"><span class="num">${E(p.wt)}</span><span class="o">${E(p.name)}${followsW(id, p.key) ? ' ★' : ''} <small>${r.w}–${r.l} This Event</small>${nx ? s : ''}</span>${nx ? '' : `<span class="r">${s}</span>`}</a>`; // next bout under the name so it never squeezes it (audit 2026-12-08)
-  }
-  body += `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;
+  const t = rest[0], on = followsT(id, t), u = m.ui, op = u.tpo || {}, jvD = d => /\bjv\b|junior varsity/i.test(d || ''), sd = d => (/girl|women|ladies|female/i.test(d || '') ? 'g' : 'b');
+  const all = entrants(m).filter(p => p.team === t), sides = new Set(all.map(p => sd(p.div))), two = sides.size > 1, sel = two ? (rest[1] === 'g' ? 'g' : 'b') : '';
+  const base = all.filter(p => !two || sd(p.div) === sel), divs = [...new Set(base.map(p => p.div || '').filter(d => d && !jvD(d)))].sort(), jv = base.some(p => jvD(p.div)) && base.some(p => !jvD(p.div)), many = divs.length > 1;
+  const G = m.scores.filter(x => !jvD(x.title) && x.items.length), g = (two && G.find(x => (sel === 'g') === (sd(x.title) === 'g') && !/^all$/i.test(x.title.trim()))) || G.find(x => /^all$/i.test(x.title.trim())) || G[0], row = (g?.items || []).find(x => x.teamName === t);
+  const pls = {}; for (const bid of Object.keys(m.br)) for (const p of plc(m, bid)) { const k = key(p.name, p.teamName); if (!pls[k]) pls[k] = [p.label || ord(p.place), +p.place || 99]; }
+  const ro = b => { const r = b.round || '', n = b.num || 0; return /^final$|\d(st|nd|rd|th) place/i.test(r) ? [2, 0, n] : /^cons/i.test(r) ? [1, -(b.x || 0), n] : [0, b.x || 0, n]; }; // the order he wrestled them: championship rounds, consolations, the placement bout
+  const fin = evState(m) === 'final', live = evState(m) === 'live', pos = position(m);
+  const ppl = base.map(p => { const bl = wrestlerBouts(m, p.key).sort((a, b) => { const x = ro(a), y = ro(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }); return { p, bl, r: record(m, p.key), nx: fin ? null : wrestlerBouts(m, p.key).find(b => !b.done), pl: pls[p.key] }; })
+    .sort((a, b) => (many ? (a.p.div || '').localeCompare(b.p.div || '') : 0) || parseFloat(a.p.wt) - parseFloat(b.p.wt) || jvD(a.p.div) - jvD(b.p.div) || a.p.name.localeCompare(b.p.name));
+  const placed = ppl.filter(x => x.pl).sort((a, b) => a.pl[1] - b.pl[1]), rest_ = ppl.filter(x => !x.pl), next = live ? ppl.filter(x => x.nx) : [], w = ppl.reduce((s, x) => s + x.r.w, 0), l = ppl.reduce((s, x) => s + x.r.l, 0);
+  const sh = `#e/${id}/scores`, tile = (lab, v, s) => `<a href="${sh}"><b>${v}</b><span>${lab}</span>${s ? `<small>${s}</small>` : ''}</a>`; // every tile opens Team scores (Neil, 2026-12-11)
+  const wtx = x => E((String(x.wt || '').match(/^\s*(\d+)\s*(?:lbs?\.?|[A-D])?\s*$/i) || [0, x.wt || ''])[1]), nmx = n => E(String(n || '').replace(/`/g, "'")), res = b => E(resultText(b).replace('Tech fall', 'TF').replace('Major', 'MD')), tag = p => (jv ? `<em>${jvD(p.div) ? 'JV' : 'VAR'}</em>` : ''), rl = b => normRound(b.round) || b.round || '';
+  const opl = (b, k) => { const o = opp(b, k); return o ? `${nmx(o.name)} <u>${E(o.code || '')}</u>` : ''; };
+  const when = (b, sm) => { const ps = pos[b.id]; if (!ps) return b.n != null && b.n !== '' ? '#' + E(b.n) : ''; const e = slot(m, ps.mat, ps.i) >= 2 ? etaFor(m, b, pos) : null; // where and when he wrestles next
+    return [E(ML(ps.mat)), liveTxt(ps.act) ? 'live' : ps.act.activityStatus === 'held' ? 'not live' : lineLabel(m, ps.mat, ps.i).toLowerCase(), !sm && e && e.time && !/now|next/i.test(e.time) ? E(etaShort(e)) : ''].filter(Boolean).join(' · '); };
+  const bout = (b, k) => { const me = b.top?.key === k ? b.top : b.bot; return `<a class="tpb${b.done && !me.winner ? ' lo' : ''}" href="#e/${id}/bout/${b.id}"><b>${b.done ? (me.winner ? 'W ' : 'L ') + res(b) : fin ? 'Not posted' : when(b, 1) || 'To come'}</b><span>${opl(b, k)}<small>${E(rl(b))}</small></span><i>›</i></a>`; };
+  const line = x => { const { p, bl, r, pl } = x, k = p.key, o = !!op[k], lb = bl.filter(b => b.done).slice(-1)[0], me = lb && (lb.top?.key === k ? lb.top : lb.bot);
+    return `<a class="tpw${o ? ' open' : ''}"${bl.length ? ` href="#" data-act="tpo" data-v="${E(k)}" aria-expanded="${o}"` : ` href="#e/${id}/w/${encodeURIComponent(k)}"`}><span class="n">${wtx(p)}</span><span class="o"><b>${nmx(p.name)}${followsW(id, k) ? ' ★' : ''}${tag(p)}</b>${pl && lb ? `<small>${r.w}-${r.l} · ${E(rl(lb))} · ${me.winner ? 'W' : 'L'} ${res(lb)}</small>` : ''}</span><span class="${pl ? 'p' : 'p rc'}">${pl ? E(pl[0]) : r.w + r.l ? r.w + '-' + r.l : ''}</span><i></i></a>`
+      + (o && bl.length ? `<div class="tpl">${bl.map(b => bout(b, k)).join('')}<a class="tpb pf" href="#e/${id}/w/${encodeURIComponent(k)}"><b>Profile</b><i>›</i></a></div>` : ''); };
+  const box = rows => `<div class="tpx">${rows}</div>`, sec = (h, a) => { if (!a.length) return ''; let out = `<h3 class="tph">${h}<span>${a.length}</span></h3>`; if (!many || h === 'Placers') return out + box(a.map(line).join(''));
+    for (const d of [...new Set(a.map(x => x.p.div || ''))]) out += (d ? `<h3>${E(d)}</h3>` : '') + box(a.filter(x => (x.p.div || '') === d).map(line).join('')); return out; };
+  const nn = x => (pos[x.nx.id] ? slot(m, pos[x.nx.id].mat, pos[x.nx.id].i) : 999), body = (two ? `<div class="seg">${[['b', 'Boys'], ['g', 'Girls']].map(([k, n]) => `<button class="${k === sel ? 'on' : ''}" data-href="#e/${id}/t/${encodeURIComponent(t)}/${k}">${n}</button>`).join('')}</div>` : '')
+    + `<div class="stat tp4">${tile('Place', row ? ord(row.place) : '–', row ? 'of ' + g.items.length : '')}${tile('Points', row ? E(row.score) : '–')}${next.length ? tile('Still in', next.length, 'of ' + ppl.length) : tile('Placed', placed.length, 'of ' + ppl.length)}${tile('Bouts', `${w}-${l}`)}</div>`
+    + (next.length ? `<h3 class="tph">Up next<span>${next.length}</span></h3>` + box(next.slice().sort((a, b) => nn(a) - nn(b) || a.nx.num - b.nx.num).map(x => `<a class="tpw" href="#e/${id}/bout/${x.nx.id}"><span class="n">${wtx(x.p)}</span><span class="o"><b>${nmx(x.p.name)}${tag(x.p)}</b><small>${[opp(x.nx, x.p.key) ? 'vs ' + opl(x.nx, x.p.key) : '', E(rl(x.nx))].filter(Boolean).join(' · ')}</small></span><span class="p sm">${when(x.nx) || 'No mat yet'}</span><i class="go">›</i></a>`).join('')) : '')
+    + sec('Placers', placed) + sec(fin && placed.length ? 'Did not place' : 'Wrestlers', rest_) + (ppl.length ? '' : '<div class="card">Entries not posted</div>')
+    + `<button class="${on ? 'btn' : 'fbtn'}" data-act="followteam" data-v="${E(t)}">${on ? '★ Following' : '☆ Follow'}</button>`;
   return shell({ ev: m.info.title, title: t, label: 'Team', meta: `${E(teamCode(m, t))} · ${ppl.length} entries`, back: ['back', 'Back'], tabs: true, id, active: 'scores', body });
 }
 
@@ -2777,6 +2790,7 @@ document.addEventListener('click', async e => {
       const w = folW(id, v); if (w) toggleW(id, w); delete a.dataset.ask; a.className = 'wst'; a.style.color = ''; a.textContent = '☆'; return soft(); }
     case 'fwr': { let l = m.ui.fWr || []; l = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; m.ui.fWr = l.length ? l : null; a.classList.toggle('on', l.includes(v)); return soft(); }
     case 'clearwr': m.ui.fWr = null; closeSheet(); return soft();
+    case 'tpo': { const o = m.ui.tpo || (m.ui.tpo = {}); if (o[v]) delete o[v]; else o[v] = 1; return render(true); }
     case 'wbouts': m.ui.fWr = [v]; location.hash = `#e/${id}/bouts`; return;
     case 'pfgo': { const t = document.getElementById(v), hb = SC()?.getBoundingClientRect().top || 0; if (t) scTo(scY() + t.getBoundingClientRect().top - hb - 8, true); return; }
     case 'pfev': { const o = m.ui.pfo || (m.ui.pfo = {}); o[v] = !pfOpen(m, v); return soft(); }

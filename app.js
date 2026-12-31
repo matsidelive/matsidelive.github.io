@@ -1154,10 +1154,13 @@ const isDual = e => /\s@|@\s|\bvs?\.?\s|\bduals?\b|\btri[- ]?(match|meet|dual)|\
 // isn't a dual's, tri's or quad's and 3 or more teams are entered (duals have 1-2) or Flo lists none yet. No answer → name test.
 // Two-team duals ("Davie @ Hough", "Davie vs. Watauga") are shown: the Mac gives them a lineup preview and Flo's results (dmeet.js;
 // Neil, 2026-12-18: "keep its own tab bar, build it"). Tri and quad meets, double duals and dual tournaments' names stay out.
-const twoTeam = e => { const p = String(e.title || '').split(/\s+(?:@|vs\.?|v\.|at)\s+/i); return p.length === 2 && p.every(x => x.trim()) && !/[\/&,+]|\band\b|\btri\b|\bquad|\bdouble\b|\bduals\b|\btournament|\binvitational/i.test(e.title); };
+const twoTeam = (e, n) => { const t = String(e.title || ''), p = t.split(/\s+(?:@|vs\.?|v\.|at)\s+/i);
+  if (p.length !== 2 || !p.every(x => x.trim()) || /[\/&,+]|\band\b|\btri\b|\bquad|\bdouble\b|\bduals\b|\btournament|\binvitational/i.test(t)) return false;
+  // the word "at" alone doesn't make a dual when the title starts with a year, reads "at the …", or more than 5 teams are entered ("2027 Rumble at the Crossroads", 50 teams; 2026-12-31)
+  return /\s(?:@|vs\.?|v\.)\s/i.test(t) || !(/^\s*(?:19|20)\d\d\b/.test(t) || /^the\b/i.test(p[1].trim()) || n > 5); };
 function liveOk(e) {
   const v = SR.live && SR.live[e.id];
-  if (twoTeam(e) && FLO.SRC === 'mac' && (!v || v[0] !== 'b' && v[0] !== 'd')) return !v || v[0] === 'u' || v[0] === 'x' || v[1] === 2 || v[1] < 0;
+  if (twoTeam(e, v && v[1]) && FLO.SRC === 'mac' && (!v || v[0] !== 'b' && v[0] !== 'd')) return !v || v[0] === 'u' || v[0] === 'x' || v[1] === 2 || v[1] < 0;
   if (!v || v[0] === 'u') return !isDual(e);
   if (v[0] === 'b' || v[0] === 'd') return true;
   if (v[0] === 'x') return false;

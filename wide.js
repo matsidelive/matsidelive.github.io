@@ -267,7 +267,7 @@ const WIDE = (() => {
     const d0 = new Date(e.start), span = fmtSpan(e.start, e.end, e.tz, e.days), dm = [...span.matchAll(/([A-Z][a-z]{2}) (\d+)(?:–(\d+))?/g)], day = dm.length ? dm[0][2] + (dm[0][3] ? '–' + dm[0][3] : dm[1] ? '–' + dm[1][2] : '') : '';
     const mo = dm.length ? dm[0][1] + (season(d0) !== season(new Date()) ? ' ’' + String(d0.getFullYear()).slice(2) : '') : '', pre = !past && kind !== 'live' && d0 > Date.now();
     const st = (v, l, h, cls, x) => `<${h ? `a href="${h}"` : 'div'} class="${cls || ''}"${x || ''}><b>${v}</b><s>${l}</s></${h ? 'a' : 'div'}>`, T = n => st(n, n === 1 ? 'Team' : 'Teams', sug || !(+n) ? '' : H + 'event', '', ` data-wtm="${e.id}"`), f = [];
-    const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || e.nt || 0, dual = e.dual || (!past && twoTeam(e));
+    const tms = r && r.n >= 0 ? r.n : M[e.id]?.teams?.length || e.nt || 0, dual = e.dual || (!past && twoTeam(e, tms));
     if (near) { f.push(ixStarted(e) && hasLive(e) ? st('<span class="rdot"></span>LIVE', 'Now', '', 'cd lv') : ''); if (e.mi != null) f.push(st(e.mi < 1 ? '<1' : Math.round(e.mi), Math.round(e.mi) === 1 ? 'Mile' : 'Miles')); if (e.n > 0 && !f[0]) f.push(st(e.n, e.n === 1 ? 'Team' : 'Teams')); }
     else if (past) { pfLoad(e.id); const p = pfGet()[e.id]; if (twoTeam(e)) f.push(st('Dual', 'Meet')); else { if (!p || p.t) f.push(T(p ? p.t : '–')); if (!p || p.b) f.push(st(p ? p.b : '–', 'Bouts', H + 'bouts')); } }
     else if (kind === 'live') { const n = lvN(e.id); f.push(st('<span class="rdot"></span>LIVE', n ? `${n[0]} of ${n[1]}` : 'Now', H + 'now', 'cd lv'), dual ? st('Dual', 'Meet') : tms ? T(tms) : ''); }

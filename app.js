@@ -372,7 +372,11 @@ async function loadEvent(id, force) {
     list.forEach((b, i) => { m.br[b.id] = { div: b.div, weight: b.weight, data: res[i] }; });
     await pace(2); step('people'); m.people = await FLO.participants(id).catch(() => []);
     for (const p of m.people) if (p.teamAbbreviation && !m.codes[p.teamName]) m.codes[p.teamName] = p.teamAbbreviation.toUpperCase();
-    buildBouts(m); fixTeamNames(m, id); if (!list.length && typeof DMEET !== 'undefined') { await DMEET.load(m); await PM.load(m); } await pace(3); step('mats'); // no brackets: a dual meet's preview (dmeet.js)
+    buildBouts(m); fixTeamNames(m, id); if (!list.length && typeof DMEET !== 'undefined') { await DMEET.load(m); // no brackets: a dual meet's preview (dmeet.js)
+      // a dual the Mac has never read: it writes the dual's own records a few seconds after the event details, so wait for them (12 s at most) on the loading screen
+      // instead of opening the plain event page first (Neil's screenshot of Davie @ West Forsyth, 2026-12-31). The same test the Mac uses: two teams listed, or none and a two-team title
+      for (let k = 0; k < 8 && FLO.SRC === 'mac' && !REPLAY && !m.dmp && !m.dmn && !m.people.length && (teams.length === 2 || !teams.length && twoTeam({ title: info && info.title }, 0)); k++) { await new Promise(r => setTimeout(r, 1500)); await DMEET.load(m); }
+      await PM.load(m); } await pace(3); step('mats');
     m.partial = !list.length || list.some((b, i) => !res[i]) || !m.people.length ? Date.now() : 0; // the Mac was still reading it (a past event's first open): keep filling in, below
     await Promise.all([refreshSched(m), refreshScores(m)]);
     await pace(4); step('done'); await pace(4); // all four ticked, held a moment before the screen

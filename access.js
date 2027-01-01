@@ -251,6 +251,10 @@ const ACC = (() => {
   const page = (body, url) => `<header class="top hmh acch"><img class="logo hm" src="img/wordmark.png" alt="MatSideLIVE"></header><main class="body acc">${body}</main>`;
   const howBtn = `<a class="acchl" href="${os === 'android' ? HOWTO.android : HOWTO.ios}" target="_blank" rel="noopener">How to add a website to your Home Screen ›</a>`;
   const copyBtn = (big) => big ? `<button class="btn" data-acc="copy">Copy link</button>` : `<button class="acclk" data-acc="copy">Copy link</button>`;
+  // from the Davie Wrestling app's popup: '' = no; else that device's Davie code ('none' when the link had no code). Kept, so Android's icon has it too
+  const DAV = (() => { const u = new URLSearchParams(location.search), d = u.get('from') !== 'davie' ? '' : /^[a-z0-9]{8}$/.test(u.get('d') || '') ? u.get('d') : 'none'; try { if (d) localStorage.setItem('msl_from', d); return localStorage.getItem('msl_from') || ''; } catch (e) { return d; } })();
+  const DAVQ = DAV ? '?from=davie' + (DAV === 'none' ? '' : '&d=' + DAV) : '';
+  const davDev = q => q.dn ? 'Device ' + q.dn : q.dv === 'none' ? 'Yes' : 'Number on its way'; // dn: the Mac looks the code up in the Davie app's device list
   function screen() {
     if (!on || S.st === 'ready') return null;
     const st = S.st;
@@ -273,7 +277,7 @@ const ACC = (() => {
       const app = os === 'android' ? 'Chrome' : 'Safari';
       if (!browser.ok) { // A3: any other browser or app
         const where = browser.name ? `You're in ${E(browser.name)}` : browser.inapp ? `You're inside another app` : `You're in another browser`;
-        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSideLIVE can only be added from ${app}. ${where}.</div><a class="btn accopen" href="${os === 'android' ? 'intent://matsidelive.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmatsidelive.github.io%2F;end' : 'x-safari-https://matsidelive.github.io/'}">Open in ${app}</a><div class="mut accp">If that doesn't open ${app}:</div>${copyBtn(false)}<div class="mut accp" style="margin-top:4px">then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSideLIVE opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
+        return page(`<div class="accc"><div class="acct">Open this in ${app}</div><div class="mut accp">MatSideLIVE can only be added from ${app}. ${where}.</div><a class="btn accopen" href="${os === 'android' ? `intent://matsidelive.github.io/${DAVQ}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(SITE + DAVQ)};end` : `x-safari-https://matsidelive.github.io/${DAVQ}`}">Open in ${app}</a><div class="mut accp">If that doesn't open ${app}:</div>${copyBtn(false)}<div class="mut accp" style="margin-top:4px">then open <b>${app}</b>, paste it in the address bar and go.</div><div class="accn">After that, MatSideLIVE opens from your Home Screen. No browser needed.</div><div id="accmsg" class="accn"></div></div>`);
       }
       if (os === 'android') // A2
         return page(`<div class="accc"><div class="acct">Install MatSideLIVE</div><div class="mut accp">From <b>Chrome</b></div>${installEv ? `<button class="btn" data-acc="install">Install MatSideLIVE</button>` : ''}<div class="card accbox"><b>Pick Install, not Create shortcut</b><span>Then open MatSideLIVE from your Home Screen</span></div>${howBtn}</div>`);
@@ -290,7 +294,7 @@ const ACC = (() => {
         <form data-acc="send" class="accf"><label>First name</label><input class="inp" id="af" autocomplete="given-name" autocapitalize="words" value="${E(r.first || '')}">
         <label>Last name</label><input class="inp" id="al" autocomplete="family-name" autocapitalize="words" value="${E(r.last || '')}">
         <label>${have ? 'Mobile number on your MatSideLIVE account' : 'Mobile number'}</label><input class="inp${S.badNum ? ' accbad' : ''}" id="ac" type="tel" autocomplete="tel" inputmode="tel" placeholder="(704) 555-0182" value="${E(r.contact || '')}">
-        ${have ? '' : `<label>Who referred you to MatSideLIVE?</label><input class="inp" id="ah" value="${E(r.how || '')}">`}</form>
+        ${have ? '' : `<label>Who referred you to ${DAV ? 'the Davie Wrestling app' : 'MatSideLIVE'}?</label><input class="inp" id="ah" value="${E(r.how || '')}">`}</form>
         <div id="accmsg" class="accerr">${E(S.err)}</div><button class="btn" data-acc="send"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : have ? `Request this ${E(devName)}` : 'Request access'}</button>`);
     }
     if (st === 'waiting') { const r = S.req || {}; // B2
@@ -308,7 +312,7 @@ const ACC = (() => {
     if (!r.first || !r.last) return msg('Enter your first and last name.');
     { const d = r.contact.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length !== 10) return msg('Enter your 10-digit mobile number.'); if (!have && r.how.length < 2) return msg('Tell Neil who referred you.'); r.contact = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; } // a mobile number only, so Neil can text the link (Neil, 2026-12-09)
     S.req = { ...(S.req || {}), ...r }; S.busy = true; S.err = ''; rerender(); // keeps what was typed if the request is refused
-    try { await db('PUT', `/req/${T.uid}`, { ...r, ...(have ? { dev: devName, m: r.contact.replace(/\D/g, '') } : {}), at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
+    try { await db('PUT', `/req/${T.uid}`, { ...r, ...(DAV && !have ? { dv: DAV } : {}), ...(have ? { dev: devName, m: r.contact.replace(/\D/g, '') } : {}), at: { '.sv': 'timestamp' }, ua: ua.slice(0, 200) }); S.req = await db('GET', `/req/${T.uid}`); S.fix = false; decide(); }
     // the database takes an Already approved request only when its mobile number is an approved person's (/mob); anything else is refused (Neil, 2026-12-14: wrong number "to see if the gate worked")
     catch (e) { S.badNum = have && /^(401|403)\b/.test(e.message); S.err = S.badNum ? 'No approved MatSideLIVE account for that mobile number.' : 'Couldn\'t send. Check your signal and try again.'; }
     S.busy = false; rerender();
@@ -320,7 +324,7 @@ const ACC = (() => {
     e.preventDefault(); e.stopPropagation();
     const k = a.dataset.acc;
     if (k === 'copy') {
-      const u = S.st === 'deskadd' ? SITE + '?desk=1' : SITE; // the private link travels with it to the other browser
+      const u = S.st === 'deskadd' ? SITE + '?desk=1' : SITE + DAVQ; // the private link travels with it to the other browser
       let ok = false; try { await navigator.clipboard.writeText(u); ok = true; } catch (x) {}
       const m = document.getElementById('accmsg'); if (m) m.textContent = ok ? 'Copied: ' + u : u;
       if (a.classList.contains('btn')) { a.textContent = ok ? 'Copied ✓' : 'Copy link'; }
@@ -371,7 +375,8 @@ const ACC = (() => {
   const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   async function act(patch) { await db('PATCH', '/', patch); await pull(); swAt = 0; sweepReq(); rerender(); }
   const OWN = {
-    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact), of = r.dev ? matchOf(u) : null; return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' }, ...(of ? { of } : {}), ...((of && P.acc[of]?.tm === 'davie') || P.acc[u]?.tm === 'davie' ? { tm: 'davie' } : {}) }, /* a new device of someone with DC Wrestling gets it too */ [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
+    approve: a => { const u = a.dataset.u, r = P.req[u] || {}, d = digits(r.contact), of = r.dev ? matchOf(u) : null; return act({ ...(!r.dev && d.length === 10 ? { [`mob/${d}`]: u } : {}), [`acc/${u}`]: { s: 'approved', at: { '.sv': 'timestamp' }, ...(of ? { of } : {}), ...((of && P.acc[of]?.tm === 'davie') || (r.dev ? P.acc[u]?.tm === 'davie' : dcReq(u)) ? { tm: 'davie' } : {}) }, /* a new device of someone with DC Wrestling gets it too */ [`people/${u}`]: { first: r.first || '', last: r.last || '', contact: r.contact || '', how: r.how || '', ...(r.dv ? { dv: r.dv } : {}), ...(r.dn ? { dn: r.dn } : {}), phone: r.dev || phoneOf(r.ua), ...(r.dev && matchOf(u) ? { of: matchOf(u) } : {}), via: 'Approved', joined: { '.sv': 'timestamp' }, ...(P.people[u]?.seen ? { seen: P.people[u].seen } : {}) } }); },
+    reqdc: a => { const u = a.dataset.u; P.dc = { ...(P.dc || {}), [u]: !dcReq(u) }; rerender(); },
     decline: a => act({ [`acc/${a.dataset.u}/s`]: 'declined', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }),
     off: a => { if (P.confirm !== a.dataset.u) { P.confirm = a.dataset.u; return rerender(); } P.confirm = null; return act({ [`acc/${a.dataset.u}/s`]: 'off', [`acc/${a.dataset.u}/at`]: { '.sv': 'timestamp' } }); },
     offno: () => { P.confirm = null; rerender(); },
@@ -402,7 +407,7 @@ const ACC = (() => {
     const last = p => Math.max(...devList(p.u).map(([, x]) => x.seen || 0)); // the person's latest visit on any device
     // tag: Approved, or Active while they're in the app (checked in within 2.5 min) (Neil, 2026-12-10)
     const row = p => `<a class="card accrow" href="#people/p/${E(p.u)}"><div class="accrn"><b>${E(nm(p))}</b>${p.u === S.ownerU ? '<span class="acctag on">Owner</span>' : p.s === 'off' ? '<span class="acctag">Off</span>' : devList(p.u).some(([, x]) => isAct(x)) ? '<span class="acctag act">Active</span>' : '<span class="acctag">Approved</span>'}</div>${devsOf(p.u).length ? `<div class="mut accdl">${devList(p.u).some(([u]) => u === T.uid) ? '' : `<span>Last visit ${E(visit(last(p)))}</span>`}${devChips(p.u, false)}</div>` : `<div class="mut">${devList(p.u).some(([u]) => u === T.uid) ? 'This device' : `Last visit ${E(visit(last(p)))}`}</div>`}</a>`; // devices on the card's second line, one line, never growing the card (Neil, 2026-12-15)
-    const body = `<h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">${q.dev ? 'Device' : 'New'}</span></div><div class="mut">${q.dev ? `${E(q.dev)} · ` : ''}${E(q.contact)}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
+    const body = `<h3>Requests</h3>${reqs.length ? reqs.map(([u, q]) => `<div class="card"><div class="accrn"><b>${E(nm(q))}</b><span class="acctag">${q.dev ? 'Device' : 'New'}</span></div><div class="mut">${q.dev ? `${E(q.dev)} · ` : ''}${E(q.contact)}${q.dv ? ` · Davie app${q.dn ? ' device ' + E(q.dn) : ''}` : ''}${q.how ? ` · referred by ${E(q.how)}` : ''} · ${E(ago(q.at))}</div><div class="accbtns"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div></div>`).join('') : '<div class="mut">None waiting</div>'}
       <h3>Approved</h3>${active.length ? active.map(row).join('') : '<div class="mut">Nobody yet</div>'}
       <h3>Turned off</h3>${offs.length ? offs.map(row).join('') : '<div class="mut">Nobody</div>'}`;
     return shellP('People', `${active.length} approved · ${reqs.length} ${reqs.length === 1 ? 'request' : 'requests'}`, body, 'home', `<a class="accan" href="#people/an"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V9M6 14V5M10 14V7M14 14V2"/></svg>Analytics</a>`);
@@ -421,6 +426,7 @@ const ACC = (() => {
       <div class="accwait"><span class="accpulse"></span>Waiting for someone · <b id="qat">${mm}:${ss}</b> left</div>
       <div class="mut accp">The first person to send a request in the next 10 minutes gets in with no tap from you. One person only.</div><button class="skip" data-acc="qacancel">Cancel</button></div>`, 'people');
   }
+  const dcReq = u => P.dc?.[u] ?? (!P.req[u]?.dev && !!P.req[u]?.dv);
   function requestScreen(u) { // one request: who, then Approve / Decline at the top, so the alert is two taps from the lock screen
     const q = P.req[u], a = P.acc[u] || {};
     if (!q) return shellP('Request', '', `<div class="mut">That request isn't here any more.</div><a class="btn sec" href="#people">All people</a>`, 'people');
@@ -429,11 +435,11 @@ const ACC = (() => {
     const open = a.s !== 'approved' && !((a.at || 0) >= (q.at || 0));
     const mw = q.dev ? matchOf(u) : null, mp = mw ? P.people[mw] : null;
     const onMS = q.dev ? `<div class="acckv"><span>On MatSideLIVE</span><b>${mp ? `<a class="accok2" href="#people/p/${E(mw)}">✓ ${E(nm(mp))} · ${E(mp.phone || 'Phone')}</a>` : '<span class="accwarn">No match for this mobile</span>'}</b></div>` : '';
-    const facts = `${kv('Device', q.dev || phoneOf(q.ua))}${onMS}${sms(q.contact)}${q.how ? kv('Referred by', q.how) : ''}${kv('Asked', ago(q.at))}`;
+    const facts = `${kv('Device', q.dev || phoneOf(q.ua))}${q.dv ? kv('Davie app', davDev(q)) : ''}${onMS}${sms(q.contact)}${q.how ? kv('Referred by', q.how) : ''}${kv('Asked', ago(q.at))}`;
     const top = open ? `<div class="accbtns" style="margin-bottom:14px"><button class="btn" data-acc="approve" data-u="${E(u)}">Approve</button><button class="btn sec" data-acc="decline" data-u="${E(u)}">Decline</button></div>`
       : a.s === 'approved' ? `<div class="card accjoined"><div class="accok sm">✓</div><div><b>${E(q.first || 'They')} ${a.at && a.at >= (q.at || 0) ? 'is approved' : 'was already approved'}</b><div class="mut">Their phone opens by itself.</div></div></div><a class="btn sec" href="#people/p/${E(u)}" style="margin-bottom:14px">Their page</a>`
       : `<div class="card accbox"><b>Declined.</b> If they ask again you'll get a new alert.</div>`;
-    return shellP('Request', open ? 'Waiting for you' : a.s === 'approved' ? 'Approved' : 'Declined', `<div class="acct" style="margin:4px 0 ${q.dev ? 4 : 12}px">${E(nm(q))}</div>${q.dev ? '<div class="accdv">Adding a device</div>' : ''}${top}${facts}`, 'people');
+    return shellP('Request', open ? 'Waiting for you' : a.s === 'approved' ? 'Approved' : 'Declined', `<div class="acct" style="margin:4px 0 ${q.dev ? 4 : 12}px">${E(nm(q))}</div>${q.dev ? '<div class="accdv">Adding a device</div>' : ''}${top}${facts}${open && !q.dev ? `<div class="nslk" style="margin-top:18px"><div class="nset"><div class="nit"><span class="nic"><img src="img/tm/dc.png" alt="" style="width:24px;height:24px;object-fit:contain"></span><div class="ntx"><b>DC Wrestling</b></div><button class="ntg${dcReq(u) ? ' on' : ''}" data-acc="reqdc" data-u="${E(u)}" role="switch" aria-checked="${dcReq(u)}" aria-label="DC Wrestling"><i></i></button></div></div></div>` : ''}`, 'people');
   }
   function personScreen(u) {
     const p = P.people[u] || {}, a = P.acc[u] || {}, me = u === T.uid;
@@ -473,7 +479,7 @@ const ACC = (() => {
       ? [r.action === 'opened app' ? 'Opened · ' + scr(r.screen) : scr(r.screen), r.title].filter(Boolean).join(' · ')
       : [r.action, r.title || r.event, r.detail].filter(Boolean).join(' · ');
     const acts = P.log ? Object.entries(P.log).sort((x, y) => x[0] < y[0] ? 1 : -1).map(([, r]) => `<div class="acckv"><span>${E(when(Date.parse(r.time)))}</span><b>${E(actText(r))}</b></div>`).join('') : '<div class="mut">Loading…</div>';
-    return shellP('Person', a.s === 'off' ? 'Turned off' : devList(u).some(([, x]) => isAct(x)) ? 'Active' : 'Approved', `${name}${sms(p.contact)}${devsOf(u).length ? '' : kv('Device', p.phone || '—')}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).length ? `<div class="accdevs pg"><span>Devices</span>${devChips(u, true)}</div>` : ''}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${(() => { if (!P.ana && Date.now() - (P.anaAt || 0) > 60000) { P.anaAt = Date.now(); db('GET', '/ana').then(d => { P.ana = d; rerender(); }).catch(() => {}); } const z = ((P.ana?.people || []).find(x => x.u === (p.of && P.people[p.of] ? p.of : u)) || {}).zip; return z && z.length ? kv('ZIP codes', z.join(', ')) : ''; })()}${p.how ? kv('Referred by', p.how) : ''}
+    return shellP('Person', a.s === 'off' ? 'Turned off' : devList(u).some(([, x]) => isAct(x)) ? 'Active' : 'Approved', `${name}${sms(p.contact)}${devsOf(u).length ? '' : kv('Device', p.phone || '—')}${p.dv ? kv('Davie app', davDev(p)) : ''}${p.of && P.people[p.of] ? `<div class="acckv"><span>Device of</span><b><a href="#people/p/${E(p.of)}">${E(nm(P.people[p.of]))}</a></b></div>` : ''}${devsOf(u).length ? `<div class="accdevs pg"><span>Devices</span>${devChips(u, true)}</div>` : ''}${kv('Joined', `${p.via || 'Approved'} · ${when(p.joined)}`)}${kv('Last opened', ago(p.seen))}${(() => { if (!P.ana && Date.now() - (P.anaAt || 0) > 60000) { P.anaAt = Date.now(); db('GET', '/ana').then(d => { P.ana = d; rerender(); }).catch(() => {}); } const z = ((P.ana?.people || []).find(x => x.u === (p.of && P.people[p.of] ? p.of : u)) || {}).zip; return z && z.length ? kv('ZIP codes', z.join(', ')) : ''; })()}${p.how ? kv('Referred by', p.how) : ''}
       ${tmB}${offb}<h3>Activity</h3>${acts || '<div class="mut">Nothing yet</div>'}`, 'people');
   }
   function shellP(title, meta, body, back = 'home', mid = '') {

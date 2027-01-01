@@ -417,7 +417,7 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
   const sw = (a, nc, nr) => `<div class="seg2 sw"><a${a === 'c' ? ' class="on"' : ''} data-tm="seg" data-v="c">Coming up (${nc})</a><a${a === 'r' ? ' class="on"' : ''} data-tm="seg" data-v="r">Results${nr == null ? '' : ` (${nr})`}</a></div>`;
   const drow = (a, b) => `<div class="drow"><small>${E(a)}</small><span>${b}</span></div>`, lines = l => l.filter(Boolean).map(x => `<span class="ln">${x}</span>`).join('');
   // One details listing for every kind of event (Neil, 2026-12-26: "a common detail listing, regardless of the event type"): Start · Weigh-ins · Team leaves ·
-  // Location · Drive · Who goes · Teams · Last year · Notes · Watch · Open the event. A row is left out when nothing is on file; no source reference sits on a row.
+  // Location · Drive · Who goes · Teams · Matchups · Last year · Notes · Watch · Open the event. A row is left out when nothing is on file; no source reference sits on a row.
   function fold(s) {
     const k = skey(s), ei = (EI().events || {})[k] || {}, g = (all('guides') || {})[k] || {}, ly = (all('lastYear') || {})[k], ret = all('returning') || {};
     const start = [], weigh = [], leave = [], who = [], notes = [], last = []; let teams = '', watch = '', field = '';
@@ -460,6 +460,8 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     if (/^\d/.test(dr)) out += drow('Drive', E(dr));
     out += drow('Who goes', who.length ? lines(who) : E(WHO[s.team] || s.team));
     out += teams;
+    const mg = mlRow(s, SIDE).length ? SIDE : SIDE === 'boys' ? 'girls' : 'boys', mu = mlRow(s, mg); // the lineup against each opponent, as the Matchups tab opens it (Neil, 2027-01-01: "Add a matchup link from this screen")
+    if (mu.length) out += drow('Matchups', lines(mu.map(q => { const a = luA(s, q[1], mg); return a ? `<a class="src slk"${a}${/data-tm="ev"/.test(a) ? ' data-sub="dm"' : ''}>${E(shortT(oname(q[4])))} lineup ›</a>` : ''; })));
     if (last.length) out += drow('Last year', lines(last));
     if (notes.length) out += drow('Notes', lines(notes));
     if (watch) out += drow('Watch', watch);
@@ -500,7 +502,7 @@ html.wide .whtm .tabt{display:block;text-align:center;margin:14px 0 2px;font:700
     const day = SCH().some(s => s.date <= today && today <= (s.endDate || s.date)); // an event day: the status line needs the newest tournament pieces to say LIVE
     const up = mine(SIDE, LEV), past = SCH().filter(s => (s.endDate || s.date) < today && s.team !== 'Team' && (LEV === 'v' || LEV === 'all') && (s.genders || []).includes(SIDE)).length;
     if (!res) {
-      const n = base.concat(OPEN ? [['eventInfo'], ['guides'], ['lastYear'], ['returning']] : []); ok = OPEN ? wantS(n, MRO.concat([MRH])) : want(n);
+      const n = base.concat(OPEN ? [['eventInfo'], ['guides'], ['lastYear'], ['returning']] : []); ok = OPEN ? wantS(n, MRO.concat([MRH, ['m_lineups', '_order']])) : want(n);
       const full = ready(base.concat(MRN)), nr = full ? (LEV === 'jv' ? results(SIDE).filter(r => r.tour && r.j[0] + r.j[1]).length : results(SIDE).length) : LEV === 'jv' ? null : past;
       const list = up.length ? '<div class="sl sea">' + months(up, s => s.date, s => { const o = OPEN === skey(s); return crow(s, today, up[0], { open: o, chev: true, attr: ` data-tm="row" data-k="${E(skey(s))}"` }) + (o ? (ok ? fold(s) : '<div class="dfold in"><div class="tml" style="padding:10px 12px 0"><i></i></div></div>') : ''); }) + '</div>' : '';
       return shellT('Schedule', 'sched', sw('c', up.length, nr) + list, strip());
